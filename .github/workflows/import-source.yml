@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/import/source.b64'
+      - '.github/import/source.ready'
 
 permissions:
   contents: write
@@ -21,7 +21,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/cell-diary-source
-          base64 -d .github/import/source.b64 > /tmp/cell-diary-source.zip
+          cat .github/import/source.part00 .github/import/source.part01 .github/import/source.part02 .github/import/source.part03 .github/import/source.part04 .github/import/source.part05 .github/import/source.part06 > /tmp/cell-diary-source.b64
+          base64 -d /tmp/cell-diary-source.b64 > /tmp/cell-diary-source.zip
           unzip -q /tmp/cell-diary-source.zip -d /tmp/cell-diary-source
           cp -a /tmp/cell-diary-source/. .
 
@@ -31,7 +32,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -- .github/import/source.b64 .github/workflows/import-source.yml
+          git rm -- .github/import/source.b64 .github/import/source.part00 .github/import/source.part01 .github/import/source.part02 .github/import/source.part03 .github/import/source.part04 .github/import/source.part05 .github/import/source.part06 .github/import/source.ready .github/workflows/import-source.yml
           git add -- .gitignore CHANGELOG.md README.md app.js app.json app.wxss project.config.json sitemap.json utils pages
           git commit -m "feat: publish cell-diary v0.2 personal cultivation edition"
           git push origin HEAD:main
