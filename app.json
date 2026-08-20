@@ -1,0 +1,22 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/cell-add/cell-add",
+    "pages/cell/cell",
+    "pages/add/add",
+    "pages/detail/detail",
+    "pages/compare/compare",
+    "pages/share/share",
+    "pages/stats/stats",
+    "pages/settings/settings"
+  ],
+  "window": {
+    "navigationBarTitleText": "细胞日记本",
+    "navigationBarBackgroundColor": "#F7FAF8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F4F7F5",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

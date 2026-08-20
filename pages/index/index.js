@@ -1,0 +1,30 @@
+const storage = require('../../utils/storage')
+const fmt = require('../../utils/format')
+
+const scoreText={good:'良好',watch:'观察',bad:'异常'}
+Page({
+  data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],dueList:[]},
+  onShow(){this.load()},
+  load(){
+    const cells=storage.getCells().filter(c=>!c.archived)
+    const records=storage.getAllRecords()
+    const today=fmt.formatDate()
+    const view=cells.map(c=>{
+      const ds=fmt.dateStatus(c.nextActionDate)
+      return Object.assign({},c,{displayName:c.alias||c.name,scoreText:scoreText[c.lastScore]||'未记录',lastText:c.lastRecordAt?fmt.formatDateTime(c.lastRecordAt):'还没有观察记录',dueText:c.nextActionType?`${c.nextActionType} · ${ds.text}`:ds.text,due:ds.due,overdue:ds.overdue})
+    }).sort((a,b)=>Number(b.overdue)-Number(a.overdue)||Number(b.due)-Number(a.due)||(b.lastRecordAt||0)-(a.lastRecordAt||0))
+    const dueList=view.filter(c=>c.due)
+    const stats={
+      cells:view.length,
+      today:records.filter(r=>fmt.formatDate(r.createdAt)===today).length,
+      due:dueList.length,
+      alerts:view.filter(c=>c.lastScore==='bad'||c.lastScore==='watch').length
+    }
+    this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,dueList})
+  },
+  createCell(){wx.navigateTo({url:'/pages/cell-add/cell-add'})},
+  openCell(e){wx.navigateTo({url:`/pages/cell/cell?id=${e.currentTarget.dataset.id}`})},
+  quickRecord(e){wx.navigateTo({url:`/pages/add/add?cellId=${e.currentTarget.dataset.id}`})},
+  goStats(){wx.navigateTo({url:'/pages/stats/stats'})},
+  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})}
+})

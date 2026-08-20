@@ -1,0 +1,19 @@
+<view class="container" wx:if="{{record}}">
+  <view class="detail-head"><view><view class="cell-name">{{cell.alias || record.cellName}}</view><view class="muted small">{{record.createdAtText}}</view></view><view class="score score-{{record.score}}">{{record.scoreText}}</view></view>
+  <view class="card overview">
+    <view class="stat"><view class="v">P{{record.passage||'-'}}</view><view class="k">代次</view></view>
+    <view class="stat"><view class="v">{{record.confluence}}%</view><view class="k">汇合度</view></view>
+    <view class="stat"><view class="v">{{record.condition||'-'}}</view><view class="k">培养条件</view></view>
+  </view>
+  <view class="card section"><view class="section-title">今天发生了什么</view>
+    <view class="row"><text>细胞形态</text><text>{{record.morphology||'未记录'}}</text></view>
+    <view class="row"><text>培养基</text><text>{{record.medium||'未记录'}}</text></view>
+    <view class="row"><text>本次操作</text><text>{{record.operation||'无操作'}}</text></view>
+    <view class="row"><text>疑似污染</text><text class="{{record.contamination?'danger':''}}">{{record.contamination?'是':'否'}}</text></view>
+    <view class="row"><text>脱落 / 死细胞</text><text class="{{record.detachment?'danger':''}}">{{record.detachment?'是':'否'}}</text></view>
+  </view>
+  <view class="card section" wx:if="{{record.images&&record.images.length}}"><view class="section-title">显微图片</view><view class="image-grid"><image wx:for="{{record.images}}" wx:key="*this" class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage" /></view></view>
+  <view class="card section" wx:if="{{record.note}}"><view class="section-title">备注</view><view class="note">{{record.note}}</view></view>
+  <view class="card section" wx:if="{{record.nextActionType||record.nextActionDate}}"><view class="section-title">下一步</view><view class="row"><text>事项</text><text>{{record.nextActionType||'未设置'}}</text></view><view class="row"><text>日期</text><text>{{record.nextActionDate||'未设置'}}</text></view></view>
+  <button class="btn-ghost" bindtap="goCell">返回这皿细胞</button><button class="delete-btn" bindtap="remove">删除这条记录</button>
+</view>

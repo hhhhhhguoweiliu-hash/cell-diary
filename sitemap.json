@@ -1,0 +1,4 @@
+{
+  "desc": "细胞日记本 sitemap",
+  "rules": [{"action": "allow", "page": "*"}]
+}

@@ -1,0 +1,7 @@
+<view class="container" wx:if="{{cell}}">
+  <view class="head"><view class="title">细胞状态卡</view><view class="muted">当前版本不依赖社区，先让你能把状态直接发给同学或群聊。</view></view>
+  <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
+  <view class="tips card"><view class="section-title">轻量分享</view><view class="small muted">状态卡只包含你当前细胞的摘要和最新一次记录；本地原始数据不会随图片分享。</view></view>
+  <button class="btn-primary" bindtap="shareImage">分享 / 保存状态卡</button>
+  <button class="btn-ghost copy" bindtap="copyText">复制文字摘要</button>
+</view>

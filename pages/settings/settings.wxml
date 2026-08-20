@@ -1,0 +1,8 @@
+<view class="container">
+  <view class="head"><view class="title">数据与设置</view><view class="muted">v0.2 仍采用本地优先，不需要账号和服务器。</view></view>
+  <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
+  <view class="card section"><view class="section-title">数据备份</view><view class="small muted desc">CSV 适合 Excel/WPS 查看；JSON 会连同细胞档案结构一起保存，更适合以后恢复或迁移到云端。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button></view>
+  <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档细胞</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias||item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage||'-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">图片与记录主要保存在当前微信设备，本地清理或换机存在丢失风险。正式上线前建议升级微信云开发，支持账号、多设备和云图片。</view></view>
+  <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
+</view>

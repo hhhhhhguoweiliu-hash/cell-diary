@@ -1,0 +1,11 @@
+<view class="container">
+  <view class="head"><view class="title">培养趋势</view><view class="muted">这里看过程趋势，不替代正式科研统计。</view></view>
+  <view class="summary-grid"><view class="card"><text class="summary-strong">{{stats.cells}}</text><text>培养中</text></view><view class="card"><text class="summary-strong">{{stats.records}}</text><text>观察记录</text></view><view class="card"><text class="summary-strong">{{stats.alerts}}</text><text>需关注记录</text></view></view>
+  <view class="section-title section-head">按细胞查看</view>
+  <view wx:if="{{cells.length===0}}" class="card empty">暂无数据</view>
+  <view wx:for="{{cells}}" wx:key="id" class="cell-row card" data-id="{{item.id}}" bindtap="openCell">
+    <view><view class="name">{{item.name}}</view><view class="small muted">{{item.cellName}} · {{item.count}} 次记录 · 最近 {{item.lastDate}}</view></view>
+    <view class="right"><view class="value">{{item.lastConfluence}}%</view><view class="small {{item.delta>=0?'up':'down'}}">首末差 {{item.delta>=0?'+':''}}{{item.delta}}%</view></view>
+  </view>
+  <view class="card note"><view class="section-title">怎么看这些数？</view><view class="small muted">汇合度来自你的手动记录，适合回顾培养节奏、比较前后状态；不要直接当作论文级定量结果。</view></view>
+</view>
