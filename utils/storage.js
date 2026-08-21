@@ -23,6 +23,23 @@ function updateRecord(id, patch) {
   saveRecords(items)
   return getRecord(id)
 }
+function normalizeImageMeta(record){
+  const images=Array.isArray(record&&record.images)?record.images:[]
+  const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
+  return images.map((src,index)=>{
+    const item=source[index]||{}
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim()}
+  })
+}
+function updateImageMeta(recordId,index,patch){
+  const record=getRecord(recordId)
+  if(!record) throw new Error('RECORD_NOT_FOUND')
+  const meta=normalizeImageMeta(record)
+  if(index<0||index>=meta.length) throw new Error('IMAGE_NOT_FOUND')
+  const current=meta[index]
+  meta[index]={favorite:patch&&Object.prototype.hasOwnProperty.call(patch,'favorite')?!!patch.favorite:current.favorite,note:patch&&Object.prototype.hasOwnProperty.call(patch,'note')?String(patch.note||'').trim():current.note}
+  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:x.favorite,note:x.note}))})
+}
 function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); if(record) refreshCellSnapshot(record.cellId) }
 
 function createCell(form) {
@@ -39,12 +56,13 @@ function createCell(form) {
 function addObservation(cellId, form) {
   const cell=getCell(cellId); if(!cell) throw new Error('CELL_NOT_FOUND')
   const now=Date.now()
+  const images=Array.isArray(form.images)?form.images:[]
   const record={
     id:uid('rec'), cellId, cellName:cell.name, passage:form.passage||cell.passage||'', condition:form.condition||cell.condition||'',
     experimentGroup:(form.experimentGroup||cell.experimentGroup||'').trim(), tags:cleanTags(form.tags), isKey:!!form.isKey,
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
     operation:form.operation||'无操作', score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images:form.images||[], note:(form.note||'').trim(), nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now
+    images, imageMeta:images.map(()=>({favorite:false,note:''})), note:(form.note||'').trim(), nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now
   }
   addRecord(record)
   updateCell(cellId,{
@@ -62,7 +80,7 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:1,app:'细胞日记本',version:'0.8.0',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:1,app:'细胞日记本',version:'0.9.0',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
@@ -90,4 +108,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy() }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
