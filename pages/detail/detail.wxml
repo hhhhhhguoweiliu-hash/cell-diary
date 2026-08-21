@@ -19,7 +19,16 @@
     <view class="row"><text>疑似污染</text><text class="{{record.contamination?'danger':''}}">{{record.contamination?'是':'否'}}</text></view>
     <view class="row"><text>脱落 / 死细胞</text><text class="{{record.detachment?'danger':''}}">{{record.detachment?'是':'否'}}</text></view>
   </view>
-  <view class="card section" wx:if="{{record.images&&record.images.length}}"><view class="section-title">显微图片</view><view class="image-grid"><view wx:for="{{record.images}}" wx:key="*this" class="image-wrap"><image class="thumb {{record.isKey?'key-image':''}}" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage" /><view wx:if="{{record.isKey}}" class="image-star">★</view></view></view></view>
+  <view class="card section" wx:if="{{imageItems.length}}">
+    <view class="section-title">显微图片</view><view class="small muted image-help">每张图片可以单独收藏和写备注，收藏后可在全局搜索里快速找到。</view>
+    <view class="image-grid">
+      <view wx:for="{{imageItems}}" wx:key="index" class="image-card">
+        <view class="image-wrap"><image class="thumb {{item.favorite?'favorite-image':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewImage" /><view wx:if="{{record.isKey}}" class="record-key-mark">关键</view><view wx:if="{{item.favorite}}" class="image-star">★</view></view>
+        <view wx:if="{{item.note}}" class="image-note">{{item.note}}</view>
+        <view class="image-actions"><button class="image-action {{item.favorite?'active':''}}" data-index="{{item.index}}" bindtap="toggleFavorite">{{item.favorite?'★ 已收藏':'☆ 收藏'}}</button><button class="image-action" data-index="{{item.index}}" bindtap="editImageNote">{{item.note?'改备注':'写备注'}}</button></view>
+      </view>
+    </view>
+  </view>
   <view class="card section" wx:if="{{record.note}}"><view class="section-title">备注</view><view class="note">{{record.note}}</view></view>
   <view class="card section" wx:if="{{record.nextActionType||record.nextActionDate}}"><view class="section-title">下一步</view><view class="row"><text>事项</text><text>{{record.nextActionType||'未设置'}}</text></view><view class="row"><text>日期</text><text>{{record.nextActionDate||'未设置'}}</text></view></view>
   <button class="btn-ghost" bindtap="goCell">返回这皿细胞</button><button class="delete-btn" bindtap="remove">删除这条记录</button>
