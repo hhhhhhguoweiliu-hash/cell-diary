@@ -5,10 +5,11 @@
     <view class="stat"><view class="v">{{record.confluence}}%</view><view class="k">汇合度</view></view>
     <view class="stat"><view class="v">{{record.condition||'-'}}</view><view class="k">培养条件</view></view>
   </view>
-  <view class="card section" wx:if="{{record.experimentGroup || record.tags.length || record.isKey}}">
+  <view class="card section">
     <view class="section-title">实验标记</view>
     <view class="row" wx:if="{{record.experimentGroup}}"><text>实验分组</text><text>{{record.experimentGroup}}</text></view>
     <view wx:if="{{record.tags.length}}" class="detail-tags"><text wx:for="{{record.tags}}" wx:key="*this" class="detail-tag">{{item}}</text></view>
+    <view wx:if="{{!record.experimentGroup && !record.tags.length}}" class="small muted empty-mark">这条旧记录还没有实验标签，可先标记为关键记录。</view>
     <button class="key-toggle {{record.isKey?'active':''}}" bindtap="toggleKey">{{record.isKey?'★ 已标记关键记录':'☆ 标记为关键记录'}}</button>
   </view>
   <view class="card section"><view class="section-title">今天发生了什么</view>
