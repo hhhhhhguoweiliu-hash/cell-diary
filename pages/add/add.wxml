@@ -1,5 +1,5 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG · v0.3</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v0.6</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
 
   <view wx:if="{{latestRecord}}" class="last-card card">
     <view class="last-copy">
@@ -45,11 +45,20 @@
     <view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写今天值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
   </view>
 
-  <view class="card form-card">
-    <view class="section-title">下一次提醒</view><view class="grid2 next-grid">
-      <view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置'}}</view></picker></view>
+  <view class="card form-card reminder-card">
+    <view class="label-row"><view class="section-title">安排下一步</view><view class="clear-reminder" bindtap="clearReminder">清除</view></view>
+    <view class="small muted reminder-hint">先选事项，再点一个常用日期；也可以用下面的选择器精确设置。</view>
+    <view class="operation-chips next-action-chips">
+      <view wx:for="{{quickNextActions}}" wx:key="*this" class="op-chip {{form.nextActionType===item?'selected':''}}" data-value="{{item}}" bindtap="selectNextAction">{{item}}</view>
+    </view>
+    <view class="quick-days">
+      <view wx:for="{{quickDays}}" wx:key="days" class="day-chip" data-days="{{item.days}}" bindtap="setQuickDate">{{item.label}}</view>
+    </view>
+    <view class="grid2 next-grid">
+      <view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置事项'}}</view></picker></view>
       <view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view>
     </view>
+    <view wx:if="{{form.nextActionType || form.nextActionDate}}" class="reminder-preview">下一步：{{form.nextActionType||'未选事项'}} · {{form.nextActionDate||'未选日期'}}</view>
   </view>
   <button class="btn-primary save-btn" bindtap="save">保存并返回</button>
   <view class="save-hint small muted">保存后直接回到上一页，详情可在时间轴里随时查看。</view>
