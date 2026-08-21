@@ -3,7 +3,7 @@ const fmt=require('../../utils/format')
 const cultureAssistant=require('../../utils/culture-assistant')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[],tagSummary:[],keyCount:0},
+  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[],tagSummary:[],keyCount:0,favoriteCount:0},
   onLoad(options){this.setData({id:options.id||''})},
   onShow(){this.load()},
   load(){
@@ -14,14 +14,15 @@ Page({
     const due=fmt.dateStatus(cell.nextActionDate)
     const trend=records.slice(0,6).reverse().map(r=>({id:r.id,date:fmt.shortDate(r.createdAt),value:Number(r.confluence||0),height:Math.max(10,Number(r.confluence||0))}))
     const photos=[]
-    sourceRecords.forEach(r=>(r.images||[]).forEach((src,index)=>photos.push({id:`${r.id}_${index}`,src,dateText:fmt.shortDate(r.createdAt),recordId:r.id,isKey:!!r.isKey,tags:Array.isArray(r.tags)?r.tags:[]})))
+    sourceRecords.forEach(r=>storage.normalizeImageMeta(r).forEach((meta,index)=>photos.push({id:`${r.id}_${index}`,src:meta.src,dateText:fmt.shortDate(r.createdAt),recordId:r.id,index,isKey:!!r.isKey,favorite:meta.favorite,note:meta.note,tags:Array.isArray(r.tags)?r.tags:[]})))
     const counts={}
     sourceRecords.forEach(r=>(Array.isArray(r.tags)?r.tags:[]).forEach(tag=>{counts[tag]=(counts[tag]||0)+1}))
     const tagSummary=Object.keys(counts).map(label=>({label,count:counts[label]})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,6)
     const keyCount=sourceRecords.filter(r=>r.isKey).length
+    const favoriteCount=photos.filter(p=>p.favorite).length
     const viewCell=Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text})
     const assistant=cultureAssistant.analyze(viewCell,sourceRecords,due)
-    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12),tagSummary,keyCount})
+    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
