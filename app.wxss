@@ -16,7 +16,11 @@ page {
 .tag.good { background:#E8F4EC; color:#24633D; }
 .tag.bad { background:#FDEBEC; color:#A23A43; }
 .section-title { font-size: 30rpx; font-weight: 700; }
-.input, .picker-value, .textarea { width:100%; box-sizing:border-box; background:#F7F9F8; border:1rpx solid #E5ECE8; border-radius:18rpx; padding:22rpx 24rpx; font-size:28rpx; }
+.field { min-width:0; }
+picker { display:block; width:100%; min-width:0; }
+.input, .picker-value, .textarea { width:100%; min-width:0; box-sizing:border-box; background:#F7F9F8; border:1rpx solid #E5ECE8; border-radius:18rpx; padding:22rpx 24rpx; font-size:28rpx; }
+.input { height:82rpx; padding-top:0; padding-bottom:0; line-height:82rpx; }
+.picker-value { min-height:82rpx; line-height:38rpx; display:flex; align-items:center; overflow:hidden; }
 .textarea { min-height: 180rpx; }
 .label { font-size: 26rpx; font-weight: 600; margin-bottom: 14rpx; }
 .placeholder { color:#A7B2AC; }
