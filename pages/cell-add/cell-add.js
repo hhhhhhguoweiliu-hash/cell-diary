@@ -1,20 +1,29 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const templateStore=require('../../utils/templates')
 Page({
   data:{
     vessels:['6孔板','12孔板','24孔板','96孔板','T25培养瓶','T75培养瓶','培养皿','共聚焦皿','其他'],
     conditions:['常氧','缺氧','处理组','对照组','其他'],
     actions:['','换液','传代','加药','观察/拍照','其他'],
+    templates:[],saveAsTemplate:false,activeTemplateId:'',
     form:{name:'',alias:'',passage:'',vessel:'',condition:'',medium:'',startedAt:fmt.formatDate(),nextActionType:'',nextActionDate:'',note:''}
   },
-  onInput(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
-  onVesselChange(e){this.setData({'form.vessel':this.data.vessels[e.detail.value]})},
-  onConditionChange(e){this.setData({'form.condition':this.data.conditions[e.detail.value]})},
+  onShow(){this.setData({templates:templateStore.getTemplates()})},
+  applyTemplate(e){
+    const tpl=this.data.templates.find(x=>x.id===e.currentTarget.dataset.id);if(!tpl)return
+    this.setData({activeTemplateId:tpl.id,form:Object.assign({},this.data.form,{name:tpl.name||'',vessel:tpl.vessel||'',condition:tpl.condition||'',medium:tpl.medium||'',note:tpl.note||this.data.form.note})})
+  },
+  onInput(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value,activeTemplateId:''})},
+  onVesselChange(e){this.setData({'form.vessel':this.data.vessels[e.detail.value],activeTemplateId:''})},
+  onConditionChange(e){this.setData({'form.condition':this.data.conditions[e.detail.value],activeTemplateId:''})},
   onActionChange(e){this.setData({'form.nextActionType':this.data.actions[e.detail.value]})},
   onDateChange(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
+  onSaveTemplateChange(e){this.setData({saveAsTemplate:e.detail.value})},
   save(){
     const f=this.data.form
     if(!f.name.trim()){wx.showToast({title:'请填写细胞名称',icon:'none'});return}
+    if(this.data.saveAsTemplate)templateStore.saveTemplate(f)
     const cell=storage.createCell(f)
     wx.showToast({title:'已建立',icon:'success'})
     setTimeout(()=>wx.redirectTo({url:`/pages/cell/cell?id=${cell.id}`}),350)
