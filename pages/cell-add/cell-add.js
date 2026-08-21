@@ -7,7 +7,7 @@ Page({
     conditions:['常氧','缺氧','处理组','对照组','其他'],
     actions:['','换液','传代','加药','观察/拍照','其他'],
     templates:[],saveAsTemplate:false,activeTemplateId:'',
-    form:{name:'',alias:'',passage:'',vessel:'',condition:'',medium:'',startedAt:fmt.formatDate(),nextActionType:'',nextActionDate:'',note:''}
+    form:{name:'',alias:'',passage:'',vessel:'',condition:'',medium:'',experimentGroup:'',startedAt:fmt.formatDate(),nextActionType:'',nextActionDate:'',note:''}
   },
   onShow(){this.setData({templates:templateStore.getTemplates()})},
   applyTemplate(e){
