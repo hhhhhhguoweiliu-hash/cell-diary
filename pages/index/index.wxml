@@ -29,7 +29,7 @@
   <view wx:if="{{cells.length}}" class="tool-actions">
     <button class="tool-btn" bindtap="createCell">＋ 新建细胞</button>
     <button class="tool-btn" bindtap="goStats">趋势</button>
-    <button class="tool-btn" bindtap="goSettings">数据</button>
+    <button class="tool-btn data-tool" bindtap="goSettings">数据备份与恢复</button>
   </view>
 
   <view class="section-head cells-head"><view class="section-title">我的细胞</view><view class="small muted">按需要关注的优先级排列</view></view>
