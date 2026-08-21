@@ -3,7 +3,7 @@ const fmt=require('../../utils/format')
 const cultureAssistant=require('../../utils/culture-assistant')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null},
+  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[]},
   onLoad(options){this.setData({id:options.id||''})},
   onShow(){this.load()},
   load(){
@@ -13,13 +13,16 @@ Page({
     const records=sourceRecords.map((r,i)=>Object.assign({},r,{dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${sourceRecords.length-i}`,scoreText:scoreText[r.score]||'未评级'}))
     const due=fmt.dateStatus(cell.nextActionDate)
     const trend=records.slice(0,6).reverse().map(r=>({id:r.id,date:fmt.shortDate(r.createdAt),value:Number(r.confluence||0),height:Math.max(10,Number(r.confluence||0))}))
+    const photos=[]
+    sourceRecords.forEach(r=>(r.images||[]).forEach((src,index)=>photos.push({id:`${r.id}_${index}`,src,dateText:fmt.shortDate(r.createdAt),recordId:r.id})))
     const viewCell=Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text})
     const assistant=cultureAssistant.analyze(viewCell,sourceRecords,due)
-    this.setData({cell:viewCell,records,trend,due,assistant})
+    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12)})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
   openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
+  previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
   compare(){wx.navigateTo({url:`/pages/compare/compare?cellId=${this.data.id}`})},
   shareCard(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}`})},
   archive(){

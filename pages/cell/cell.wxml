@@ -1,6 +1,6 @@
 <view class="container" wx:if="{{cell}}">
   <view class="profile card">
-    <view class="profile-top"><view><view class="eyebrow">MY CELL · v0.4</view><view class="cell-name">{{cell.displayName}}</view><view class="muted">{{cell.name}} · P{{cell.passage||'-'}} · 已培养 {{cell.ageDays}} 天</view></view><view class="culture-icon">🧫</view></view>
+    <view class="profile-top"><view><view class="eyebrow">MY CELL · v0.6</view><view class="cell-name">{{cell.displayName}}</view><view class="muted">{{cell.name}} · P{{cell.passage||'-'}} · 已培养 {{cell.ageDays}} 天</view></view><view class="culture-icon">🧫</view></view>
     <view class="profile-grid">
       <view><text class="v">{{cell.lastConfluence===null?'-':cell.lastConfluence}}%</text><text class="k">最近汇合度</text></view>
       <view><text class="v">{{cell.condition||'-'}}</text><text class="k">培养条件</text></view>
@@ -27,6 +27,18 @@
       </view>
     </view>
     <view class="assistant-note">仅根据你填写的记录做轻量提示，不替代细胞系说明、实验室 SOP、污染检测或正式科研定量。</view>
+  </view>
+
+  <view wx:if="{{photos.length}}" class="card photo-card">
+    <view class="section-head photo-head"><view><view class="section-title">最近显微图片</view><view class="small muted">最近 {{photos.length}} 张 · 点图可连续查看</view></view></view>
+    <scroll-view class="photo-strip" scroll-x="true" enhanced="true" show-scrollbar="false">
+      <view class="photo-strip-inner">
+        <view wx:for="{{photos}}" wx:key="id" class="photo-item">
+          <image class="photo-thumb" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhotos" />
+          <view class="photo-date">{{item.dateText}}</view>
+        </view>
+      </view>
+    </scroll-view>
   </view>
 
   <view wx:if="{{trend.length}}" class="card trend-card">

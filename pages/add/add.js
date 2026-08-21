@@ -9,6 +9,8 @@ Page({
     operations:['无操作','换液','传代','铺板','冻存','复苏','加药','转染','染色/成像','其他'],
     quickOperations:['无操作','换液','传代','加药','染色/成像'],
     nextActions:['','换液','传代','加药','观察/拍照','其他'],
+    quickNextActions:['换液','传代','加药','观察/拍照'],
+    quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     form:{passage:'',condition:'',confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
@@ -45,7 +47,10 @@ Page({
   onOperationChange(e){this.setOperation(this.data.operations[e.detail.value])},
   selectOperation(e){this.setOperation(e.currentTarget.dataset.value)},
   onNextActionChange(e){this.setData({'form.nextActionType':this.data.nextActions[e.detail.value]})},
+  selectNextAction(e){this.setData({'form.nextActionType':e.currentTarget.dataset.value})},
   onDateChange(e){this.setData({'form.nextActionDate':e.detail.value})},
+  setQuickDate(e){const d=new Date();d.setDate(d.getDate()+Number(e.currentTarget.dataset.days||0));this.setData({'form.nextActionDate':fmt.formatDate(d)})},
+  clearReminder(){this.setData({'form.nextActionType':'','form.nextActionDate':''});wx.showToast({title:'已取消下一次提醒',icon:'none'})},
   onConfluenceChange(e){this.setData({'form.confluence':e.detail.value})},
   selectScore(e){this.setData({'form.score':e.currentTarget.dataset.value})},
   reuseLast(){
