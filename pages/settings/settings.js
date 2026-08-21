@@ -3,9 +3,12 @@ const templateStore=require('../../utils/templates')
 const cloudSync=require('../../utils/cloud-sync')
 function escapeCsv(value){const s=String(value==null?'':value);return `"${s.replace(/"/g,'""')}"`}
 function buildCsv(records){
-  const headers=['时间','细胞档案ID','细胞名称','实验分组','记录标签','关键记录','代次','培养条件','汇合度(%)','形态','培养基','操作','状态','疑似污染','脱落/死细胞增多','下次事项','下次日期','备注','图片数量']
+  const headers=['时间','细胞档案ID','细胞名称','实验分组','记录标签','关键记录','代次','培养条件','汇合度(%)','形态','培养基','操作','状态','疑似污染','脱落/死细胞增多','下次事项','下次日期','备注','图片数量','收藏图片数','图片备注']
   const score={good:'良好',watch:'观察',bad:'异常'}
-  const rows=records.map(r=>[new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(Array.isArray(r.tags)?r.tags:[]).join(' / '),r.isKey?'是':'否',r.passage,r.condition,r.confluence,r.morphology,r.medium,r.operation,score[r.score]||'',r.contamination?'是':'否',r.detachment?'是':'否',r.nextActionType,r.nextActionDate,r.note,(r.images||[]).length])
+  const rows=records.map(r=>{
+    const imageMeta=storage.normalizeImageMeta(r)
+    return [new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(Array.isArray(r.tags)?r.tags:[]).join(' / '),r.isKey?'是':'否',r.passage,r.condition,r.confluence,r.morphology,r.medium,r.operation,score[r.score]||'',r.contamination?'是':'否',r.detachment?'是':'否',r.nextActionType,r.nextActionDate,r.note,(r.images||[]).length,imageMeta.filter(x=>x.favorite).length,imageMeta.map((x,i)=>x.note?`图${i+1}: ${x.note}`:'').filter(Boolean).join(' / ')]
+  })
   return '\uFEFF'+[headers,...rows].map(row=>row.map(escapeCsv).join(',')).join('\n')
 }
 function fullBackup(){const payload=storage.buildBackup();payload.templates=templateStore.getCustomTemplates();return payload}
