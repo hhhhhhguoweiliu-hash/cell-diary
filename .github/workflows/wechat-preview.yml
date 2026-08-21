@@ -1,0 +1,67 @@
+name: WeChat Mobile Preview
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WECHAT_APPID: wx403faf12fbb1aeef
+      WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
+      WECHAT_PRIVATE_KEY_PATH: /tmp/private.wx403faf12fbb1aeef.key
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${WECHAT_PRIVATE_KEY:-}" ]; then
+            echo "Repository secret WECHAT_PRIVATE_KEY is missing."
+            exit 1
+          fi
+          printf '%s' "$WECHAT_PRIVATE_KEY" > "$WECHAT_PRIVATE_KEY_PATH"
+          chmod 600 "$WECHAT_PRIVATE_KEY_PATH"
+
+      - name: Install miniprogram-ci
+        run: npm install --no-save --no-package-lock miniprogram-ci@2.1.31
+
+      - name: Generate WeChat preview QR
+        run: node .github/scripts/wechat-preview.js
+
+      - name: Upload preview QR
+        uses: actions/upload-artifact@v4
+        with:
+          name: wechat-preview-qrcode
+          path: wechat-preview.png
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Mobile instructions
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo '## 微信手机预览已生成'
+            echo ''
+            echo '在本次 Actions 运行页面下载 `wechat-preview-qrcode`，保存 `wechat-preview.png` 到手机相册，然后在微信「扫一扫 → 相册」识别即可。'
+            echo ''
+            echo '> 二维码仅用于开发预览，不会发布正式版本。'
+          } >> "$GITHUB_STEP_SUMMARY"
