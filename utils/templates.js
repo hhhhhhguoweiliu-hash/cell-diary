@@ -1,8 +1,8 @@
 const KEY='cell_diary_templates_v1'
 
 const BUILT_INS=[
-  {id:'builtin_arpe19',label:'ARPE-19',name:'ARPE-19',vessel:'',condition:'常氧',medium:'',note:'培养参数请按本实验室 SOP 确认。',builtin:true},
-  {id:'builtin_hek293t',label:'HEK293T',name:'HEK293T',vessel:'',condition:'常氧',medium:'',note:'培养参数请按本实验室 SOP 确认。',builtin:true},
+  {id:'builtin_arpe19',label:'ARPE-19',name:'ARPE-19',vessel:'',condition:'常氧',medium:'',note:'',builtin:true},
+  {id:'builtin_hek293t',label:'HEK293T',name:'HEK293T',vessel:'',condition:'常氧',medium:'',note:'',builtin:true},
   {id:'builtin_blank',label:'空白模板',name:'',vessel:'',condition:'',medium:'',note:'',builtin:true}
 ]
 
