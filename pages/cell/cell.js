@@ -1,17 +1,21 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const cultureAssistant=require('../../utils/culture-assistant')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{id:'',cell:null,records:[],trend:[],due:null},
+  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null},
   onLoad(options){this.setData({id:options.id||''})},
   onShow(){this.load()},
   load(){
     const cell=storage.getCell(this.data.id)
     if(!cell){wx.showToast({title:'细胞档案不存在',icon:'none'});return}
-    const records=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt).map((r,i)=>Object.assign({},r,{dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${storage.getRecords(cell.id).length-i}`,scoreText:scoreText[r.score]||'未评级'}))
+    const sourceRecords=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)
+    const records=sourceRecords.map((r,i)=>Object.assign({},r,{dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${sourceRecords.length-i}`,scoreText:scoreText[r.score]||'未评级'}))
     const due=fmt.dateStatus(cell.nextActionDate)
     const trend=records.slice(0,6).reverse().map(r=>({id:r.id,date:fmt.shortDate(r.createdAt),value:Number(r.confluence||0),height:Math.max(10,Number(r.confluence||0))}))
-    this.setData({cell:Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text}),records,trend,due})
+    const viewCell=Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text})
+    const assistant=cultureAssistant.analyze(viewCell,sourceRecords,due)
+    this.setData({cell:viewCell,records,trend,due,assistant})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
