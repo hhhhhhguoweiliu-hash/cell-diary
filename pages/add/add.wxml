@@ -1,16 +1,30 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v0.3</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+
+  <view wx:if="{{latestRecord}}" class="last-card card">
+    <view class="last-copy">
+      <view class="small muted">上次 {{latestRecord.dateText}}</view>
+      <view class="last-summary">汇合 {{latestRecord.confluence}}% · {{latestRecord.morphology||'未记形态'}} · {{latestRecord.scoreText}}</view>
+    </view>
+    <button class="reuse-btn" bindtap="reuseLast">沿用状态</button>
+  </view>
+
   <view class="card form-card">
     <view class="grid2">
       <view class="field"><view class="label">代次</view><input class="input" type="number" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view>
       <view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value">{{form.condition || '请选择'}}</view></picker></view>
     </view>
     <view class="field"><view class="label-row"><view class="label">汇合度</view><view class="confluence">{{form.confluence}}%</view></view><slider min="0" max="100" step="5" value="{{form.confluence}}" activeColor="#245C45" block-color="#245C45" bindchange="onConfluenceChange" /></view>
+    <view class="field"><view class="label">今天做了什么</view>
+      <view class="operation-chips">
+        <view wx:for="{{quickOperations}}" wx:key="*this" class="op-chip {{form.operation===item?'selected':''}}" data-value="{{item}}" bindtap="selectOperation">{{item}}</view>
+      </view>
+      <picker mode="selector" range="{{operations}}" bindchange="onOperationChange"><view class="more-operation">更多操作 · 当前：{{form.operation}}</view></picker>
+    </view>
     <view class="grid2">
       <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
-      <view class="field"><view class="label">本次操作</view><picker mode="selector" range="{{operations}}" bindchange="onOperationChange"><view class="picker-value">{{form.operation}}</view></picker></view>
+      <view class="field"><view class="label">培养基</view><input class="input" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
     </view>
-    <view class="field"><view class="label">培养基</view><input class="input" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
 
   <view class="card form-card">
@@ -39,5 +53,6 @@
       <view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view>
     </view>
   </view>
-  <button class="btn-primary save-btn" bindtap="save">保存今日状态</button>
+  <button class="btn-primary save-btn" bindtap="save">保存并返回</button>
+  <view class="save-hint small muted">保存后直接回到上一页，详情可在时间轴里随时查看。</view>
 </view>
