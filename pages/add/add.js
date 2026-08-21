@@ -1,32 +1,65 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
   data:{
-    cellId:'',cell:null,
+    cellId:'',cell:null,latestRecord:null,
     conditions:['常氧','缺氧','处理组','对照组','其他'],
     morphologies:['正常','铺路石样','梭形','圆缩','极化明显','碎片增多','状态不均一','其他'],
     operations:['无操作','换液','传代','铺板','冻存','复苏','加药','转染','染色/成像','其他'],
+    quickOperations:['无操作','换液','传代','加药','染色/成像'],
     nextActions:['','换液','传代','加药','观察/拍照','其他'],
     form:{passage:'',condition:'',confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
     if(!cell){wx.showModal({title:'无法记录',content:'请先建立细胞档案。',showCancel:false,success:()=>wx.navigateBack()});return}
-    this.setData({cellId:cell.id,cell,form:Object.assign({},this.data.form,{passage:cell.passage||'',condition:cell.condition||'',medium:cell.medium||'',nextActionType:cell.nextActionType||'',nextActionDate:cell.nextActionDate||''})})
+    const latest=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)[0]||null
+    const latestRecord=latest?Object.assign({},latest,{dateText:fmt.formatDateTime(latest.createdAt),scoreText:scoreText[latest.score]||'未评级'}):null
+    this.setData({
+      cellId:cell.id,
+      cell,
+      latestRecord,
+      form:Object.assign({},this.data.form,{
+        passage:cell.passage||'',
+        condition:cell.condition||'',
+        medium:cell.medium||'',
+        nextActionType:cell.nextActionType||'',
+        nextActionDate:cell.nextActionDate||''
+      })
+    })
   },
   onInput(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
   onSwitch(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
   onConditionChange(e){this.setData({'form.condition':this.data.conditions[e.detail.value]})},
   onMorphologyChange(e){this.setData({'form.morphology':this.data.morphologies[e.detail.value]})},
-  onOperationChange(e){
-    const op=this.data.operations[e.detail.value]; const patch={'form.operation':op}
-    if(op==='传代' && this.data.form.passage!=='') patch['form.passage']=String(Number(this.data.form.passage)+1)
+  setOperation(op){
+    const currentOp=this.data.form.operation
+    const currentPassage=String(this.data.form.passage||'')
+    const cellPassage=String((this.data.cell&&this.data.cell.passage)||'')
+    const patch={'form.operation':op}
+    if(op==='传代'&&currentOp!=='传代'&&currentPassage!=='') patch['form.passage']=String(Number(currentPassage)+1)
+    else if(currentOp==='传代'&&op!=='传代'&&cellPassage!=='') patch['form.passage']=cellPassage
     this.setData(patch)
   },
+  onOperationChange(e){this.setOperation(this.data.operations[e.detail.value])},
+  selectOperation(e){this.setOperation(e.currentTarget.dataset.value)},
   onNextActionChange(e){this.setData({'form.nextActionType':this.data.nextActions[e.detail.value]})},
   onDateChange(e){this.setData({'form.nextActionDate':e.detail.value})},
   onConfluenceChange(e){this.setData({'form.confluence':e.detail.value})},
   selectScore(e){this.setData({'form.score':e.currentTarget.dataset.value})},
+  reuseLast(){
+    const r=this.data.latestRecord
+    if(!r)return
+    this.setData({
+      'form.confluence':Number(r.confluence||0),
+      'form.morphology':r.morphology||'',
+      'form.condition':r.condition||this.data.form.condition,
+      'form.medium':r.medium||this.data.form.medium,
+      'form.score':r.score||'good'
+    })
+    wx.showToast({title:'已沿用上次状态',icon:'none'})
+  },
   chooseImage(){
     const remain=4-this.data.form.images.length
     wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album','camera'],sizeType:['compressed'],success:async res=>{
@@ -41,8 +74,8 @@ Page({
   save(){
     try{
       const rec=storage.addObservation(this.data.cellId,this.data.form)
-      wx.showToast({title:'记录完成',icon:'success'})
-      setTimeout(()=>wx.redirectTo({url:`/pages/detail/detail?id=${rec.id}`}),350)
+      wx.showToast({title:'今日状态已记录',icon:'success'})
+      setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/detail/detail?id=${rec.id}`})}),350)
     }catch(err){wx.showToast({title:'保存失败',icon:'none'})}
   }
 })
