@@ -11,7 +11,8 @@ Page({
     nextActions:['','换液','传代','加药','观察/拍照','其他'],
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
-    form:{passage:'',condition:'',confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',nextActionType:'',nextActionDate:''}
+    recordTags:['处理前','处理后','对照','复测','关键节点'],
+    form:{passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
@@ -25,6 +26,7 @@ Page({
       form:Object.assign({},this.data.form,{
         passage:cell.passage||'',
         condition:cell.condition||'',
+        experimentGroup:cell.experimentGroup||'',
         medium:cell.medium||'',
         nextActionType:cell.nextActionType||'',
         nextActionDate:cell.nextActionDate||''
@@ -46,6 +48,13 @@ Page({
   },
   onOperationChange(e){this.setOperation(this.data.operations[e.detail.value])},
   selectOperation(e){this.setOperation(e.currentTarget.dataset.value)},
+  toggleTag(e){
+    const value=e.currentTarget.dataset.value
+    const tags=[...(this.data.form.tags||[])]
+    const index=tags.indexOf(value)
+    if(index>=0)tags.splice(index,1);else tags.push(value)
+    this.setData({'form.tags':tags})
+  },
   onNextActionChange(e){this.setData({'form.nextActionType':this.data.nextActions[e.detail.value]})},
   selectNextAction(e){this.setData({'form.nextActionType':e.currentTarget.dataset.value})},
   onDateChange(e){this.setData({'form.nextActionDate':e.detail.value})},
@@ -60,6 +69,7 @@ Page({
       'form.confluence':Number(r.confluence||0),
       'form.morphology':r.morphology||'',
       'form.condition':r.condition||this.data.form.condition,
+      'form.experimentGroup':r.experimentGroup||this.data.form.experimentGroup,
       'form.medium':r.medium||this.data.form.medium,
       'form.score':r.score||'good'
     })
