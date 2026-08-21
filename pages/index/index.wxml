@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">CELL DIARY · v0.8</view>
+      <view class="eyebrow">CELL DIARY · v0.9</view>
       <view class="title">细胞日记本</view>
       <view class="subtitle">{{todayLabel}} · 今天先看需要处理的细胞</view>
     </view>
@@ -29,8 +29,9 @@
 
   <view wx:if="{{cells.length}}" class="tool-actions">
     <button class="tool-btn" bindtap="createCell">＋ 新建细胞</button>
+    <button class="tool-btn search-tool" bindtap="goSearch">全局搜索</button>
     <button class="tool-btn" bindtap="goStats">实验汇总</button>
-    <button class="tool-btn data-tool" bindtap="goSettings">数据备份与恢复</button>
+    <button class="tool-btn data-tool" bindtap="goSettings">数据备份</button>
   </view>
 
   <view class="section-head cells-head"><view class="section-title">我的细胞</view><view class="small muted">按需要关注的优先级排列</view></view>
