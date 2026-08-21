@@ -10,7 +10,7 @@
   </view>
 
   <view class="card form-card">
-    <view class="grid2">
+    <view class="grid2 grid-basic">
       <view class="field"><view class="label">代次</view><input class="input" type="number" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view>
       <view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value">{{form.condition || '请选择'}}</view></picker></view>
     </view>
@@ -21,10 +21,8 @@
       </view>
       <picker mode="selector" range="{{operations}}" bindchange="onOperationChange"><view class="more-operation">更多操作 · 当前：{{form.operation}}</view></picker>
     </view>
-    <view class="grid2">
-      <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
-      <view class="field"><view class="label">培养基</view><input class="input" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
-    </view>
+    <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
+    <view class="field"><view class="label">培养基</view><input class="input" placeholder="例如 DMEM/F12 + 10% FBS" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
 
   <view class="card form-card">
