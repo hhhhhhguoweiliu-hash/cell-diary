@@ -1,6 +1,6 @@
 <view class="container">
   <view class="head">
-    <view class="eyebrow">EXPERIMENT SUMMARY · v0.8</view>
+    <view class="eyebrow">EXPERIMENT SUMMARY · v1.0 RC</view>
     <view class="title">实验汇总</view>
     <view class="muted">按分组、标签和关键节点快速回看。这里用于实验管理，不替代正式科研统计。</view>
   </view>
@@ -12,67 +12,24 @@
     <view class="card summary-card"><text class="summary-strong">{{stats.key}}</text><text>关键记录</text></view>
   </view>
 
+  <button class="compare-entry" bindtap="goGroupCompare">⇄ 双实验组并排对比</button>
+
   <view class="card filter-card">
     <view class="filter-head"><view><view class="section-title">筛选实验</view><view class="small muted">组合筛选可以叠加使用</view></view><view wx:if="{{hasActiveFilter}}" class="clear" bindtap="clearFilters">清除筛选</view></view>
-
-    <view class="filter-block">
-      <view class="filter-label">实验分组</view>
-      <scroll-view scroll-x="true" class="chip-scroll" show-scrollbar="false">
-        <view class="chip-row"><view wx:for="{{groupOptions}}" wx:key="value" class="chip {{item.selected?'selected':''}}" data-value="{{item.value}}" bindtap="selectGroup">{{item.label}}</view></view>
-      </scroll-view>
-    </view>
-
-    <view class="filter-block">
-      <view class="filter-label">记录标签</view>
-      <scroll-view scroll-x="true" class="chip-scroll" show-scrollbar="false">
-        <view class="chip-row"><view wx:for="{{tagOptions}}" wx:key="value" class="chip {{item.selected?'selected':''}}" data-value="{{item.value}}" bindtap="selectTag">{{item.label}}</view></view>
-      </scroll-view>
-    </view>
-
-    <view class="toggle-row">
-      <view class="toggle-chip {{keyOnly?'selected key-selected':''}}" bindtap="toggleKey">★ 只看关键</view>
-      <view class="toggle-chip {{imagesOnly?'selected':''}}" bindtap="toggleImages">有显微图片</view>
-    </view>
+    <view class="filter-block"><view class="filter-label">实验分组</view><scroll-view scroll-x="true" class="chip-scroll" show-scrollbar="false"><view class="chip-row"><view wx:for="{{groupOptions}}" wx:key="value" class="chip {{item.selected?'selected':''}}" data-value="{{item.value}}" bindtap="selectGroup">{{item.label}}</view></view></scroll-view></view>
+    <view class="filter-block"><view class="filter-label">记录标签</view><scroll-view scroll-x="true" class="chip-scroll" show-scrollbar="false"><view class="chip-row"><view wx:for="{{tagOptions}}" wx:key="value" class="chip {{item.selected?'selected':''}}" data-value="{{item.value}}" bindtap="selectTag">{{item.label}}</view></view></scroll-view></view>
+    <view class="toggle-row"><view class="toggle-chip {{keyOnly?'selected key-selected':''}}" bindtap="toggleKey">★ 只看关键</view><view class="toggle-chip {{imagesOnly?'selected':''}}" bindtap="toggleImages">有显微图片</view></view>
   </view>
 
   <view class="section-head-row"><view><view class="section-title">批次汇总</view><view class="small muted">点击某一组可直接筛选</view></view><view class="small muted">{{groupSummary.length}} 组</view></view>
   <view wx:if="{{groupSummary.length===0}}" class="card empty">当前筛选没有可汇总记录</view>
-  <view wx:for="{{groupSummary}}" wx:key="key" class="group-card card" data-value="{{item.key}}" bindtap="selectSummaryGroup">
-    <view class="group-top"><view class="group-name">{{item.label}}</view><view class="group-last">最近 {{item.lastDate}}</view></view>
-    <view class="group-metrics">
-      <view><text>{{item.cells}}</text><text>细胞</text></view>
-      <view><text>{{item.records}}</text><text>记录</text></view>
-      <view><text>{{item.keyCount}}</text><text>关键</text></view>
-      <view><text>{{item.imageCount}}</text><text>图片</text></view>
-    </view>
-    <view wx:if="{{item.alerts}}" class="group-alert">其中 {{item.alerts}} 条需要关注</view>
-  </view>
+  <view wx:for="{{groupSummary}}" wx:key="key" class="group-card card" data-value="{{item.key}}" bindtap="selectSummaryGroup"><view class="group-top"><view class="group-name">{{item.label}}</view><view class="group-last">最近 {{item.lastDate}}</view></view><view class="group-metrics"><view><text>{{item.cells}}</text><text>细胞</text></view><view><text>{{item.records}}</text><text>记录</text></view><view><text>{{item.keyCount}}</text><text>关键</text></view><view><text>{{item.imageCount}}</text><text>图片</text></view></view><view wx:if="{{item.alerts}}" class="group-alert">其中 {{item.alerts}} 条需要关注</view></view>
 
-  <view wx:if="{{filteredPhotos.length}}" class="card photo-card">
-    <view class="section-head-row photo-head"><view><view class="section-title">筛选后的图片</view><view class="small muted">展示最近 {{filteredPhotos.length}} 张，点图可连续查看</view></view><view class="photo-count">{{stats.images}}</view></view>
-    <view class="photo-grid">
-      <view wx:for="{{filteredPhotos}}" wx:key="id" class="photo-wrap">
-        <image class="photo {{item.isKey?'key-photo':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhoto" />
-        <view wx:if="{{item.isKey}}" class="star">★</view>
-        <view class="photo-meta"><view>{{item.dateText}}</view><view class="photo-cell">{{item.cellName}}</view></view>
-      </view>
-    </view>
-  </view>
+  <view wx:if="{{filteredPhotos.length}}" class="card photo-card"><view class="section-head-row photo-head"><view><view class="section-title">筛选后的图片</view><view class="small muted">展示最近 {{filteredPhotos.length}} 张，点图可连续查看</view></view><view class="photo-count">{{stats.images}}</view></view><view class="photo-grid"><view wx:for="{{filteredPhotos}}" wx:key="id" class="photo-wrap"><image class="photo {{item.isKey?'key-photo':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhoto" /><view wx:if="{{item.isKey}}" class="star">★</view><view class="photo-meta"><view>{{item.dateText}}</view><view class="photo-cell">{{item.cellName}}</view></view></view></view></view>
 
   <view class="section-head-row records-head"><view><view class="section-title">筛选记录</view><view class="small muted">最多展示最近 40 条</view></view><view class="result-count">{{stats.filtered}}</view></view>
   <view wx:if="{{filteredRecords.length===0}}" class="card empty">没有符合当前条件的记录</view>
-  <view wx:for="{{filteredRecords}}" wx:key="id" class="record-card card {{item.isKey?'key-record':''}}" data-id="{{item.id}}" bindtap="openRecord">
-    <view class="record-top">
-      <view><view class="record-name">{{item.displayCell}} <text wx:if="{{item.isKey}}" class="key-mark">★</text></view><view class="small muted">{{item.dateTimeText}}</view></view>
-      <view class="score score-{{item.score}}">{{item.scoreText}}</view>
-    </view>
-    <view class="record-tags">
-      <text class="group-tag">{{item.groupLabel}}</text>
-      <text wx:for="{{item.tags}}" wx:key="*this" class="tag">{{item}}</text>
-    </view>
-    <view class="record-metrics"><text>汇合 {{item.confluence}}%</text><text>{{item.operation||'无操作'}}</text><text wx:if="{{item.imageCount}}">{{item.imageCount}} 张图</text></view>
-    <view wx:if="{{item.note}}" class="record-note">{{item.note}}</view>
-  </view>
+  <view wx:for="{{filteredRecords}}" wx:key="id" class="record-card card {{item.isKey?'key-record':''}}" data-id="{{item.id}}" bindtap="openRecord"><view class="record-top"><view><view class="record-name">{{item.displayCell}} <text wx:if="{{item.isKey}}" class="key-mark">★</text></view><view class="small muted">{{item.dateTimeText}}</view></view><view class="score score-{{item.score}}">{{item.scoreText}}</view></view><view class="record-tags"><text class="group-tag">{{item.groupLabel}}</text><text wx:for="{{item.tags}}" wx:key="*this" class="tag">{{item}}</text></view><view class="record-metrics"><text>汇合 {{item.confluence}}%</text><text>{{item.operation||'无操作'}}</text><text wx:if="{{item.imageCount}}">{{item.imageCount}} 张图</text></view><view wx:if="{{item.note}}" class="record-note">{{item.note}}</view></view>
 
-  <view class="card note"><view class="section-title">这些汇总适合做什么？</view><view class="small muted">适合找实验节点、整理图片、回顾不同处理组的培养过程。汇合度仍来自手动记录，不应直接作为组间统计结论。</view></view>
+  <view class="card note"><view class="section-title">这些汇总适合做什么？</view><view class="small muted">适合找实验节点、整理图片、回顾不同处理组的培养过程。汇合度仍来自手动记录，不应直接当作组间统计结论。</view></view>
 </view>

@@ -1,70 +1,21 @@
 <view class="container" wx:if="{{cell}}">
   <view class="profile card">
-    <view class="profile-top"><view><view class="eyebrow">MY CELL · v0.9</view><view class="cell-name">{{cell.displayName}}</view><view class="muted">{{cell.name}} · P{{cell.passage||'-'}} · 已培养 {{cell.ageDays}} 天</view><view wx:if="{{cell.experimentGroup}}" class="group-badge">实验分组 · {{cell.experimentGroup}}</view></view><view class="culture-icon">🧫</view></view>
-    <view class="profile-grid">
-      <view><text class="v">{{cell.lastConfluence===null?'-':cell.lastConfluence}}%</text><text class="k">最近汇合度</text></view>
-      <view><text class="v">{{cell.condition||'-'}}</text><text class="k">培养条件</text></view>
-      <view><text class="v">{{cell.vessel||'-'}}</text><text class="k">培养容器</text></view>
-    </view>
-    <view wx:if="{{tagSummary.length || keyCount || favoriteCount}}" class="experiment-summary">
-      <view class="small muted">实验标记</view>
-      <view class="summary-tags"><view wx:if="{{keyCount}}" class="summary-tag key-summary">关键记录 {{keyCount}}</view><view wx:if="{{favoriteCount}}" class="summary-tag favorite-summary">★ 收藏图片 {{favoriteCount}}</view><view wx:for="{{tagSummary}}" wx:key="label" class="summary-tag">{{item.label}} {{item.count}}</view></view>
-    </view>
+    <view class="profile-top"><view><view class="eyebrow">MY CELL · v1.0 RC</view><view class="cell-name">{{cell.displayName}}</view><view class="muted">{{cell.name}} · P{{cell.passage||'-'}} · 已培养 {{cell.ageDays}} 天</view><view wx:if="{{cell.experimentGroup}}" class="group-badge">实验分组 · {{cell.experimentGroup}}</view></view><view class="culture-icon">🧫</view></view>
+    <view class="profile-grid"><view><text class="v">{{cell.lastConfluence===null?'-':cell.lastConfluence}}%</text><text class="k">最近汇合度</text></view><view><text class="v">{{cell.condition||'-'}}</text><text class="k">培养条件</text></view><view><text class="v">{{cell.vessel||'-'}}</text><text class="k">培养容器</text></view></view>
+    <view wx:if="{{tagSummary.length || keyCount || favoriteCount}}" class="experiment-summary"><view class="small muted">实验标记</view><view class="summary-tags"><view wx:if="{{keyCount}}" class="summary-tag key-summary">关键记录 {{keyCount}}</view><view wx:if="{{favoriteCount}}" class="summary-tag favorite-summary">★ 收藏图片 {{favoriteCount}}</view><view wx:for="{{tagSummary}}" wx:key="label" class="summary-tag">{{item.label}} {{item.count}}</view></view></view>
     <view class="reminder {{due.due?'reminder-due':''}}"><view><view class="small muted">下一步</view><view class="reminder-text">{{cell.dueText}}</view></view><text>{{due.overdue?'⚠️':'→'}}</text></view>
   </view>
 
-  <view class="action-grid">
-    <button class="btn-primary" bindtap="addRecord">＋ 今日记录</button>
-    <button class="btn-ghost" bindtap="compare">前后对比</button>
-    <button class="btn-ghost" bindtap="shareCard">状态卡</button>
-  </view>
+  <view class="action-grid"><button class="btn-primary" bindtap="addRecord">＋ 今日记录</button><button class="btn-ghost" bindtap="compare">前后对比</button><button class="btn-ghost" bindtap="shareCard">状态卡</button></view>
 
-  <view wx:if="{{assistant}}" class="assistant card assistant-{{assistant.level}}">
-    <view class="assistant-head">
-      <view><view class="assistant-eyebrow">培养助手 · 本地分析</view><view class="assistant-title">{{assistant.title}}</view></view>
-      <view class="assistant-badge badge-{{assistant.level}}">{{assistant.badge}}</view>
-    </view>
-    <view class="assistant-list">
-      <view wx:for="{{assistant.tips}}" wx:key="title" class="assistant-tip tip-{{item.kind}}">
-        <view class="tip-dot"></view>
-        <view class="tip-copy"><view class="tip-title">{{item.title}}</view><view class="tip-text">{{item.text}}</view></view>
-      </view>
-    </view>
-    <view class="assistant-note">仅根据你填写的记录做轻量提示，不替代细胞系说明、实验室 SOP、污染检测或正式科研定量。</view>
-  </view>
+  <view wx:if="{{assistant}}" class="assistant card assistant-{{assistant.level}}"><view class="assistant-head"><view><view class="assistant-eyebrow">培养助手 · 本地分析</view><view class="assistant-title">{{assistant.title}}</view></view><view class="assistant-badge badge-{{assistant.level}}">{{assistant.badge}}</view></view><view class="assistant-list"><view wx:for="{{assistant.tips}}" wx:key="title" class="assistant-tip tip-{{item.kind}}"><view class="tip-dot"></view><view class="tip-copy"><view class="tip-title">{{item.title}}</view><view class="tip-text">{{item.text}}</view></view></view></view><view class="assistant-note">仅根据你填写的记录做轻量提示，不替代细胞系说明、实验室 SOP、污染检测或正式科研定量。</view></view>
 
-  <view wx:if="{{photos.length}}" class="card photo-card">
-    <view class="section-head photo-head"><view><view class="section-title">最近显微图片</view><view class="small muted">最近 {{photos.length}} 张 · ★ 是单张收藏，关键表示所属记录</view></view></view>
-    <scroll-view class="photo-strip" scroll-x="true" enhanced="true" show-scrollbar="false">
-      <view class="photo-strip-inner">
-        <view wx:for="{{photos}}" wx:key="id" class="photo-item">
-          <view class="photo-wrap"><image class="photo-thumb {{item.favorite?'photo-favorite':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhotos" /><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view wx:if="{{item.isKey}}" class="record-key-label">关键</view></view>
-          <view class="photo-date">{{item.dateText}}</view><view wx:if="{{item.note}}" class="photo-note">{{item.note}}</view>
-        </view>
-      </view>
-    </scroll-view>
-  </view>
+  <view wx:if="{{photos.length}}" class="card photo-card"><view class="section-head photo-head"><view><view class="section-title">最近显微图片</view><view class="small muted">最近 {{photos.length}} 张 · ★ 是单张收藏，关键表示所属记录</view></view></view><scroll-view class="photo-strip" scroll-x="true" enhanced="true" show-scrollbar="false"><view class="photo-strip-inner"><view wx:for="{{photos}}" wx:key="id" class="photo-item"><view class="photo-wrap"><image class="photo-thumb {{item.favorite?'photo-favorite':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhotos" /><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view wx:if="{{item.isKey}}" class="record-key-label">关键</view></view><view class="photo-date">{{item.dateText}}</view><view wx:if="{{item.note}}" class="photo-note">{{item.note}}</view></view></view></scroll-view></view>
 
-  <view wx:if="{{trend.length}}" class="card trend-card">
-    <view class="section-title">最近汇合度</view>
-    <view class="trend">
-      <view wx:for="{{trend}}" wx:key="id" class="bar-wrap"><view class="bar-value">{{item.value}}%</view><view class="bar-box"><view class="bar" style="height:{{item.height}}%"></view></view><view class="bar-date">{{item.date}}</view></view>
-    </view>
-  </view>
+  <view wx:if="{{trend.length}}" class="card trend-card"><view class="section-title">最近汇合度</view><view class="trend"><view wx:for="{{trend}}" wx:key="id" class="bar-wrap"><view class="bar-value">{{item.value}}%</view><view class="bar-box"><view class="bar" style="height:{{item.height}}%"></view></view><view class="bar-date">{{item.date}}</view></view></view></view>
 
   <view class="section-head"><view class="section-title">培养时间轴</view><view class="small muted">{{records.length}} 条记录</view></view>
   <view wx:if="{{records.length===0}}" class="empty card"><view class="empty-title">还没有第一次观察</view><view class="small muted">拍一张显微镜照片，记录今天的汇合度与状态。</view><button class="btn-primary" bindtap="addRecord">开始记录</button></view>
-  <view class="timeline" wx:else>
-    <view wx:for="{{records}}" wx:key="id" class="timeline-item" data-id="{{item.id}}" bindtap="openRecord">
-      <view class="line"><view class="dot dot-{{item.score}}"></view></view>
-      <view class="timeline-card card {{item.isKey?'timeline-key':''}}">
-        <view class="tl-top"><view><view class="day">{{item.dayText}}</view><view class="small muted">{{item.dateText}}</view></view><view class="tl-badges"><view wx:if="{{item.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{item.score}}">{{item.scoreText}}</view></view></view>
-        <image wx:if="{{item.images.length}}" class="cover" src="{{item.images[0]}}" mode="aspectFill" />
-        <view class="tl-metrics"><text>汇合 {{item.confluence}}%</text><text>{{item.operation||'无操作'}}</text><text>{{item.morphology||'未记形态'}}</text></view>
-        <view wx:if="{{item.experimentGroup || item.tags.length}}" class="record-tags"><text wx:if="{{item.experimentGroup}}" class="record-tag group-tag">{{item.experimentGroup}}</text><text wx:for="{{item.tags}}" wx:key="*this" class="record-tag">{{item}}</text></view>
-        <view wx:if="{{item.note}}" class="note">{{item.note}}</view>
-      </view>
-    </view>
-  </view>
+  <view class="timeline" wx:else><view wx:for="{{records}}" wx:key="id" class="timeline-item" data-id="{{item.id}}" bindtap="openRecord"><view class="line"><view class="dot dot-{{item.score}}"></view></view><view class="timeline-card card {{item.isKey?'timeline-key':''}}"><view class="tl-top"><view><view class="day">{{item.dayText}}</view><view class="small muted">{{item.dateText}}</view></view><view class="tl-badges"><view wx:if="{{item.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{item.score}}">{{item.scoreText}}</view></view></view><image wx:if="{{item.images.length}}" class="cover" src="{{item.images[0]}}" mode="aspectFill" /><view class="tl-metrics"><text>汇合 {{item.confluence}}%</text><text>{{item.operation||'无操作'}}</text><text>{{item.morphology||'未记形态'}}</text></view><view wx:if="{{item.experimentGroup || item.tags.length}}" class="record-tags"><text wx:if="{{item.experimentGroup}}" class="record-tag group-tag">{{item.experimentGroup}}</text><text wx:for="{{item.tags}}" wx:key="*this" class="record-tag">{{item}}</text></view><view wx:if="{{item.note}}" class="note">{{item.note}}</view></view></view></view>
   <button class="archive" bindtap="archive">结束并归档这批细胞</button>
 </view>

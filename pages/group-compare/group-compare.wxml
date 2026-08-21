@@ -1,0 +1,76 @@
+<view class="container">
+  <view class="head">
+    <view class="eyebrow">GROUP COMPARE · v1.0 RC</view>
+    <view class="title">双实验组对比</view>
+    <view class="muted">并排回顾两个实验组的培养过程。这里用于整理和复盘，不替代正式统计分析。</view>
+  </view>
+
+  <view wx:if="{{!canCompare}}" class="card empty">
+    <view class="empty-title">还没有两个可比较的分组</view>
+    <view class="small muted">先在细胞档案或每日记录里填写至少两个不同的“实验分组”。</view>
+  </view>
+
+  <block wx:if="{{canCompare}}">
+    <view class="card selector-card">
+      <view class="selector-grid">
+        <view class="selector-side side-a"><view class="selector-label">A 组</view><picker mode="selector" range="{{groupLabels}}" value="{{groupAIndex}}" bindchange="onGroupAChange"><view class="picker-value compact">{{groupLabels[groupAIndex]}}</view></picker></view>
+        <view class="selector-side side-b"><view class="selector-label">B 组</view><picker mode="selector" range="{{groupLabels}}" value="{{groupBIndex}}" bindchange="onGroupBChange"><view class="picker-value compact">{{groupLabels[groupBIndex]}}</view></picker></view>
+      </view>
+      <button class="swap-btn" bindtap="swapGroups">⇄ 交换 A / B</button>
+    </view>
+
+    <view class="section-title section-head">核心概览</view>
+    <view class="compare-grid">
+      <view class="group-panel panel-a">
+        <view class="panel-label">A</view><view class="group-name">{{left.label}}</view><view class="last-date">最近 {{left.lastDate}}</view>
+        <view class="metric-grid">
+          <view><text>{{left.cells}}</text><text>细胞</text></view><view><text>{{left.records}}</text><text>记录</text></view>
+          <view><text>{{left.keyCount}}</text><text>关键</text></view><view><text>{{left.images}}</text><text>图片</text></view>
+        </view>
+        <view class="big-metric"><text class="big-value">{{left.avgConfluence===null?'—':left.avgConfluence+'%'}}</text><text class="big-label">各批最近汇合度均值</text></view>
+        <view class="mini-line"><text>需关注记录</text><text>{{left.alerts}}</text></view>
+        <view class="mini-line"><text>收藏图片</text><text>{{left.favorites}}</text></view>
+      </view>
+      <view class="group-panel panel-b">
+        <view class="panel-label">B</view><view class="group-name">{{right.label}}</view><view class="last-date">最近 {{right.lastDate}}</view>
+        <view class="metric-grid">
+          <view><text>{{right.cells}}</text><text>细胞</text></view><view><text>{{right.records}}</text><text>记录</text></view>
+          <view><text>{{right.keyCount}}</text><text>关键</text></view><view><text>{{right.images}}</text><text>图片</text></view>
+        </view>
+        <view class="big-metric"><text class="big-value">{{right.avgConfluence===null?'—':right.avgConfluence+'%'}}</text><text class="big-label">各批最近汇合度均值</text></view>
+        <view class="mini-line"><text>需关注记录</text><text>{{right.alerts}}</text></view>
+        <view class="mini-line"><text>收藏图片</text><text>{{right.favorites}}</text></view>
+      </view>
+    </view>
+
+    <view class="card diff-card">
+      <view class="diff-head"><view><view class="section-title">B − A 快速差值</view><view class="small muted">只用于过程回顾，不表示统计显著性</view></view></view>
+      <view class="diff-grid">
+        <view><text>{{diff.confluence}}</text><text>最近汇合度</text></view>
+        <view><text>{{diff.records}}</text><text>记录数</text></view>
+        <view><text>{{diff.alerts}}</text><text>需关注</text></view>
+        <view><text>{{diff.images}}</text><text>图片数</text></view>
+      </view>
+    </view>
+
+    <view class="section-title section-head">常用实验标签</view>
+    <view class="compare-grid">
+      <view class="mini-panel"><view class="side-title">A · {{left.label}}</view><view wx:if="{{left.tags.length}}" class="tag-wrap"><text wx:for="{{left.tags}}" wx:key="label" class="tag-chip">{{item.label}} {{item.count}}</text></view><view wx:else class="small muted">暂无标签</view></view>
+      <view class="mini-panel"><view class="side-title">B · {{right.label}}</view><view wx:if="{{right.tags.length}}" class="tag-wrap"><text wx:for="{{right.tags}}" wx:key="label" class="tag-chip">{{item.label}} {{item.count}}</text></view><view wx:else class="small muted">暂无标签</view></view>
+    </view>
+
+    <view class="section-title section-head">最近显微图片</view>
+    <view class="compare-grid">
+      <view class="mini-panel photo-panel"><view class="side-title">A · {{left.label}}</view><view wx:if="{{left.photos.length}}" class="side-photos"><view wx:for="{{left.photos}}" wx:key="id" class="photo-wrap"><image class="photo {{item.favorite?'favorite-photo':''}}" src="{{item.src}}" mode="aspectFill" data-side="left" data-src="{{item.src}}" bindtap="previewGroupPhotos"/><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view class="photo-caption">{{item.dateText}}</view></view></view><view wx:else class="small muted">暂无图片</view></view>
+      <view class="mini-panel photo-panel"><view class="side-title">B · {{right.label}}</view><view wx:if="{{right.photos.length}}" class="side-photos"><view wx:for="{{right.photos}}" wx:key="id" class="photo-wrap"><image class="photo {{item.favorite?'favorite-photo':''}}" src="{{item.src}}" mode="aspectFill" data-side="right" data-src="{{item.src}}" bindtap="previewGroupPhotos"/><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view class="photo-caption">{{item.dateText}}</view></view></view><view wx:else class="small muted">暂无图片</view></view>
+    </view>
+
+    <view class="section-title section-head">最近记录</view>
+    <view class="compare-grid recent-grid">
+      <view class="mini-panel"><view class="side-title">A · {{left.label}}</view><view wx:if="{{left.recent.length}}"><view wx:for="{{left.recent}}" wx:key="id" class="recent-row" data-id="{{item.id}}" bindtap="openRecord"><view><view class="recent-name">{{item.displayCell}}</view><view class="recent-meta">{{item.dateText}} · {{item.operation||'无操作'}}</view></view><view class="recent-value">{{item.confluence}}%</view></view></view><view wx:else class="small muted">暂无记录</view></view>
+      <view class="mini-panel"><view class="side-title">B · {{right.label}}</view><view wx:if="{{right.recent.length}}"><view wx:for="{{right.recent}}" wx:key="id" class="recent-row" data-id="{{item.id}}" bindtap="openRecord"><view><view class="recent-name">{{item.displayCell}}</view><view class="recent-meta">{{item.dateText}} · {{item.operation||'无操作'}}</view></view><view class="recent-value">{{item.confluence}}%</view></view></view><view wx:else class="small muted">暂无记录</view></view>
+    </view>
+
+    <view class="card note"><view class="section-title">怎么理解这页？</view><view class="small muted">“最近汇合度均值”只取每批细胞在该分组下的最近一次手动记录做平均，适合快速复盘培养状态。正式实验结论仍应使用预先定义的实验设计和统计方法。</view></view>
+  </block>
+</view>

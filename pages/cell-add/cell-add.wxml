@@ -1,36 +1,17 @@
 <view class="container">
-  <view class="intro"><view class="eyebrow">CELL DIARY · v0.7</view><view class="title">建立一皿细胞</view><view class="muted">先套模板，再补本批次和实验分组的信息。</view></view>
+  <view class="intro"><view class="eyebrow">CELL DIARY · v1.0 RC</view><view class="title">建立一皿细胞</view><view class="muted">先套模板，再补本批次和实验分组的信息。</view></view>
 
-  <view class="card template-card" wx:if="{{templates.length}}">
-    <view class="template-head"><view><view class="section-title">常用模板</view><view class="small muted">只预填培养信息，代次、日期、编号和实验分组仍由你确认。</view></view></view>
-    <view class="template-list">
-      <view wx:for="{{templates}}" wx:key="id" class="template-chip {{activeTemplateId===item.id?'active':''}}" data-id="{{item.id}}" bindtap="applyTemplate">{{item.label}}</view>
-    </view>
-  </view>
+  <view class="card template-card" wx:if="{{templates.length}}"><view class="template-head"><view><view class="section-title">常用模板</view><view class="small muted">只预填培养信息，代次、日期、编号和实验分组仍由你确认。</view></view></view><view class="template-list"><view wx:for="{{templates}}" wx:key="id" class="template-chip {{activeTemplateId===item.id?'active':''}}" data-id="{{item.id}}" bindtap="applyTemplate">{{item.label}}</view></view></view>
 
   <view class="card form-card">
     <view class="field"><view class="label">细胞系 <text class="required">*</text></view><input class="input" placeholder="例如 ARPE-19 / HEK293T" value="{{form.name}}" data-key="name" bindinput="onInput" /></view>
     <view class="field"><view class="label">昵称 / 编号</view><input class="input" placeholder="例如 缺氧组#01、6孔板A" value="{{form.alias}}" data-key="alias" bindinput="onInput" /></view>
     <view class="field"><view class="label">实验分组</view><input class="input" placeholder="例如 常氧对照、缺氧+cRGD、siVEGF组" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view>
-    <view class="grid2">
-      <view class="field"><view class="label">当前代次</view><input class="input" type="number" placeholder="18" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view>
-      <view class="field"><view class="label">培养容器</view><picker mode="selector" range="{{vessels}}" bindchange="onVesselChange"><view class="picker-value {{form.vessel?'':'placeholder'}}">{{form.vessel||'请选择'}}</view></picker></view>
-    </view>
-    <view class="grid2">
-      <view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value {{form.condition?'':'placeholder'}}">{{form.condition||'请选择'}}</view></picker></view>
-      <view class="field"><view class="label">开始日期</view><picker mode="date" value="{{form.startedAt}}" bindchange="onDateChange" data-key="startedAt"><view class="picker-value">{{form.startedAt}}</view></picker></view>
-    </view>
+    <view class="grid2"><view class="field"><view class="label">当前代次</view><input class="input" type="number" placeholder="18" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view><view class="field"><view class="label">培养容器</view><picker mode="selector" range="{{vessels}}" bindchange="onVesselChange"><view class="picker-value {{form.vessel?'':'placeholder'}}">{{form.vessel||'请选择'}}</view></picker></view></view>
+    <view class="grid2"><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value {{form.condition?'':'placeholder'}}">{{form.condition||'请选择'}}</view></picker></view><view class="field"><view class="label">开始日期</view><picker mode="date" value="{{form.startedAt}}" bindchange="onDateChange" data-key="startedAt"><view class="picker-value">{{form.startedAt}}</view></picker></view></view>
     <view class="field"><view class="label">培养基</view><input class="input" placeholder="按你的实验室培养体系填写" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
 
-  <view class="card form-card">
-    <view class="section-title">下一次要做什么？</view><view class="muted small hint">打开小程序时会在首页提示到期/逾期任务。</view>
-    <view class="grid2 reminder-grid">
-      <view class="field"><view class="label">事项</view><picker mode="selector" range="{{actions}}" bindchange="onActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'暂不设置'}}</view></picker></view>
-      <view class="field"><view class="label">日期</view><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange" data-key="nextActionDate"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'请选择'}}</view></picker></view>
-    </view>
-    <view class="field"><view class="label">备注</view><textarea class="textarea" placeholder="例如：这批用于后续缺氧实验……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
-    <view class="save-template-row"><view><view class="save-template-title">下次还会这样养</view><view class="small muted">建立档案时顺便保存为我的常用模板</view></view><switch color="#245C45" checked="{{saveAsTemplate}}" bindchange="onSaveTemplateChange" /></view>
-  </view>
+  <view class="card form-card"><view class="section-title">下一次要做什么？</view><view class="muted small hint">打开小程序时会在首页提示到期/逾期任务。</view><view class="grid2 reminder-grid"><view class="field"><view class="label">事项</view><picker mode="selector" range="{{actions}}" bindchange="onActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'暂不设置'}}</view></picker></view><view class="field"><view class="label">日期</view><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange" data-key="nextActionDate"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'请选择'}}</view></picker></view></view><view class="field"><view class="label">备注</view><textarea class="textarea" placeholder="例如：这批用于后续缺氧实验……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view><view class="save-template-row"><view><view class="save-template-title">下次还会这样养</view><view class="small muted">建立档案时顺便保存为我的常用模板</view></view><switch color="#245C45" checked="{{saveAsTemplate}}" bindchange="onSaveTemplateChange" /></view></view>
   <button class="btn-primary save-btn" bindtap="save">建立细胞档案</button>
 </view>
