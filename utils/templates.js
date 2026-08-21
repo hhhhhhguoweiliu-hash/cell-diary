@@ -11,9 +11,10 @@ function getCustomTemplates(){return wx.getStorageSync(KEY)||[]}
 function saveCustomTemplates(items){wx.setStorageSync(KEY,Array.isArray(items)?items:[])}
 function getTemplates(){return BUILT_INS.concat(getCustomTemplates())}
 function fromForm(form){
+  const name=(form.name||'').trim(),condition=form.condition||'',vessel=form.vessel||''
   return {
-    id:uid(),label:(form.alias||form.name||'常用模板').trim(),name:(form.name||'').trim(),vessel:form.vessel||'',
-    condition:form.condition||'',medium:(form.medium||'').trim(),note:'',builtin:false,createdAt:Date.now()
+    id:uid(),label:[name,condition,vessel].filter(Boolean).join(' · ')||'常用模板',name,vessel,
+    condition,medium:(form.medium||'').trim(),note:'',builtin:false,createdAt:Date.now()
   }
 }
 function saveTemplate(form){
