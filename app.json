@@ -8,6 +8,7 @@
     "pages/compare/compare",
     "pages/share/share",
     "pages/stats/stats",
+    "pages/group-compare/group-compare",
     "pages/search/search",
     "pages/settings/settings"
   ],
