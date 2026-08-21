@@ -19,6 +19,8 @@ jobs:
       WECHAT_APPID: wx403faf12fbb1aeef
       WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
       WECHAT_PRIVATE_KEY_PATH: /tmp/private.wx403faf12fbb1aeef.key
+      QQ_EMAIL: ${{ secrets.QQ_EMAIL }}
+      QQ_SMTP_AUTH_CODE: ${{ secrets.QQ_SMTP_AUTH_CODE }}
 
     steps:
       - name: Checkout
@@ -29,7 +31,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Validate secret
+      - name: Validate WeChat secret
         shell: bash
         run: |
           set -euo pipefail
@@ -54,14 +56,70 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Send uncompressed QR to QQ Mail
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${QQ_EMAIL:-}" ]; then
+            echo "Repository secret QQ_EMAIL is missing."
+            exit 1
+          fi
+          if [ -z "${QQ_SMTP_AUTH_CODE:-}" ]; then
+            echo "Repository secret QQ_SMTP_AUTH_CODE is missing."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import smtplib
+          from email.message import EmailMessage
+          from pathlib import Path
+
+          email = os.environ['QQ_EMAIL'].strip()
+          auth_code = os.environ['QQ_SMTP_AUTH_CODE'].strip()
+          sha = os.environ.get('GITHUB_SHA', '')[:7]
+          repo = os.environ.get('GITHUB_REPOSITORY', '')
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
+          run_url = f'https://github.com/{repo}/actions/runs/{run_id}'
+
+          qr_path = Path('wechat-preview.png')
+          if not qr_path.is_file():
+              raise FileNotFoundError('wechat-preview.png was not generated')
+
+          msg = EmailMessage()
+          msg['Subject'] = f'细胞日记本微信预览二维码 · {sha}'
+          msg['From'] = email
+          msg['To'] = email
+          msg.set_content(
+              '细胞日记本的新微信预览二维码已生成。\n\n'
+              f'提交：{sha}\n'
+              f'GitHub Actions：{run_url}\n\n'
+              '附件 wechat-preview.png 已直接附上，无需解压。\n'
+              '在手机上保存附件后，用微信「扫一扫 → 相册」识别即可。\n'
+              '该二维码仅用于开发预览，不会发布正式版本。'
+          )
+          msg.add_attachment(
+              qr_path.read_bytes(),
+              maintype='image',
+              subtype='png',
+              filename='wechat-preview.png'
+          )
+
+          with smtplib.SMTP_SSL('smtp.qq.com', 465, timeout=30) as smtp:
+              smtp.login(email, auth_code)
+              smtp.send_message(msg)
+          print('QQ Mail sent successfully.')
+          PY
+
       - name: Mobile instructions
         if: success()
         shell: bash
         run: |
           {
-            echo '## 微信手机预览已生成'
+            echo '## 微信手机预览已生成并发送到 QQ 邮箱'
             echo ''
-            echo '在本次 Actions 运行页面下载 `wechat-preview-qrcode`，保存 `wechat-preview.png` 到手机相册，然后在微信「扫一扫 → 相册」识别即可。'
+            echo '邮件附件为 `wechat-preview.png` 原始图片，无需解压；保存到手机相册后，在微信「扫一扫 → 相册」识别即可。'
+            echo ''
+            echo 'GitHub Actions 同时保留 `wechat-preview-qrcode` Artifact 3 天作为备用。'
             echo ''
             echo '> 二维码仅用于开发预览，不会发布正式版本。'
           } >> "$GITHUB_STEP_SUMMARY"
