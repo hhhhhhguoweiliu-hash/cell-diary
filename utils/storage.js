@@ -54,6 +54,17 @@ function refreshCellSnapshot(cellId) {
   return updateCell(cellId,{passage:latest.passage,condition:latest.condition,medium:latest.medium,lastConfluence:latest.confluence,lastScore:latest.score,lastRecordAt:latest.createdAt})
 }
 
+function buildBackup(){
+  return {schemaVersion:1,app:'细胞日记本',version:'0.5.0',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+}
+function restoreBackup(payload){
+  if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
+  saveCells(payload.cells)
+  saveRecords(payload.records)
+  wx.setStorageSync(MIGRATION_KEY,true)
+  return {cells:payload.cells.length,records:payload.records.length}
+}
+
 function migrateLegacy() {
   if (wx.getStorageSync(MIGRATION_KEY)) return
   const legacy=wx.getStorageSync(LEGACY_KEY) || []
@@ -72,4 +83,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy() }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,removeRecord,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }

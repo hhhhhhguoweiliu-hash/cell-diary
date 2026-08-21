@@ -1,8 +1,31 @@
 <view class="container">
-  <view class="head"><view class="title">数据与设置</view><view class="muted">v0.2 仍采用本地优先，不需要账号和服务器。</view></view>
+  <view class="head"><view class="eyebrow">CELL DIARY · v0.5</view><view class="title">数据与设置</view><view class="muted">本地优先，同时开始为跨设备同步做准备。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
-  <view class="card section"><view class="section-title">数据备份</view><view class="small muted desc">CSV 适合 Excel/WPS 查看；JSON 会连同细胞档案结构一起保存，更适合以后恢复或迁移到云端。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button></view>
+
+  <view class="card section">
+    <view class="section-title">本地备份与恢复</view>
+    <view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录和自定义模板。跨设备恢复时，显微图片文件目前不会跟随 JSON 一起迁移。</view>
+    <button class="btn-primary" bindtap="exportCsv">导出 CSV</button>
+    <button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button>
+    <button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button>
+  </view>
+
+  <view class="card section">
+    <view class="section-title">实验性云备份</view>
+    <view class="cloud-status"><view class="status-dot {{cloudConfigured?'on':''}}"></view><view>{{cloudConfigured?'已填写云环境 ID':'尚未配置'}}</view></view>
+    <view class="small muted desc">这是 v0.5 的最小云同步框架。启用前需要在微信云开发中创建数据库集合 <text class="mono">cell_diary_backups</text>，并把访问权限限制为仅当前用户/记录创建者可读写。当前只同步档案、文字记录和模板，不上传显微图片。</view>
+    <view class="field"><view class="label">云环境 ID</view><input class="input" placeholder="例如 cloud1-xxxx" value="{{envId}}" bindinput="onEnvInput" /></view>
+    <button class="btn-ghost" bindtap="saveCloudEnv">保存云环境设置</button>
+    <view class="cloud-actions"><button class="btn-primary" bindtap="cloudUpload">备份到云端</button><button class="btn-ghost" bindtap="cloudRestore">恢复最新云备份</button></view>
+  </view>
+
+  <view class="card section" wx:if="{{templates.length}}">
+    <view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时勾选保存的培养组合会出现在这里。</view>
+    <view wx:for="{{templates}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}{{item.vessel?' · '+item.vessel:''}}{{item.condition?' · '+item.condition:''}}</view></view><button class="restore delete-template" data-id="{{item.id}}" bindtap="removeTemplate">删除</button></view>
+  </view>
+
   <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档细胞</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias||item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage||'-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">图片与记录主要保存在当前微信设备，本地清理或换机存在丢失风险。正式上线前建议升级微信云开发，支持账号、多设备和云图片。</view></view>
+
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">本机记录已经可以导出和恢复，云备份也有最小接口；但显微图片仍是本机文件。真正的完整多设备同步要在下一阶段把图片接入云存储。</view></view>
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>
