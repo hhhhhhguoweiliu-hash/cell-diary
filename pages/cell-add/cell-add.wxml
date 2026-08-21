@@ -1,8 +1,8 @@
 <view class="container">
-  <view class="intro"><view class="eyebrow">CELL DIARY · v0.5</view><view class="title">建立一皿细胞</view><view class="muted">先套模板，再补本批次的信息。</view></view>
+  <view class="intro"><view class="eyebrow">CELL DIARY · v0.7</view><view class="title">建立一皿细胞</view><view class="muted">先套模板，再补本批次和实验分组的信息。</view></view>
 
   <view class="card template-card" wx:if="{{templates.length}}">
-    <view class="template-head"><view><view class="section-title">常用模板</view><view class="small muted">只预填培养信息，代次、日期和编号仍由你确认。</view></view></view>
+    <view class="template-head"><view><view class="section-title">常用模板</view><view class="small muted">只预填培养信息，代次、日期、编号和实验分组仍由你确认。</view></view></view>
     <view class="template-list">
       <view wx:for="{{templates}}" wx:key="id" class="template-chip {{activeTemplateId===item.id?'active':''}}" data-id="{{item.id}}" bindtap="applyTemplate">{{item.label}}</view>
     </view>
@@ -11,6 +11,7 @@
   <view class="card form-card">
     <view class="field"><view class="label">细胞系 <text class="required">*</text></view><input class="input" placeholder="例如 ARPE-19 / HEK293T" value="{{form.name}}" data-key="name" bindinput="onInput" /></view>
     <view class="field"><view class="label">昵称 / 编号</view><input class="input" placeholder="例如 缺氧组#01、6孔板A" value="{{form.alias}}" data-key="alias" bindinput="onInput" /></view>
+    <view class="field"><view class="label">实验分组</view><input class="input" placeholder="例如 常氧对照、缺氧+cRGD、siVEGF组" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view>
     <view class="grid2">
       <view class="field"><view class="label">当前代次</view><input class="input" type="number" placeholder="18" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view>
       <view class="field"><view class="label">培养容器</view><picker mode="selector" range="{{vessels}}" bindchange="onVesselChange"><view class="picker-value {{form.vessel?'':'placeholder'}}">{{form.vessel||'请选择'}}</view></picker></view>
