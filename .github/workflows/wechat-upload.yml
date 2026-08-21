@@ -1,0 +1,51 @@
+name: Upload WeChat Mini Program
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wechat-mini-program-upload
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WECHAT_APPID: ${{ secrets.WECHAT_APPID }}
+      WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install miniprogram-ci
+        run: npm install --no-save --no-audit --no-fund miniprogram-ci
+
+      - name: Prepare WeChat private key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${WECHAT_PRIVATE_KEY:-}" ]; then
+            echo "GitHub Secret WECHAT_PRIVATE_KEY is missing or empty."
+            exit 1
+          fi
+          KEY_PATH="$RUNNER_TEMP/wechat-private.key"
+          printf '%s' "$WECHAT_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "WECHAT_PRIVATE_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Upload developer version to WeChat
+        env:
+          MINIPROGRAM_VERSION: 0.2.${{ github.run_number }}
+        run: node scripts/wechat-upload.js
