@@ -1,38 +1,18 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">CELL DIARY · v0.9</view><view class="title">全局搜索</view><view class="muted">搜细胞、分组、标签、操作、备注和图片备注。</view></view>
+  <view class="head"><view class="eyebrow">CELL DIARY · v1.0 RC</view><view class="title">全局搜索</view><view class="muted">搜细胞、分组、标签、操作、备注和图片备注。</view></view>
 
-  <view class="search-card card">
-    <view class="search-row"><text class="search-icon">⌕</text><input class="search-input" value="{{query}}" placeholder="例如 ARPE-19 缺氧 cRGD 处理后" bindinput="onQuery" confirm-type="search" /><view wx:if="{{query || mode!=='all'}}" class="clear" bindtap="clearSearch">清除</view></view>
-    <view class="mode-row"><view class="mode-chip {{mode==='all'?'active':''}}" data-mode="all" bindtap="setMode">全部</view><view class="mode-chip {{mode==='key'?'active':''}}" data-mode="key" bindtap="setMode">★ 关键记录</view><view class="mode-chip {{mode==='favorite'?'active':''}}" data-mode="favorite" bindtap="setMode">收藏图片</view><view class="mode-chip {{mode==='image'?'active':''}}" data-mode="image" bindtap="setMode">有图片</view></view>
-  </view>
+  <view class="search-card card"><view class="search-row"><text class="search-icon">⌕</text><input class="search-input" value="{{query}}" placeholder="例如 ARPE-19 缺氧 cRGD 处理后" bindinput="onQuery" confirm-type="search" /><view wx:if="{{query || mode!=='all'}}" class="clear" bindtap="clearSearch">清除</view></view><view class="mode-row"><view class="mode-chip {{mode==='all'?'active':''}}" data-mode="all" bindtap="setMode">全部</view><view class="mode-chip {{mode==='key'?'active':''}}" data-mode="key" bindtap="setMode">★ 关键记录</view><view class="mode-chip {{mode==='favorite'?'active':''}}" data-mode="favorite" bindtap="setMode">收藏图片</view><view class="mode-chip {{mode==='image'?'active':''}}" data-mode="image" bindtap="setMode">有图片</view></view></view>
 
-  <view class="summary-grid">
-    <view class="summary-card"><view class="summary-value">{{stats.cells}}</view><view class="summary-label">相关细胞</view></view>
-    <view class="summary-card"><view class="summary-value">{{stats.records}}</view><view class="summary-label">匹配记录</view></view>
-    <view class="summary-card"><view class="summary-value">{{stats.photos}}</view><view class="summary-label">匹配图片</view></view>
-    <view class="summary-card favorite"><view class="summary-value">{{stats.favorites}}</view><view class="summary-label">全部收藏</view></view>
-  </view>
+  <view class="summary-grid"><view class="summary-card"><view class="summary-value">{{stats.cells}}</view><view class="summary-label">相关细胞</view></view><view class="summary-card"><view class="summary-value">{{stats.records}}</view><view class="summary-label">匹配记录</view></view><view class="summary-card"><view class="summary-value">{{stats.photos}}</view><view class="summary-label">匹配图片</view></view><view class="summary-card favorite"><view class="summary-value">{{stats.favorites}}</view><view class="summary-label">全部收藏</view></view></view>
 
   <view wx:if="{{!hasSource}}" class="empty card"><view class="empty-title">还没有可搜索的数据</view><view class="small muted">先建立细胞并记录几次培养状态。</view></view>
 
   <block wx:if="{{hasSource}}">
     <view wx:if="{{photos.length}}" class="section-head"><view><view class="section-title">显微图片</view><view class="small muted">收藏图片会优先显示</view></view><view class="small muted">{{stats.photos}} 张</view></view>
-    <view wx:if="{{photos.length}}" class="photo-grid">
-      <view wx:for="{{photos}}" wx:key="id" class="photo-card card">
-        <view class="photo-wrap"><image class="photo {{item.favorite?'photo-favorite':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhoto"/><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view wx:if="{{item.isKey}}" class="key-label">关键</view></view>
-        <view class="photo-meta"><view class="photo-name">{{item.cellDisplay}}</view><view class="small muted">{{item.dateText}}{{item.experimentGroup?' · '+item.experimentGroup:''}}</view><view wx:if="{{item.note}}" class="photo-note">{{item.note}}</view></view>
-        <view class="photo-actions"><button class="mini-btn {{item.favorite?'active':''}}" data-record="{{item.recordId}}" data-index="{{item.index}}" bindtap="toggleFavorite">{{item.favorite?'★ 已收藏':'☆ 收藏'}}</button><button class="mini-btn" data-record="{{item.recordId}}" data-index="{{item.index}}" bindtap="editPhotoNote">{{item.note?'改备注':'写备注'}}</button></view>
-      </view>
-    </view>
+    <view wx:if="{{photos.length}}" class="photo-grid"><view wx:for="{{photos}}" wx:key="id" class="photo-card card"><view class="photo-wrap"><image class="photo {{item.favorite?'photo-favorite':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewPhoto"/><view wx:if="{{item.favorite}}" class="favorite-star">★</view><view wx:if="{{item.isKey}}" class="key-label">关键</view></view><view class="photo-meta"><view class="photo-name">{{item.cellDisplay}}</view><view class="small muted">{{item.dateText}}{{item.experimentGroup?' · '+item.experimentGroup:''}}</view><view wx:if="{{item.note}}" class="photo-note">{{item.note}}</view></view><view class="photo-actions"><button class="mini-btn {{item.favorite?'active':''}}" data-record="{{item.recordId}}" data-index="{{item.index}}" bindtap="toggleFavorite">{{item.favorite?'★ 已收藏':'☆ 收藏'}}</button><button class="mini-btn" data-record="{{item.recordId}}" data-index="{{item.index}}" bindtap="editPhotoNote">{{item.note?'改备注':'写备注'}}</button></view></view></view>
 
     <view wx:if="{{records.length}}" class="section-head"><view><view class="section-title">记录</view><view class="small muted">最多显示最近 30 条</view></view><view class="small muted">{{stats.records}} 条</view></view>
-    <view wx:for="{{records}}" wx:key="id" class="record-card card" data-id="{{item.id}}" bindtap="openRecord">
-      <view class="record-top"><view><view class="record-name">{{item.cellDisplay}}</view><view class="small muted">{{item.dateText}}</view></view><view class="record-badges"><view wx:if="{{item.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{item.score}}">{{item.scoreText}}</view></view></view>
-      <view class="record-tags"><text wx:if="{{item.experimentGroup}}" class="record-tag group">{{item.experimentGroup}}</text><text wx:for="{{item.tags}}" wx:key="*this" class="record-tag">{{item}}</text></view>
-      <view class="record-line">汇合 {{item.confluence}}% · {{item.operation||'无操作'}} · {{item.morphology||'未记形态'}}</view>
-      <view wx:if="{{item.note}}" class="record-note">{{item.note}}</view>
-      <view wx:if="{{item.favoriteCount}}" class="favorite-hint">★ {{item.favoriteCount}} 张收藏图片</view>
-    </view>
+    <view wx:for="{{records}}" wx:key="id" class="record-card card" data-id="{{item.id}}" bindtap="openRecord"><view class="record-top"><view><view class="record-name">{{item.cellDisplay}}</view><view class="small muted">{{item.dateText}}</view></view><view class="record-badges"><view wx:if="{{item.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{item.score}}">{{item.scoreText}}</view></view></view><view class="record-tags"><text wx:if="{{item.experimentGroup}}" class="record-tag group">{{item.experimentGroup}}</text><text wx:for="{{item.tags}}" wx:key="*this" class="record-tag">{{item}}</text></view><view class="record-line">汇合 {{item.confluence}}% · {{item.operation||'无操作'}} · {{item.morphology||'未记形态'}}</view><view wx:if="{{item.note}}" class="record-note">{{item.note}}</view><view wx:if="{{item.favoriteCount}}" class="favorite-hint">★ {{item.favoriteCount}} 张收藏图片</view></view>
 
     <view wx:if="{{cells.length}}" class="section-head"><view><view class="section-title">相关细胞</view><view class="small muted">按最近记录排序</view></view><view class="small muted">{{stats.cells}} 个</view></view>
     <view wx:for="{{cells}}" wx:key="id" class="cell-card card" data-id="{{item.id}}" bindtap="openCell"><view><view class="cell-name">{{item.displayName}}</view><view class="small muted">{{item.name}} · P{{item.passage||'-'}}{{item.experimentGroup?' · '+item.experimentGroup:''}}</view></view><view class="small muted">{{item.lastText}}</view></view>
