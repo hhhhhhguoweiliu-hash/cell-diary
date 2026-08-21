@@ -1,5 +1,5 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG · v0.6</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v0.7</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
 
   <view wx:if="{{latestRecord}}" class="last-card card">
     <view class="last-copy">
@@ -23,6 +23,17 @@
     </view>
     <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
     <view class="field"><view class="label">培养基</view><input class="input" placeholder="例如 DMEM/F12 + 10% FBS" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
+  </view>
+
+  <view class="card form-card experiment-card">
+    <view class="section-title">实验标记</view>
+    <view class="small muted experiment-hint">给这条记录加上实验语义，后面回看图片和时间轴时更容易定位关键节点。</view>
+    <view class="field experiment-group-field"><view class="label">实验分组</view><input class="input" placeholder="例如 常氧对照、缺氧+cRGD" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view>
+    <view class="label">记录标签</view>
+    <view class="operation-chips tag-chips">
+      <view wx:for="{{recordTags}}" wx:key="label" class="op-chip {{item.selected?'selected':''}}" data-index="{{index}}" bindtap="toggleTag">{{item.label}}</view>
+    </view>
+    <view class="switch-row key-switch"><view><view>标记为关键记录</view><view class="small muted">关键记录里的显微图片会在详情页显示星标</view></view><switch color="#245C45" checked="{{form.isKey}}" data-key="isKey" bindchange="onSwitch" /></view>
   </view>
 
   <view class="card form-card">

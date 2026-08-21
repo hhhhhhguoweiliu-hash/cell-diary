@@ -1,10 +1,10 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">CELL DIARY · v0.6</view><view class="title">数据与设置</view><view class="muted">当前继续采用本地优先，云同步配置暂时隐藏。</view></view>
+  <view class="head"><view class="eyebrow">CELL DIARY · v0.7</view><view class="title">数据与设置</view><view class="muted">当前继续采用本地优先，云同步配置暂时隐藏。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section">
     <view class="section-title">本地备份与恢复</view>
-    <view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录和自定义模板。跨设备恢复时，显微图片文件目前不会跟随 JSON 一起迁移。</view>
+    <view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板，以及 v0.7 的实验分组、标签和关键记录标记。跨设备恢复时，显微图片文件目前不会跟随 JSON 一起迁移。</view>
     <button class="btn-primary" bindtap="exportCsv">导出 CSV</button>
     <button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button>
     <button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button>
@@ -17,6 +17,6 @@
 
   <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档细胞</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias||item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage||'-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
 
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">档案、文字和数值记录可以本地备份与恢复；显微图片仍保存在当前设备。云端多设备同步会等云开发环境配置完成后再正式开放。</view></view>
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">档案、实验分组、标签、关键标记、文字和数值记录可以本地备份与恢复；显微图片仍保存在当前设备。云端多设备同步会等云开发环境配置完成后再正式开放。</view></view>
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>
