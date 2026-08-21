@@ -13,7 +13,7 @@
   <view class="card section">
     <view class="section-title">实验性云备份</view>
     <view class="cloud-status"><view class="status-dot {{cloudConfigured?'on':''}}"></view><view>{{cloudConfigured?'已填写云环境 ID':'尚未配置'}}</view></view>
-    <view class="small muted desc">这是 v0.5 的最小云同步框架。需要先在微信云开发中创建数据库集合 <text class="mono">cell_diary_backups</text> 并配置合适权限。当前只同步档案、文字记录和模板，不上传显微图片。</view>
+    <view class="small muted desc">这是 v0.5 的最小云同步框架。启用前需要在微信云开发中创建数据库集合 <text class="mono">cell_diary_backups</text>，并把访问权限限制为仅当前用户/记录创建者可读写。当前只同步档案、文字记录和模板，不上传显微图片。</view>
     <view class="field"><view class="label">云环境 ID</view><input class="input" placeholder="例如 cloud1-xxxx" value="{{envId}}" bindinput="onEnvInput" /></view>
     <button class="btn-ghost" bindtap="saveCloudEnv">保存云环境设置</button>
     <view class="cloud-actions"><button class="btn-primary" bindtap="cloudUpload">备份到云端</button><button class="btn-ghost" bindtap="cloudRestore">恢复最新云备份</button></view>
