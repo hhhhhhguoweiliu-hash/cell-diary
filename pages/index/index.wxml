@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">CELL DIARY · v0.6</view>
+      <view class="eyebrow">CELL DIARY · v0.7</view>
       <view class="title">细胞日记本</view>
       <view class="subtitle">{{todayLabel}} · 今天先看需要处理的细胞</view>
     </view>
@@ -20,6 +20,7 @@
     <view wx:for="{{focusList}}" wx:key="id" class="focus-row" data-id="{{item.id}}" bindtap="openCell">
       <view class="focus-main">
         <view class="focus-name">{{item.displayName}}</view>
+        <view wx:if="{{item.experimentGroup}}" class="focus-group">{{item.experimentGroup}}</view>
         <view class="small {{item.focusTone}}">{{item.focusText}}</view>
       </view>
       <button class="quick-mini" catchtap="quickRecord" data-id="{{item.id}}">记一下</button>
@@ -41,7 +42,7 @@
 
   <view wx:for="{{cells}}" wx:key="id" class="cell-card card" data-id="{{item.id}}" bindtap="openCell">
     <view class="cell-top">
-      <view><view class="cell-name">{{item.displayName}}</view><view class="meta">{{item.name}}{{item.alias ? ' · ' + item.alias : ''}} · P{{item.passage || '-'}}</view></view>
+      <view><view class="cell-name">{{item.displayName}}</view><view class="meta">{{item.name}}{{item.alias ? ' · ' + item.alias : ''}} · P{{item.passage || '-'}}</view><view wx:if="{{item.experimentGroup}}" class="mini-group">{{item.experimentGroup}}</view></view>
       <view class="status status-{{item.lastScore || 'none'}}">{{item.scoreText}}</view>
     </view>
     <view class="cell-metrics">
