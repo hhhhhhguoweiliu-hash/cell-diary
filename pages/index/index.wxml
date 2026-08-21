@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">CELL DIARY · v0.9</view>
+      <view class="eyebrow">CELL DIARY · v1.0 RC</view>
       <view class="title">细胞日记本</view>
       <view class="subtitle">{{todayLabel}} · 今天先看需要处理的细胞</view>
     </view>
@@ -18,11 +18,7 @@
   <view wx:if="{{focusList.length}}" class="focus card">
     <view class="section-head"><view><view class="section-title">今日工作台</view><view class="small muted">到期事项与最近异常集中在这里</view></view><view class="focus-count">{{focusList.length}}</view></view>
     <view wx:for="{{focusList}}" wx:key="id" class="focus-row" data-id="{{item.id}}" bindtap="openCell">
-      <view class="focus-main">
-        <view class="focus-name">{{item.displayName}}</view>
-        <view wx:if="{{item.experimentGroup}}" class="focus-group">{{item.experimentGroup}}</view>
-        <view class="small {{item.focusTone}}">{{item.focusText}}</view>
-      </view>
+      <view class="focus-main"><view class="focus-name">{{item.displayName}}</view><view wx:if="{{item.experimentGroup}}" class="focus-group">{{item.experimentGroup}}</view><view class="small {{item.focusTone}}">{{item.focusText}}</view></view>
       <button class="quick-mini" catchtap="quickRecord" data-id="{{item.id}}">记一下</button>
     </view>
   </view>
@@ -35,25 +31,12 @@
   </view>
 
   <view class="section-head cells-head"><view class="section-title">我的细胞</view><view class="small muted">按需要关注的优先级排列</view></view>
-  <view wx:if="{{cells.length===0}}" class="empty card">
-    <view class="empty-icon">🧫</view><view class="empty-title">先建立一皿细胞</view>
-    <view class="muted small">以后每天只需要更新状态，不必重复填写基础信息。</view>
-    <button class="btn-primary empty-btn" bindtap="createCell">建立第一个细胞</button>
-  </view>
+  <view wx:if="{{cells.length===0}}" class="empty card"><view class="empty-icon">🧫</view><view class="empty-title">先建立一皿细胞</view><view class="muted small">以后每天只需要更新状态，不必重复填写基础信息。</view><button class="btn-primary empty-btn" bindtap="createCell">建立第一个细胞</button></view>
 
   <view wx:for="{{cells}}" wx:key="id" class="cell-card card" data-id="{{item.id}}" bindtap="openCell">
-    <view class="cell-top">
-      <view><view class="cell-name">{{item.displayName}}</view><view class="meta">{{item.name}}{{item.alias ? ' · ' + item.alias : ''}} · P{{item.passage || '-'}}</view><view wx:if="{{item.experimentGroup}}" class="mini-group">{{item.experimentGroup}}</view></view>
-      <view class="status status-{{item.lastScore || 'none'}}">{{item.scoreText}}</view>
-    </view>
-    <view class="cell-metrics">
-      <view><text class="metric-big">{{item.lastConfluence === null ? '-' : item.lastConfluence}}%</text><text class="metric-label">最近汇合度</text></view>
-      <view><text class="metric-big">{{item.condition || '-'}}</text><text class="metric-label">培养条件</text></view>
-    </view>
+    <view class="cell-top"><view><view class="cell-name">{{item.displayName}}</view><view class="meta">{{item.name}}{{item.alias ? ' · ' + item.alias : ''}} · P{{item.passage || '-'}}</view><view wx:if="{{item.experimentGroup}}" class="mini-group">{{item.experimentGroup}}</view></view><view class="status status-{{item.lastScore || 'none'}}">{{item.scoreText}}</view></view>
+    <view class="cell-metrics"><view><text class="metric-big">{{item.lastConfluence === null ? '-' : item.lastConfluence}}%</text><text class="metric-label">最近汇合度</text></view><view><text class="metric-big">{{item.condition || '-'}}</text><text class="metric-label">培养条件</text></view></view>
     <view class="last-line small muted">上次记录：{{item.lastText}}</view>
-    <view class="cell-footer">
-      <view class="small {{item.due ? (item.overdue ? 'danger' : 'warn') : 'muted'}}">{{item.dueText}}</view>
-      <button class="quick-btn" catchtap="quickRecord" data-id="{{item.id}}">＋ 今日记录</button>
-    </view>
+    <view class="cell-footer"><view class="small {{item.due ? (item.overdue ? 'danger' : 'warn') : 'muted'}}">{{item.dueText}}</view><button class="quick-btn" catchtap="quickRecord" data-id="{{item.id}}">＋ 今日记录</button></view>
   </view>
 </view>
