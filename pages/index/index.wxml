@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">CELL DIARY · v0.4</view>
+      <view class="eyebrow">CELL DIARY · v0.5</view>
       <view class="title">细胞日记本</view>
       <view class="subtitle">{{todayLabel}} · 今天先看需要处理的细胞</view>
     </view>
