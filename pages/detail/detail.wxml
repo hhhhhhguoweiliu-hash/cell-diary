@@ -19,6 +19,19 @@
     <view class="row"><text>疑似污染</text><text class="{{record.contamination?'danger':''}}">{{record.contamination?'是':'否'}}</text></view>
     <view class="row"><text>脱落 / 死细胞</text><text class="{{record.detachment?'danger':''}}">{{record.detachment?'是':'否'}}</text></view>
   </view>
+
+  <view class="card section ai-history" wx:if="{{record.ai && record.ai.prediction}}">
+    <view class="ai-history-head"><view><view class="ai-eyebrow">AI VISION · 保存时快照</view><view class="section-title">显微图片辅助观察</view></view><view class="ai-feedback-badge {{record.ai.feedback==='inaccurate'?'bad':''}}">{{record.ai.feedback==='accurate'?'👍 基本准确':(record.ai.feedback==='inaccurate'?'👎 不太准':'未评价')}}</view></view>
+    <view class="ai-summary">{{record.ai.prediction.summary||'AI观察结果已保存'}}</view>
+    <view class="ai-history-grid"><view><text class="ai-v">{{record.ai.prediction.estimatedConfluence===null?'—':record.ai.prediction.estimatedConfluence+'%'}}</text><text class="ai-k">AI汇合度视觉估计</text></view><view><text class="ai-v ai-v-text">{{record.ai.prediction.morphology||'信息不足'}}</text><text class="ai-k">AI形态分类</text></view></view>
+    <view wx:if="{{record.ai.prediction.distribution}}" class="ai-row"><text>分布</text><text>{{record.ai.prediction.distribution}}</text></view>
+    <view wx:if="{{record.ai.prediction.attentionPoints && record.ai.prediction.attentionPoints.length}}" class="ai-points"><view class="small muted">当时提示人工复核</view><view wx:for="{{record.ai.prediction.attentionPoints}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
+    <view wx:if="{{record.ai.prediction.uncertainty}}" class="ai-uncertainty">局限：{{record.ai.prediction.uncertainty}}</view>
+    <view wx:if="{{record.ai.correctedFields && record.ai.correctedFields.length}}" class="ai-corrected">你保存前修改过：{{record.ai.correctedFields.join('、')}}</view>
+    <view class="small muted ai-model">{{record.ai.provider}} · {{record.ai.model}}</view>
+    <view class="ai-note">这里只保留 AI 当时的辅助观察快照；上面的正式记录以你最终保存的人工内容为准。</view>
+  </view>
+
   <view class="card section" wx:if="{{imageItems.length}}">
     <view class="section-title">显微图片</view><view class="small muted image-help">每张图片可以单独收藏和写备注，收藏后可在全局搜索里快速找到。</view>
     <view class="image-grid">
