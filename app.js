@@ -6,5 +6,6 @@ App({
   onLaunch() {
     const storage = require('./utils/storage')
     storage.ensureData()
+    this.globalData.hasWelcomed = !!wx.getStorageSync('cellDiaryWelcomed')
   }
 })
