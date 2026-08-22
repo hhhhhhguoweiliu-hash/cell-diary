@@ -1,15 +1,42 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
+
+function buildAIObservations(ai){
+  if(!ai)return []
+  let list=Array.isArray(ai.visionObservations)?ai.visionObservations.slice():[]
+  // 兼容显微 AI Beta 最早的单图记录结构。
+  if(!list.length&&ai.prediction){
+    list=[{
+      imageIndex:Number(ai.imageIndex||0),prediction:ai.prediction,provider:ai.provider||'',model:ai.model||'',
+      feedback:ai.feedback||'',correctedFields:Array.isArray(ai.correctedFields)?ai.correctedFields:[],applied:!!ai.applied
+    }]
+  }
+  return list.sort((a,b)=>Number(a.imageIndex)-Number(b.imageIndex)).map(item=>({
+    imageIndex:Number(item.imageIndex||0),
+    imageNumber:Number(item.imageIndex||0)+1,
+    prediction:item.prediction||{},
+    provider:item.provider||ai.provider||'',
+    model:item.model||ai.model||'',
+    feedback:item.feedback||'',
+    feedbackText:item.feedback==='accurate'?'👍 基本准确':(item.feedback==='inaccurate'?'👎 不太准':'未评价'),
+    feedbackBad:item.feedback==='inaccurate',
+    correctedFields:Array.isArray(item.correctedFields)?item.correctedFields:[],
+    correctedText:(Array.isArray(item.correctedFields)?item.correctedFields:[]).map(x=>x==='confluence'?'汇合度':(x==='morphology'?'形态':x)).join('、'),
+    applied:!!item.applied
+  }))
+}
+
 Page({
-  data:{id:'',record:null,cell:null,imageItems:[]},
+  data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[]},
   onLoad(options){this.setData({id:options.id||''});this.load()},
   load(){
     const r=storage.getRecord(this.data.id)
     if(!r){wx.showToast({title:'记录不存在',icon:'none'});return}
     const cell=storage.getCell(r.cellId)
     const imageItems=storage.normalizeImageMeta(r).map((item,index)=>Object.assign({},item,{index}))
-    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级'}),cell,imageItems})
+    const aiObservations=buildAIObservations(r.ai)
+    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级'}),cell,imageItems,aiObservations})
   },
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.imageItems.map(x=>x.src)})},
   toggleFavorite(e){
