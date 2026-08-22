@@ -1,0 +1,1 @@
+.record-card{display:flex;justify-content:space-between;padding:18rpx 0;border-bottom:1rpx solid #eef2ef}.record-card:last-child{border-bottom:0}
