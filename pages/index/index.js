@@ -1,10 +1,11 @@
 const storage = require('../../utils/storage')
 const fmt = require('../../utils/format')
 const demo = require('../../utils/demo')
+const aiReport = require('../../utils/ai-report')
 
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],focusList:[],hasDemo:false},
+  data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],focusList:[],hasDemo:false,aiObservation:''},
   onShow(){this.load()},
   load(){
     const cells=storage.getCells().filter(c=>!c.archived)
@@ -31,7 +32,8 @@ Page({
     })
 
     const stats={cells:view.length,today:records.filter(r=>fmt.formatDate(r.createdAt)===today).length,due:view.filter(c=>c.due).length,alerts:view.filter(c=>c.lastScore==='bad'||c.lastScore==='watch').length}
-    this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,focusList,hasDemo:view.some(c=>c.isDemo)})
+    const aiObservation = aiReport.generateGrowthReport(records.slice(0,10))
+    this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,focusList,hasDemo:view.some(c=>c.isDemo),aiObservation})
   },
   createCell(){wx.navigateTo({url:'/pages/cell-add/cell-add'})},
   loadDemo(){
