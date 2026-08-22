@@ -2,6 +2,24 @@ const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const visionAI=require('../../utils/vision-ai')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
+
+function clone(value){return value?JSON.parse(JSON.stringify(value)):value}
+function visionObservations(ai){return ai&&Array.isArray(ai.visionObservations)?ai.visionObservations:[]}
+function withObservation(ai,observation){
+  const next=ai&&typeof ai==='object'?clone(ai):{type:'microscopy-vision',visionObservations:[]}
+  next.type='microscopy-vision'
+  const list=visionObservations(next).filter(x=>Number(x.imageIndex)!==Number(observation.imageIndex))
+  list.push(observation)
+  next.visionObservations=list.sort((a,b)=>Number(a.imageIndex)-Number(b.imageIndex))
+  return next
+}
+function patchObservation(ai,imageIndex,patch){
+  if(!ai)return ai
+  const next=clone(ai)
+  next.visionObservations=visionObservations(next).map(item=>Number(item.imageIndex)===Number(imageIndex)?Object.assign({},item,patch):item)
+  return next
+}
+
 Page({
   data:{
     cellId:'',cell:null,latestRecord:null,
@@ -44,8 +62,8 @@ Page({
     const currentPassage=String(this.data.form.passage||'')
     const cellPassage=String((this.data.cell&&this.data.cell.passage)||'')
     const patch={'form.operation':op}
-    if(op==='传代'&&currentOp!=='传代'&&currentPassage!=='') patch['form.passage']=String(Number(currentPassage)+1)
-    else if(currentOp==='传代'&&op!=='传代'&&cellPassage!=='') patch['form.passage']=cellPassage
+    if(op==='传代'&&currentOp!=='传代'&&currentPassage!=='')patch['form.passage']=String(Number(currentPassage)+1)
+    else if(currentOp==='传代'&&op!=='传代'&&cellPassage!=='')patch['form.passage']=cellPassage
     this.setData(patch)
   },
   onOperationChange(e){this.setOperation(this.data.operations[e.detail.value])},
@@ -90,10 +108,14 @@ Page({
     const images=[...this.data.form.images]
     const removed=images.splice(index,1)[0]
     const patch={'form.images':images}
-    if(this.data.aiVision.imageIndex===index){
-      patch.aiVision={loading:false,result:null,imageIndex:-1,feedback:'',providerText:''}
-      patch['form.ai']=null
+    const existing=visionObservations(this.data.form.ai)
+    if(existing.length){
+      const shifted=existing.filter(item=>Number(item.imageIndex)!==index).map(item=>Number(item.imageIndex)>index?Object.assign({},item,{imageIndex:Number(item.imageIndex)-1}):item)
+      patch['form.ai']=shifted.length?Object.assign({},clone(this.data.form.ai),{visionObservations:shifted}):null
     }
+    const active=this.data.aiVision.imageIndex
+    if(active===index)patch.aiVision={loading:false,result:null,imageIndex:-1,feedback:'',providerText:''}
+    else if(active>index)patch['aiVision.imageIndex']=active-1
     this.setData(patch)
     if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})
   },
@@ -102,27 +124,28 @@ Page({
     const index=Number(e.currentTarget.dataset.index||0)
     const filePath=this.data.form.images[index]
     if(!filePath){wx.showToast({title:'先选择显微图片',icon:'none'});return}
-    if(!visionAI.isAvailable()){
-      wx.showToast({title:'云开发尚未启用',icon:'none'})
-      return
-    }
-    this.setData({aiVision:{loading:true,result:null,imageIndex:index,feedback:'',providerText:''},'form.ai':null})
+    if(!visionAI.isAvailable()){wx.showToast({title:'云开发尚未启用',icon:'none'});return}
+    this.setData({aiVision:{loading:true,result:null,imageIndex:index,feedback:'',providerText:''}})
     wx.showLoading({title:'AI正在看图',mask:true})
     try{
       const response=await visionAI.analyzeImage({filePath,cell:this.data.cell,form:this.data.form})
       const analysis=response.analysis||{}
-      const aiMeta={
-        type:'microscopy-vision',provider:response.provider||'',model:response.model||'',analyzedAt:response.analyzedAt||Date.now(),
+      const observation={
+        provider:response.provider||'',model:response.model||'',analyzedAt:response.analyzedAt||Date.now(),
         imageIndex:index,prediction:analysis,feedback:'',applied:false
       }
+      const nextAI=withObservation(this.data.form.ai,observation)
       this.setData({
         aiVision:{loading:false,result:analysis,imageIndex:index,feedback:'',providerText:`${response.provider||'CloudBase Vision'} · ${response.model||''}`},
-        'form.ai':aiMeta
+        'form.ai':nextAI
       })
     }catch(err){
       console.warn('Microscope AI failed:',err)
       const message=String(err&&err.message||'')
-      const friendly=message.includes('FUNCTION_NOT_FOUND')||message.includes('analyzeMicroscope')?'AI看图云函数尚未部署':'AI看图暂不可用，请稍后重试'
+      let friendly='AI看图暂不可用，请稍后重试'
+      if(message.includes('FUNCTION_NOT_FOUND')||message.includes('analyzeMicroscope'))friendly='AI看图云函数尚未部署'
+      else if(message.includes('IMAGE_TOO_LARGE'))friendly='图片超过 10MB，请换一张'
+      else if(message.includes('TOKENHUB_API_KEY_MISSING'))friendly='AI看图密钥尚未配置'
       this.setData({aiVision:{loading:false,result:null,imageIndex:index,feedback:'',providerText:''}})
       wx.showToast({title:friendly,icon:'none'})
     }finally{
@@ -131,34 +154,40 @@ Page({
   },
   applyAIObservation(){
     const r=this.data.aiVision.result
-    if(!r)return
+    const index=this.data.aiVision.imageIndex
+    if(!r||index<0)return
+    const currentObservation=visionObservations(this.data.form.ai).find(item=>Number(item.imageIndex)===Number(index))
     const patch={}
     if(Number.isFinite(Number(r.estimatedConfluence)))patch['form.confluence']=Number(r.estimatedConfluence)
     if(r.morphology&&this.data.morphologies.includes(r.morphology))patch['form.morphology']=r.morphology
     const aiNote=String(r.suggestedNote||r.summary||'').trim()
-    if(aiNote){
+    if(aiNote&&!(currentObservation&&currentObservation.applied)){
       const current=String(this.data.form.note||'').trim()
-      patch['form.note']=current?`${current}\nAI辅助观察：${aiNote}`:`AI辅助观察：${aiNote}`
+      patch['form.note']=current?`${current}\nAI辅助观察（图${index+1}）：${aiNote}`:`AI辅助观察（图${index+1}）：${aiNote}`
     }
-    if(this.data.form.ai)patch['form.ai']=Object.assign({},this.data.form.ai,{applied:true,appliedAt:Date.now()})
+    patch['form.ai']=patchObservation(this.data.form.ai,index,{applied:true,appliedAt:Date.now()})
     this.setData(patch)
     wx.showToast({title:'已填入，可继续修改',icon:'none'})
   },
   setAIFeedback(e){
     const feedback=e.currentTarget.dataset.value
-    const ai=this.data.form.ai?Object.assign({},this.data.form.ai,{feedback,feedbackAt:Date.now()}):null
+    const index=this.data.aiVision.imageIndex
+    const ai=patchObservation(this.data.form.ai,index,{feedback,feedbackAt:Date.now()})
     this.setData({'aiVision.feedback':feedback,'form.ai':ai})
   },
   save(){
     try{
-      const form=JSON.parse(JSON.stringify(this.data.form))
-      if(form.ai&&form.ai.prediction){
-        const p=form.ai.prediction
-        const corrected=[]
-        if(Number.isFinite(Number(p.estimatedConfluence))&&Number(form.confluence)!==Number(p.estimatedConfluence))corrected.push('confluence')
-        if(p.morphology&&form.morphology&&form.morphology!==p.morphology)corrected.push('morphology')
+      const form=clone(this.data.form)
+      const observations=visionObservations(form.ai)
+      if(form.ai&&observations.length){
         form.ai.userFinal={confluence:Number(form.confluence||0),morphology:form.morphology||'',note:form.note||''}
-        form.ai.correctedFields=corrected
+        form.ai.visionObservations=observations.map(item=>{
+          const p=item.prediction||{}
+          const corrected=[]
+          if(Number.isFinite(Number(p.estimatedConfluence))&&Number(form.confluence)!==Number(p.estimatedConfluence))corrected.push('confluence')
+          if(p.morphology&&form.morphology&&form.morphology!==p.morphology)corrected.push('morphology')
+          return Object.assign({},item,{correctedFields:corrected})
+        })
         form.ai.savedAt=Date.now()
       }
       const rec=storage.addObservation(this.data.cellId,form)
