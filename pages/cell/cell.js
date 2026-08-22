@@ -31,6 +31,7 @@ Page({
   openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
   previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
   compare(){wx.navigateTo({url:`/pages/compare/compare?cellId=${this.data.id}`})},
+  growth(){wx.navigateTo({url:`/pages/growth/growth?cellId=${this.data.id}`})},
   shareCard(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}`})},
   archive(){
     wx.showModal({title:'结束这批培养？',content:'归档后不会出现在首页，但历史记录会保留。',confirmText:'归档',success:r=>{if(r.confirm){storage.archiveCell(this.data.id,true);wx.navigateBack()}}})
