@@ -1,5 +1,6 @@
 {
-  "description": "细胞日记本 v0.2 - 个人细胞培养记录微信小程序",
+  "description": "细胞日记本 v1.1 Beta - AI Cell Companion 微信小程序",
+  "cloudfunctionRoot": "cloudfunctions/",
   "packOptions": {
     "ignore": []
   },
