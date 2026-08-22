@@ -13,6 +13,11 @@
     <view class="small muted">帮助整理实验记录，生成培养状态总结</view>
   </view>
 
+  <view class="card">
+    <view class="section-title">🧠 今日AI观察</view>
+    <view class="small muted">{{aiObservation}}</view>
+  </view>
+
   <view wx:if="{{hasDemo}}" class="demo-showcase card">
     <view class="section-head"><view><view class="section-title">🧪 体验案例</view><view class="small muted">一个完整实验过程示例</view></view></view>
     <view class="demo-title">ARPE-19 缺氧模型</view>
