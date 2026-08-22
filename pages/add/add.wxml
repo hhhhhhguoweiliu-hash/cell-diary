@@ -1,5 +1,5 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG · v1.0 RC</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v1.1</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
 
   <view wx:if="{{latestRecord}}" class="last-card card"><view class="last-copy"><view class="small muted">上次 {{latestRecord.dateText}}</view><view class="last-summary">汇合 {{latestRecord.confluence}}% · {{latestRecord.morphology||'未记形态'}} · {{latestRecord.scoreText}}</view></view><button class="reuse-btn" bindtap="reuseLast">沿用状态</button></view>
 
@@ -15,7 +15,30 @@
 
   <view class="card form-card"><view class="label">总体状态</view><view class="score-grid"><view class="score-option {{form.score==='good'?'selected good':''}}" data-value="good" bindtap="selectScore"><text>●</text><view>良好</view></view><view class="score-option {{form.score==='watch'?'selected watch':''}}" data-value="watch" bindtap="selectScore"><text>●</text><view>观察</view></view><view class="score-option {{form.score==='bad'?'selected bad':''}}" data-value="bad" bindtap="selectScore"><text>●</text><view>异常</view></view></view><view class="switch-row"><view><view>疑似污染</view><view class="small muted">颗粒、菌丝、培养液异常等</view></view><switch color="#B44A52" checked="{{form.contamination}}" data-key="contamination" bindchange="onSwitch" /></view><view class="switch-row"><view><view>脱落 / 死细胞增多</view><view class="small muted">用于快速筛选异常</view></view><switch color="#B44A52" checked="{{form.detachment}}" data-key="detachment" bindchange="onSwitch" /></view></view>
 
-  <view class="card form-card"><view class="label-row"><view class="label">显微图片</view><view class="small muted">最多 4 张</view></view><view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view><view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写今天值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view></view>
+  <view class="card form-card">
+    <view class="label-row"><view><view class="label">显微图片</view><view class="small muted">最多 4 张 · 点图片上的“AI看图”进行辅助观察</view></view><view class="ai-beta">AI VISION</view></view>
+    <view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="ai-image-btn" data-index="{{index}}" catchtap="analyzeImage">✨ AI看图</view><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view>
+
+    <view wx:if="{{aiVision.loading}}" class="ai-vision-loading"><view class="ai-pulse"></view><view><view class="ai-loading-title">AI 正在观察第 {{aiVision.imageIndex+1}} 张图片</view><view class="small muted">正在分析可见形态、分布与汇合度视觉估计……</view></view></view>
+
+    <view wx:if="{{aiVision.result}}" class="ai-vision-result">
+      <view class="ai-result-head"><view><view class="ai-result-eyebrow">AI 辅助观察 · 第 {{aiVision.imageIndex+1}} 张</view><view class="ai-result-title">{{aiVision.result.summary||'观察完成'}}</view></view><view class="ai-beta">BETA</view></view>
+      <view class="ai-metrics">
+        <view><text class="ai-metric-value">{{aiVision.result.estimatedConfluence===null?'—':aiVision.result.estimatedConfluence+'%'}}</text><text class="ai-metric-label">汇合度视觉估计</text></view>
+        <view><text class="ai-metric-value ai-text-value">{{aiVision.result.morphology||'信息不足'}}</text><text class="ai-metric-label">形态观察</text></view>
+      </view>
+      <view wx:if="{{aiVision.result.distribution}}" class="ai-line"><text>分布：</text>{{aiVision.result.distribution}}</view>
+      <view wx:if="{{aiVision.result.imageQuality}}" class="ai-line"><text>图像质量：</text>{{aiVision.result.imageQuality}}</view>
+      <view wx:if="{{aiVision.result.attentionPoints.length}}" class="ai-attention"><view class="small muted">值得人工复核</view><view wx:for="{{aiVision.result.attentionPoints}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
+      <view wx:if="{{aiVision.result.uncertainty}}" class="ai-limit">局限：{{aiVision.result.uncertainty}}</view>
+      <view class="ai-actions"><button class="btn-primary ai-apply" bindtap="applyAIObservation">填入这条记录</button><button class="ai-feedback {{aiVision.feedback==='accurate'?'selected':''}}" data-value="accurate" bindtap="setAIFeedback">👍 基本准确</button><button class="ai-feedback {{aiVision.feedback==='inaccurate'?'selected':''}}" data-value="inaccurate" bindtap="setAIFeedback">👎 不太准</button></view>
+      <button class="ai-detail-feedback" open-type="feedback">哪里不准？告诉我们</button>
+      <view class="ai-disclaimer">AI 只做显微图片辅助观察；汇合度是视觉估计，不是自动图像定量，不替代人工判断、污染检测或实验室 SOP。</view>
+      <view class="small muted ai-provider">{{aiVision.providerText}}</view>
+    </view>
+
+    <view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写今天值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
+  </view>
 
   <view class="card form-card reminder-card"><view class="label-row"><view class="section-title">安排下一步</view><view class="clear-reminder" bindtap="clearReminder">清除</view></view><view class="small muted reminder-hint">先选事项，再点一个常用日期；也可以用下面的选择器精确设置。</view><view class="operation-chips next-action-chips"><view wx:for="{{quickNextActions}}" wx:key="*this" class="op-chip {{form.nextActionType===item?'selected':''}}" data-value="{{item}}" bindtap="selectNextAction">{{item}}</view></view><view class="quick-days"><view wx:for="{{quickDays}}" wx:key="days" class="day-chip" data-days="{{item.days}}" bindtap="setQuickDate">{{item.label}}</view></view><view class="grid2 next-grid"><view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置事项'}}</view></picker></view><view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view></view><view wx:if="{{form.nextActionType || form.nextActionDate}}" class="reminder-preview">下一步：{{form.nextActionType||'未选事项'}} · {{form.nextActionDate||'未选日期'}}</view></view>
   <button class="btn-primary save-btn" bindtap="save">保存并返回</button><view class="save-hint small muted">保存后直接回到上一页，详情可在时间轴里随时查看。</view>
