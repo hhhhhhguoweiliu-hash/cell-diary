@@ -34,7 +34,7 @@ Page({
     const records=storage.getRecords(cell.id)
     const points=growth.buildPoints(cell,records)
     const stats=growth.buildStats(points)
-    const sameNameIds=storage.getCells().filter(c=>String(c.name||'').trim().toLowerCase()===String(cell.name||'').trim().toLowerCase()).map(c=>c.id)
+    const sameNameIds=storage.getCells().filter(c=>c.id!==cell.id&&String(c.name||'').trim().toLowerCase()===String(cell.name||'').trim().toLowerCase()).map(c=>c.id)
     const referenceRecords=storage.getAllRecords().filter(r=>sameNameIds.indexOf(r.cellId)>=0)
     const baseline=growth.buildBaseline(referenceRecords)
     const comparison=growth.compareLatest(points,baseline)
