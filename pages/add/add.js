@@ -1,5 +1,6 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const visionAI=require('../../utils/vision-ai')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
   data:{
@@ -12,7 +13,8 @@ Page({
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     recordTags:[{label:'处理前',selected:false},{label:'处理后',selected:false},{label:'对照',selected:false},{label:'复测',selected:false},{label:'关键节点',selected:false}],
-    form:{passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',nextActionType:'',nextActionDate:''}
+    aiVision:{loading:false,result:null,imageIndex:-1,feedback:'',providerText:''},
+    form:{passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
@@ -83,10 +85,83 @@ Page({
   },
   saveFile(tempFilePath){return new Promise((resolve,reject)=>wx.saveFile({tempFilePath,success:r=>resolve(r.savedFilePath),fail:reject}))},
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.form.images})},
-  removeImage(e){const images=[...this.data.form.images];const removed=images.splice(e.currentTarget.dataset.index,1)[0];this.setData({'form.images':images});if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})},
+  removeImage(e){
+    const index=Number(e.currentTarget.dataset.index)
+    const images=[...this.data.form.images]
+    const removed=images.splice(index,1)[0]
+    const patch={'form.images':images}
+    if(this.data.aiVision.imageIndex===index){
+      patch.aiVision={loading:false,result:null,imageIndex:-1,feedback:'',providerText:''}
+      patch['form.ai']=null
+    }
+    this.setData(patch)
+    if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})
+  },
+  async analyzeImage(e){
+    if(this.data.aiVision.loading)return
+    const index=Number(e.currentTarget.dataset.index||0)
+    const filePath=this.data.form.images[index]
+    if(!filePath){wx.showToast({title:'先选择显微图片',icon:'none'});return}
+    if(!visionAI.isAvailable()){
+      wx.showToast({title:'云开发尚未启用',icon:'none'})
+      return
+    }
+    this.setData({aiVision:{loading:true,result:null,imageIndex:index,feedback:'',providerText:''},'form.ai':null})
+    wx.showLoading({title:'AI正在看图',mask:true})
+    try{
+      const response=await visionAI.analyzeImage({filePath,cell:this.data.cell,form:this.data.form})
+      const analysis=response.analysis||{}
+      const aiMeta={
+        type:'microscopy-vision',provider:response.provider||'',model:response.model||'',analyzedAt:response.analyzedAt||Date.now(),
+        imageIndex:index,prediction:analysis,feedback:'',applied:false
+      }
+      this.setData({
+        aiVision:{loading:false,result:analysis,imageIndex:index,feedback:'',providerText:`${response.provider||'CloudBase Vision'} · ${response.model||''}`},
+        'form.ai':aiMeta
+      })
+    }catch(err){
+      console.warn('Microscope AI failed:',err)
+      const message=String(err&&err.message||'')
+      const friendly=message.includes('FUNCTION_NOT_FOUND')||message.includes('analyzeMicroscope')?'AI看图云函数尚未部署':'AI看图暂不可用，请稍后重试'
+      this.setData({aiVision:{loading:false,result:null,imageIndex:index,feedback:'',providerText:''}})
+      wx.showToast({title:friendly,icon:'none'})
+    }finally{
+      wx.hideLoading()
+    }
+  },
+  applyAIObservation(){
+    const r=this.data.aiVision.result
+    if(!r)return
+    const patch={}
+    if(Number.isFinite(Number(r.estimatedConfluence)))patch['form.confluence']=Number(r.estimatedConfluence)
+    if(r.morphology&&this.data.morphologies.includes(r.morphology))patch['form.morphology']=r.morphology
+    const aiNote=String(r.suggestedNote||r.summary||'').trim()
+    if(aiNote){
+      const current=String(this.data.form.note||'').trim()
+      patch['form.note']=current?`${current}\nAI辅助观察：${aiNote}`:`AI辅助观察：${aiNote}`
+    }
+    if(this.data.form.ai)patch['form.ai']=Object.assign({},this.data.form.ai,{applied:true,appliedAt:Date.now()})
+    this.setData(patch)
+    wx.showToast({title:'已填入，可继续修改',icon:'none'})
+  },
+  setAIFeedback(e){
+    const feedback=e.currentTarget.dataset.value
+    const ai=this.data.form.ai?Object.assign({},this.data.form.ai,{feedback,feedbackAt:Date.now()}):null
+    this.setData({'aiVision.feedback':feedback,'form.ai':ai})
+  },
   save(){
     try{
-      const rec=storage.addObservation(this.data.cellId,this.data.form)
+      const form=JSON.parse(JSON.stringify(this.data.form))
+      if(form.ai&&form.ai.prediction){
+        const p=form.ai.prediction
+        const corrected=[]
+        if(Number.isFinite(Number(p.estimatedConfluence))&&Number(form.confluence)!==Number(p.estimatedConfluence))corrected.push('confluence')
+        if(p.morphology&&form.morphology&&form.morphology!==p.morphology)corrected.push('morphology')
+        form.ai.userFinal={confluence:Number(form.confluence||0),morphology:form.morphology||'',note:form.note||''}
+        form.ai.correctedFields=corrected
+        form.ai.savedAt=Date.now()
+      }
+      const rec=storage.addObservation(this.data.cellId,form)
       wx.showToast({title:'今日状态已记录',icon:'success'})
       setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/detail/detail?id=${rec.id}`})}),350)
     }catch(err){wx.showToast({title:'保存失败',icon:'none'})}
