@@ -37,7 +37,7 @@
     "disableSWC": true
   },
   "compileType": "miniprogram",
-  "libVersion": "3.8.10",
+  "libVersion": "3.15.1",
   "appid": "wx403faf12fbb1aeef",
   "projectname": "cell-diary",
   "simulatorType": "wechat",
