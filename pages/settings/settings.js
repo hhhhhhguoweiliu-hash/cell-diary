@@ -18,6 +18,7 @@ Page({
  exportCsv(){const r=storage.getAllRecords();if(!r.length)return wx.showToast({title:'暂无记录',icon:'none'});this.writeAndShare(`细胞日记本_${Date.now()}.csv`,buildCsv(r))},
  exportBackup(){this.writeAndShare(`细胞日记本备份_${Date.now()}.json`,JSON.stringify(backup(),null,2))},
  importBackup(){wx.showToast({title:'备份恢复功能保留中',icon:'none'})},
+ clearDemo(){wx.showModal({title:'清除体验数据',content:'只删除示例数据，不影响你的真实记录。',success:r=>{if(r.confirm){const demoIds=storage.getCells().filter(c=>c.isDemo).map(c=>c.id);demoIds.forEach(id=>storage.removeCell(id));this.load();wx.showToast({title:'已清除示例',icon:'success'})}}})},
  onEnvInput(e){this.setData({envId:e.detail.value})},
  saveCloudEnv(){const c=cloudSync.setEnvId(this.data.envId);this.setData({envId:c.envId,cloudConfigured:!!c.envId})},
  async cloudUpload(){try{await cloudSync.uploadBackup(backup());wx.showToast({title:'云备份完成'})}catch(e){wx.showToast({title:cloudError(e),icon:'none'})}},
