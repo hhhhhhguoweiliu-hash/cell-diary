@@ -23,7 +23,7 @@
   <view wx:if="{{result}}" class="card result-card">
     <view class="result-head">
       <view><view class="section">整理结果</view><view class="source {{source}}">{{source==='online'?'在线 AI':'本地兜底'}}</view></view>
-      <button class="copy-btn" bindtap="copyResult">复制</button>
+      <view class="result-actions"><button class="copy-btn" bindtap="copyResult">复制</button><button class="feedback-btn" open-type="feedback">不准？反馈</button></view>
     </view>
     <view class="result-text">{{result}}</view>
     <view class="safety-note">AI 只用于辅助记录和轻量趋势提示，不替代人工判断、实验室 SOP、污染检测或正式科研结论。</view>
