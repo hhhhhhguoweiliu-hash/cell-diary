@@ -43,6 +43,18 @@ Page({
   },
   openCell(e){wx.navigateTo({url:`/pages/cell/cell?id=${e.currentTarget.dataset.id}`})},
   quickRecord(e){wx.navigateTo({url:`/pages/add/add?cellId=${e.currentTarget.dataset.id}`})},
+  goVisionAI(){
+    const cells=this.data.cells||[]
+    if(!cells.length){
+      wx.showModal({title:'先选择一批细胞',content:'AI 看图会把结果和对应培养批次一起保存，所以需要先建立一个细胞档案。',confirmText:'去建档',success:r=>{if(r.confirm)this.createCell()}})
+      return
+    }
+    const choices=cells.slice(0,6)
+    wx.showActionSheet({
+      itemList:choices.map(c=>`${c.displayName}${c.passage?` · P${c.passage}`:''}`),
+      success:r=>{const cell=choices[r.tapIndex];if(cell)wx.navigateTo({url:`/pages/add/add?cellId=${cell.id}`})}
+    })
+  },
   goSearch(){wx.navigateTo({url:'/pages/search/search'})},
   goStats(){wx.navigateTo({url:'/pages/stats/stats'})},
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
