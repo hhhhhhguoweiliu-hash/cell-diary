@@ -1,4 +1,5 @@
 const FUNCTION_NAME='analyzeMicroscope'
+const MAX_IMAGE_BYTES=10*1024*1024
 
 function getAccessStatus(){
   // Beta 阶段暂不限次。后续可在这里接每日额度、广告、邀请、积分和会员权益。
@@ -13,6 +14,13 @@ function extension(filePath){
   const match=String(filePath||'').match(/\.([a-zA-Z0-9]+)(?:\?|$)/)
   const ext=match?match[1].toLowerCase():'jpg'
   return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'
+}
+
+function getFileSize(filePath){
+  return new Promise((resolve,reject)=>{
+    if(typeof wx.getFileInfo!=='function'){resolve(null);return}
+    wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject})
+  })
 }
 
 function compactContext(cell,form){
@@ -35,6 +43,9 @@ async function analyzeImage({filePath,cell,form}={}){
   const access=getAccessStatus()
   if(!access.allowed)throw new Error('VISION_QUOTA_EXCEEDED')
 
+  const size=await getFileSize(filePath).catch(()=>null)
+  if(size!==null&&size>MAX_IMAGE_BYTES)throw new Error('IMAGE_TOO_LARGE')
+
   const cloudPath=`ai-inputs/${cell&&cell.id?cell.id:'unknown'}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${extension(filePath)}`
   const upload=await wx.cloud.uploadFile({cloudPath,filePath})
   if(!upload||!upload.fileID)throw new Error('IMAGE_UPLOAD_FAILED')
@@ -54,4 +65,4 @@ async function analyzeImage({filePath,cell,form}={}){
   }
 }
 
-module.exports={FUNCTION_NAME,getAccessStatus,isAvailable,analyzeImage}
+module.exports={FUNCTION_NAME,MAX_IMAGE_BYTES,getAccessStatus,isAvailable,analyzeImage}
