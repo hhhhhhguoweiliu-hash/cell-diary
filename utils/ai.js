@@ -64,7 +64,7 @@ function buildOnlineMessages(input,cell,records=[]){
 async function generateRecordOnline(input,{cell=null,records=[],onChunk}={}){
   const status=getOnlineStatus()
   if(!status.available)throw new Error('CLOUDBASE_AI_UNAVAILABLE')
-  const model=wx.cloud.extend.AI.createModel('deepseek')
+  const model=wx.cloud.extend.AI.createModel('cloudbase')
   const res=await model.streamText({data:{model:ONLINE_MODEL,messages:buildOnlineMessages(input,cell,records)}})
   let text=''
   for await(const chunk of res.textStream){
