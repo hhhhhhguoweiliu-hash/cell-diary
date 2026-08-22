@@ -1,19 +1,58 @@
 <view class="container">
   <view class="head">
-    <view class="eyebrow">CELL GROWTH · AI READY</view>
+    <view class="eyebrow">CELL GROWTH · v1.1</view>
     <view class="title">细胞成长曲线</view>
-    <view class="muted">根据历史观察记录建立个人细胞成长轨迹。</view>
+    <view class="muted">把每天的汇合度记录连成一条属于你的培养轨迹。</view>
   </view>
-  <view class="card">
-    <view class="section-title">AI成长摘要</view>
-    <view class="small muted">{{summary}}</view>
+
+  <view wx:if="{{cellOptions.length}}" class="card selector-card">
+    <view class="small muted">查看细胞批次</view>
+    <picker range="{{cellOptions}}" range-key="label" value="{{selectedIndex}}" bindchange="onCellChange">
+      <view class="cell-picker">{{cellOptions[selectedIndex].label}} <text>⌄</text></view>
+    </picker>
   </view>
-  <view class="card">
-    <view class="section-title">观察节点</view>
-    <view wx:if="{{points.length===0}}" class="small muted">暂无汇合度记录</view>
-    <view wx:for="{{points}}" wx:key="index" class="record-card">
-      <text>{{item.date}}</text>
-      <text>　汇合度 {{item.value}}%</text>
+
+  <view wx:if="{{cellOptions.length===0}}" class="card empty-card">
+    <view class="section-title">还没有可以分析的细胞</view>
+    <view class="small muted">先建立细胞档案并记录汇合度，之后这里会自动形成曲线。</view>
+  </view>
+
+  <block wx:if="{{cellOptions.length}}">
+    <view class="card summary-card">
+      <view class="section-title">🧠 成长摘要</view>
+      <view class="summary-text">{{summary}}</view>
+      <view wx:if="{{hasData}}" class="metric-grid">
+        <view><text class="metric-value">{{stats.latest}}%</text><text class="metric-label">当前</text></view>
+        <view><text class="metric-value">{{stats.avg}}%</text><text class="metric-label">平均</text></view>
+        <view><text class="metric-value">{{stats.max}}%</text><text class="metric-label">最高</text></view>
+        <view><text class="metric-value">{{stats.count}}</text><text class="metric-label">节点</text></view>
+      </view>
     </view>
-  </view>
+
+    <view wx:if="{{hasData}}" class="card chart-card">
+      <view class="chart-head"><view><view class="section-title">汇合度曲线</view><view class="small muted">横轴按培养 Day，纵轴为手动记录的汇合度</view></view></view>
+      <canvas id="growthChart" canvas-id="growthChart" class="growth-chart"></canvas>
+      <view class="legend small muted"><text class="legend-dot"></text>手动汇合度记录 · 不代表自动图像定量</view>
+    </view>
+
+    <view class="card baseline-card">
+      <view class="baseline-head"><view><view class="section-title">我的个人基准 · Beta</view><view class="small muted">按同名细胞的历史记录累计</view></view><view class="beta">BETA</view></view>
+      <view class="baseline-text">{{baseline.text}}</view>
+      <view wx:if="{{baseline.ready}}" class="baseline-range">
+        <view><text class="range-value">{{baseline.low}}%</text><text class="range-label">常见下界</text></view>
+        <view><text class="range-value">{{baseline.median}}%</text><text class="range-label">中位值</text></view>
+        <view><text class="range-value">{{baseline.high}}%</text><text class="range-label">常见上界</text></view>
+      </view>
+      <view wx:if="{{comparison}}" class="comparison">{{comparison}}</view>
+      <view class="baseline-note">这是基于你自己的历史记录形成的参考，不是细胞系标准值，也不替代实验室 SOP 或正式定量。</view>
+    </view>
+
+    <view wx:if="{{points.length}}" class="card nodes-card">
+      <view class="section-title">观察节点</view>
+      <view wx:for="{{points}}" wx:key="id" class="record-row">
+        <view><view class="node-day">{{item.label}} · {{item.date}}</view><view class="small muted">{{item.operation}}</view></view>
+        <view class="node-value">{{item.value}}%</view>
+      </view>
+    </view>
+  </block>
 </view>
