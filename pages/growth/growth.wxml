@@ -1,0 +1,19 @@
+<view class="container">
+  <view class="head">
+    <view class="eyebrow">CELL GROWTH · AI READY</view>
+    <view class="title">细胞成长曲线</view>
+    <view class="muted">根据历史观察记录建立个人细胞成长轨迹。</view>
+  </view>
+  <view class="card">
+    <view class="section-title">AI成长摘要</view>
+    <view class="small muted">{{summary}}</view>
+  </view>
+  <view class="card">
+    <view class="section-title">观察节点</view>
+    <view wx:if="{{points.length===0}}" class="small muted">暂无汇合度记录</view>
+    <view wx:for="{{points}}" wx:key="index" class="record-card">
+      <text>{{item.date}}</text>
+      <text>　汇合度 {{item.value}}%</text>
+    </view>
+  </view>
+</view>
