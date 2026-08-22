@@ -1,16 +1,31 @@
 <view class="container">
-  <view class="card">
-    <view class="title">🤖 AI细胞助手</view>
-    <view class="muted">当前为本地预览：先验证记录体验，尚未接入在线大模型。</view>
+  <view class="card hero-card">
+    <view class="hero-row">
+      <view><view class="title">🤖 AI细胞助手</view><view class="muted small">把碎片化实验描述整理成可复盘的培养记录</view></view>
+      <view class="status-badge {{onlineReady?'online':'standby'}}">{{onlineReady?'AI READY':'待开通'}}</view>
+    </view>
+    <view class="provider">{{providerText}}</view>
   </view>
-  <view class="card">
-    <view class="section">AI实验记录 · 本地预览</view>
-    <textarea class="textarea" placeholder="例如：ARPE-19 P18，今天换液，80%融合" value="{{input}}" bindinput="onInput"></textarea>
-    <button class="btn-primary" bindtap="generate">生成记录</button>
+
+  <view class="card input-card">
+    <view class="section">AI实验记录</view>
+    <view wx:if="{{cellOptions.length}}" class="field-block">
+      <view class="label-small">关联当前细胞</view>
+      <picker range="{{cellOptions}}" range-key="label" value="{{selectedIndex}}" bindchange="onCellChange">
+        <view class="cell-picker">{{cellOptions[selectedIndex].label}} <text>⌄</text></view>
+      </picker>
+    </view>
+    <textarea class="textarea ai-textarea" maxlength="1200" placeholder="例如：今天 ARPE-19 P18 换液，融合度大约80%，形态还可以，准备明天继续观察" value="{{input}}" bindinput="onInput"></textarea>
+    <view class="privacy-note">在线模式只发送本次文字、当前细胞基础信息和最近 6 条文字记录；当前不会上传显微图片。</view>
+    <button class="btn-primary generate-btn" bindtap="generate" loading="{{loading}}" disabled="{{loading}}">{{loading?'AI 正在整理…':'✨ 生成实验记录'}}</button>
   </view>
-  <view wx:if="{{result}}" class="card">
-    <view class="section">整理结果</view>
-    <view>{{result}}</view>
-    <view class="muted small">仅用于辅助整理，不替代人工判断、实验室 SOP 或正式科研记录审核。</view>
+
+  <view wx:if="{{result}}" class="card result-card">
+    <view class="result-head">
+      <view><view class="section">整理结果</view><view class="source {{source}}">{{source==='online'?'在线 AI':'本地兜底'}}</view></view>
+      <button class="copy-btn" bindtap="copyResult">复制</button>
+    </view>
+    <view class="result-text">{{result}}</view>
+    <view class="safety-note">AI 只用于辅助记录和轻量趋势提示，不替代人工判断、实验室 SOP、污染检测或正式科研结论。</view>
   </view>
 </view>
