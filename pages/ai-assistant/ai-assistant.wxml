@@ -1,0 +1,15 @@
+<view class="container">
+  <view class="card">
+    <view class="title">🤖 AI细胞助手</view>
+    <view class="muted">帮助整理实验记录、总结培养状态。</view>
+  </view>
+  <view class="card">
+    <view class="section">AI实验记录</view>
+    <textarea class="textarea" placeholder="例如：ARPE-19 P18，今天换液，80%融合" value="{{input}}" bindinput="onInput" />
+    <button class="btn-primary" bindtap="generate">生成记录</button>
+  </view>
+  <view wx:if="{{result}}" class="card">
+    <view class="section">AI建议</view>
+    <view>{{result}}</view>
+  </view>
+</view>
