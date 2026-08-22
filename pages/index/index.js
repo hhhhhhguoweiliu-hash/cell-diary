@@ -1,5 +1,6 @@
 const storage = require('../../utils/storage')
 const fmt = require('../../utils/format')
+const demo = require('../../utils/demo')
 
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
@@ -29,15 +30,15 @@ Page({
       return Object.assign({},c,{focusText:reasons.join('；'),focusTone:(c.overdue||c.lastScore==='bad')?'danger':'warn'})
     })
 
-    const stats={
-      cells:view.length,
-      today:records.filter(r=>fmt.formatDate(r.createdAt)===today).length,
-      due:view.filter(c=>c.due).length,
-      alerts:view.filter(c=>c.lastScore==='bad'||c.lastScore==='watch').length
-    }
+    const stats={cells:view.length,today:records.filter(r=>fmt.formatDate(r.createdAt)===today).length,due:view.filter(c=>c.due).length,alerts:view.filter(c=>c.lastScore==='bad'||c.lastScore==='watch').length}
     this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,focusList})
   },
   createCell(){wx.navigateTo({url:'/pages/cell-add/cell-add'})},
+  loadDemo(){
+    const result=demo.loadDemo()
+    wx.showToast({title:result.created?'体验数据已加载':'已有体验数据',icon:'success'})
+    this.load()
+  },
   openCell(e){wx.navigateTo({url:`/pages/cell/cell?id=${e.currentTarget.dataset.id}`})},
   quickRecord(e){wx.navigateTo({url:`/pages/add/add?cellId=${e.currentTarget.dataset.id}`})},
   goSearch(){wx.navigateTo({url:'/pages/search/search'})},
