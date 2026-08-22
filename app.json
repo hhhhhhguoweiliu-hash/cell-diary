@@ -23,6 +23,7 @@
     "backgroundColor": "#F4F7F5",
     "backgroundTextStyle": "light"
   },
+  "cloud": true,
   "style": "v2",
   "sitemapLocation": "sitemap.json"
 }
