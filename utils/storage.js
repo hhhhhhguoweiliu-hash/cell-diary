@@ -57,12 +57,14 @@ function addObservation(cellId, form) {
   const cell=getCell(cellId); if(!cell) throw new Error('CELL_NOT_FOUND')
   const now=Date.now()
   const images=Array.isArray(form.images)?form.images:[]
+  const ai=form.ai&&typeof form.ai==='object'?JSON.parse(JSON.stringify(form.ai)):null
   const record={
     id:uid('rec'), cellId, cellName:cell.name, passage:form.passage||cell.passage||'', condition:form.condition||cell.condition||'',
     experimentGroup:(form.experimentGroup||cell.experimentGroup||'').trim(), tags:cleanTags(form.tags), isKey:!!form.isKey,
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
     operation:form.operation||'无操作', score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images, imageMeta:images.map(()=>({favorite:false,note:''})), note:(form.note||'').trim(), nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now
+    images, imageMeta:images.map(()=>({favorite:false,note:''})), note:(form.note||'').trim(), ai,
+    nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now
   }
   addRecord(record)
   updateCell(cellId,{
@@ -80,7 +82,7 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:1,app:'细胞日记本',version:'1.0.0-rc1',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:1,app:'细胞日记本',version:'1.1.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
