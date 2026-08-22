@@ -8,9 +8,15 @@
     <view class="hero-badge">🧫</view>
   </view>
 
+  <view class="card vision-entry" bindtap="goVisionAI">
+    <view class="vision-top"><view><view class="section-title">🔬 AI 显微观察</view><view class="vision-title">拍一张细胞，让 AI 帮你看</view></view><view class="vision-beta">BETA</view></view>
+    <view class="small vision-copy">辅助观察汇合度、形态和分布；结果可人工修改后直接写进培养记录。</view>
+    <view class="vision-action">开始 AI 看图 →</view>
+  </view>
+
   <view class="card ai-entry" bindtap="goAI">
-    <view class="section-title">🤖 AI细胞助手</view>
-    <view class="small muted">帮助整理实验记录，生成培养状态总结</view>
+    <view class="section-title">🤖 AI实验记录助手</view>
+    <view class="small muted">把碎片化描述整理成规范记录，并结合最近培养历史给出轻量提示</view>
   </view>
 
   <view class="card ai-observation">
