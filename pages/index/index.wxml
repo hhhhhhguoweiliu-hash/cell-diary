@@ -8,6 +8,15 @@
     <view class="hero-badge">🧫</view>
   </view>
 
+  <view wx:if="{{hasDemo}}" class="demo-showcase card">
+    <view class="section-head"><view><view class="section-title">🧪 体验案例</view><view class="small muted">一个完整实验过程示例</view></view></view>
+    <view class="demo-title">ARPE-19 缺氧模型</view>
+    <view class="demo-flow">
+      <view>Day 0 接种</view><text>→</text><view>Day 1 换液</view><text>→</text><view>Day 3 缺氧</view><text>→</text><view>Day 5 观察</view>
+    </view>
+    <view class="demo-note small muted">35% → 82% 汇合度变化 · 4次观察记录</view>
+  </view>
+
   <view class="summary-grid">
     <view class="summary-card"><view class="summary-value">{{stats.cells}}</view><view class="summary-label">培养中</view></view>
     <view class="summary-card"><view class="summary-value">{{stats.today}}</view><view class="summary-label">今日记录</view></view>
