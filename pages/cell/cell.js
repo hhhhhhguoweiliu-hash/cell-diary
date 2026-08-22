@@ -1,9 +1,10 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const cultureAssistant=require('../../utils/culture-assistant')
+const experimentSummary=require('../../utils/experiment-summary')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[],tagSummary:[],keyCount:0,favoriteCount:0},
+  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[],tagSummary:[],keyCount:0,favoriteCount:0,summary:null},
   onLoad(options){this.setData({id:options.id||''})},
   onShow(){this.load()},
   load(){
@@ -22,7 +23,8 @@ Page({
     const favoriteCount=photos.filter(p=>p.favorite).length
     const viewCell=Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text})
     const assistant=cultureAssistant.analyze(viewCell,sourceRecords,due)
-    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount})
+    const summary=experimentSummary.buildSummary(viewCell,sourceRecords)
+    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
