@@ -1,0 +1,11 @@
+<view class="container">
+  <view class="title">反馈中心</view>
+  <view class="card">
+    <view>选择类型</view>
+    <view class="types">
+      <button wx:for="{{['Bug反馈','功能建议','实验需求','其他想法']}}" wx:key="*this" data-type="{{item}}" bindtap="chooseType">{{item}}</button>
+    </view>
+    <textarea placeholder="告诉作者你的想法..." value="{{content}}" bindinput="input" />
+    <button bindtap="submit">提交反馈</button>
+  </view>
+</view>
