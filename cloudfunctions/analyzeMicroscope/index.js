@@ -52,13 +52,14 @@ function buildPrompt(context){
 function tokenHubVision(apiKey,imageUrl,prompt){
   const body=JSON.stringify({
     model:MODEL,
+    stream:false,
     temperature:0.2,
     max_tokens:900,
     messages:[{
       role:'user',
       content:[
-        {type:'text',text:prompt},
-        {type:'image_url',image_url:{url:imageUrl}}
+        {type:'image_url',image_url:{url:imageUrl}},
+        {type:'text',text:prompt}
       ]
     }]
   })
@@ -101,7 +102,8 @@ exports.main=async(event)=>{
   if(!apiKey)return {success:false,error:'TOKENHUB_API_KEY_MISSING'}
 
   try{
-    const urlResult=await app.getTempFileURL({fileList:[{fileID,maxAge:10*60*1000}]})
+    // maxAge 单位为秒；只给视觉模型保留约 10 分钟可访问窗口。
+    const urlResult=await app.getTempFileURL({fileList:[{fileID,maxAge:600}]})
     const item=urlResult&&urlResult.fileList&&urlResult.fileList[0]
     const imageUrl=item&&item.tempFileURL
     if(!imageUrl)throw new Error('TEMP_URL_FAILED')
