@@ -4,9 +4,9 @@ const ci = require('miniprogram-ci')
 async function main() {
   const appid = process.env.WECHAT_APPID || 'wx403faf12fbb1aeef'
   const privateKeyPath = process.env.WECHAT_PRIVATE_KEY_PATH
-  const version = process.env.MINIPROGRAM_VERSION || '0.2.0'
+  const version = process.env.MINIPROGRAM_VERSION || '3.2.0'
   const sha = (process.env.GITHUB_SHA || '').slice(0, 7)
-  const desc = `cell-diary ${version}${sha ? ` (${sha})` : ''}`
+  const desc = `显微日记 ${version}${sha ? ` (${sha})` : ''}`
 
   if (!privateKeyPath) {
     throw new Error('Missing WECHAT_PRIVATE_KEY_PATH')
