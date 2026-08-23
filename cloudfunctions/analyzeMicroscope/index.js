@@ -2,9 +2,9 @@ const https=require('https')
 const tcb=require('@cloudbase/node-sdk')
 
 const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV,timeout:90000})
-const PROVIDER='Tencent TokenHub'
 const MODEL=process.env.VISION_MODEL||'hy-vision-2.0-instruct'
-const TOKENHUB_HOST='tokenhub.tencentmaas.com'
+const API_BASE=String(process.env.VISION_API_BASE||'https://tokenhub.tencentmaas.com/v1').replace(/\/+$/,'')
+const PROVIDER=process.env.VISION_PROVIDER||(API_BASE.includes('api.deepseek.com')?'DeepSeek API':'Tencent TokenHub')
 
 function cleanText(value,max=2000){return String(value||'').trim().slice(0,max)}
 function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
@@ -49,24 +49,30 @@ function buildPrompt(context){
   ].join('\n')
 }
 
-function tokenHubVision(apiKey,imageUrl,prompt){
+function getApiKey(){
+  return cleanText(process.env.VISION_API_KEY||process.env.TOKENHUB_API_KEY||process.env.DEEPSEEK_API_KEY,800)
+}
+
+function requestVision(apiKey,imageUrl,prompt){
   const body=JSON.stringify({
     model:MODEL,
     stream:false,
-    temperature:0.2,
     max_tokens:900,
     messages:[{
       role:'user',
       content:[
-        {type:'image_url',image_url:{url:imageUrl}},
-        {type:'text',text:prompt}
+        {type:'text',text:prompt},
+        {type:'image_url',image_url:{url:imageUrl}}
       ]
     }]
   })
+  const endpoint=new URL(`${API_BASE}/chat/completions`)
   return new Promise((resolve,reject)=>{
     const req=https.request({
-      hostname:TOKENHUB_HOST,
-      path:'/v1/chat/completions',
+      protocol:endpoint.protocol,
+      hostname:endpoint.hostname,
+      port:endpoint.port||443,
+      path:`${endpoint.pathname}${endpoint.search}`,
       method:'POST',
       headers:{
         'Authorization':`Bearer ${apiKey}`,
@@ -80,49 +86,59 @@ function tokenHubVision(apiKey,imageUrl,prompt){
       res.on('end',()=>{
         const raw=Buffer.concat(chunks).toString('utf8')
         let payload
-        try{payload=JSON.parse(raw)}catch(err){return reject(new Error(`TOKENHUB_BAD_RESPONSE_${res.statusCode||0}`))}
+        try{payload=JSON.parse(raw)}catch(err){
+          return reject(new Error(`UPSTREAM_BAD_RESPONSE HTTP_${res.statusCode||0}: ${cleanText(raw,260)}`))
+        }
         if((res.statusCode||500)>=400){
-          const detail=payload&&payload.error&&(payload.error.message||payload.error.code)
-          return reject(new Error(detail||`TOKENHUB_HTTP_${res.statusCode}`))
+          const detail=payload&&payload.error&&(payload.error.message||payload.error.code)||payload&&payload.message
+          return reject(new Error(`UPSTREAM_HTTP_${res.statusCode}: ${cleanText(detail||raw,320)}`))
         }
         resolve(payload)
       })
     })
-    req.on('timeout',()=>req.destroy(new Error('TOKENHUB_TIMEOUT')))
+    req.on('timeout',()=>req.destroy(new Error('UPSTREAM_TIMEOUT')))
     req.on('error',reject)
     req.write(body)
     req.end()
   })
 }
 
+function extractText(response){
+  const content=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content
+  if(typeof content==='string')return content
+  if(Array.isArray(content))return content.map(item=>typeof item==='string'?item:(item&&item.text)||'').join('\n')
+  return ''
+}
+
 exports.main=async(event)=>{
   const fileID=cleanText(event&&event.fileID,1000)
   if(!fileID)return {success:false,error:'IMAGE_REQUIRED'}
-  const apiKey=cleanText(process.env.TOKENHUB_API_KEY,500)
-  if(!apiKey)return {success:false,error:'TOKENHUB_API_KEY_MISSING'}
+  const apiKey=getApiKey()
+  if(!apiKey)return {success:false,error:'VISION_API_KEY_MISSING'}
 
   try{
-    // maxAge 单位为秒；只给视觉模型保留约 10 分钟可访问窗口。
     const urlResult=await app.getTempFileURL({fileList:[{fileID,maxAge:600}]})
     const item=urlResult&&urlResult.fileList&&urlResult.fileList[0]
     const imageUrl=item&&item.tempFileURL
     if(!imageUrl)throw new Error('TEMP_URL_FAILED')
 
-    const response=await tokenHubVision(apiKey,imageUrl,buildPrompt(event&&event.context||{}))
-    const text=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content
+    const response=await requestVision(apiKey,imageUrl,buildPrompt(event&&event.context||{}))
+    const text=extractText(response)
     if(!text)throw new Error('EMPTY_VISION_RESPONSE')
     const analysis=normalize(parseJson(text))
     return {
       success:true,
       provider:PROVIDER,
       model:MODEL,
+      apiBase:API_BASE,
       analysis,
       usage:response.usage||null,
       analyzedAt:Date.now()
     }
   }catch(err){
-    console.error('analyzeMicroscope failed',err)
-    return {success:false,error:err&&err.message?err.message:'VISION_ANALYZE_FAILED'}
+    const message=err&&err.message?err.message:'VISION_ANALYZE_FAILED'
+    console.error('analyzeMicroscope failed',{provider:PROVIDER,model:MODEL,apiBase:API_BASE,error:message})
+    return {success:false,error:message,provider:PROVIDER,model:MODEL,apiBase:API_BASE}
   }finally{
     try{await app.deleteFile({fileList:[fileID]})}catch(cleanErr){console.warn('temporary AI image cleanup failed',cleanErr&&cleanErr.message)}
   }
