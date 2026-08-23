@@ -15,9 +15,8 @@ function hash(value){return crypto.createHash('sha256').update(String(value||'')
 function docId(owner,id){return `${hash(owner).slice(0,12)}_${hash(id).slice(0,20)}`}
 function clean(value,max=500){return String(value==null?'':value).trim().slice(0,max)}
 function clone(value){return JSON.parse(JSON.stringify(value||{}))}
-function safeCell(raw){
-  const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images;return x
-}
+function firstDoc(res){const data=res&&res.data;return Array.isArray(data)?(data[0]||null):(data||null)}
+function safeCell(raw){const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images;return x}
 function safeRecord(raw){
   const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images
   if(Array.isArray(x.imageMeta))x.imageMeta=x.imageMeta.map(item=>({favorite:!!(item&&item.favorite),note:clean(item&&item.note,300),cloudFileID:clean(item&&item.cloudFileID,1000),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))
@@ -72,7 +71,7 @@ async function createPairCode(owner){
 }
 async function usageStatus(owner){
   const id=hash(owner);let data=null
-  try{data=(await db.collection(USAGE).doc(id).get()).data}catch(err){}
+  try{data=firstDoc(await db.collection(USAGE).doc(id).get())}catch(err){}
   return {usedBytes:Number(data&&data.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload',imageAutoUpload:false}
 }
 async function quotaCheck(owner,size){const usage=await usageStatus(owner);return Object.assign({allowed:true,requestedBytes:Math.max(0,Number(size||0))},usage)}
@@ -80,7 +79,8 @@ async function registerImage(owner,event){
   const recordId=clean(event.recordId,160),index=Math.max(0,Number(event.index||0)),fileID=clean(event.fileID,1000),size=Math.max(0,Number(event.size||0))
   if(!recordId||!fileID)throw new Error('IMAGE_META_REQUIRED')
   const rid=docId(owner,recordId);let record
-  try{record=(await db.collection(RECORDS).doc(rid).get()).data}catch(err){throw new Error('CLOUD_RECORD_NOT_FOUND')}
+  try{record=firstDoc(await db.collection(RECORDS).doc(rid).get())}catch(err){}
+  if(!record)throw new Error('CLOUD_RECORD_NOT_FOUND')
   const meta=Array.isArray(record.imageMeta)?record.imageMeta.slice():[]
   while(meta.length<=index)meta.push({favorite:false,note:''})
   const old=meta[index]||{},oldSize=Math.max(0,Number(old.cloudSize||0)),oldFile=clean(old.cloudFileID,1000)
@@ -93,7 +93,8 @@ async function registerImage(owner,event){
 }
 async function removeCloudImage(owner,event){
   const recordId=clean(event.recordId,160),index=Math.max(0,Number(event.index||0)),rid=docId(owner,recordId);let record
-  try{record=(await db.collection(RECORDS).doc(rid).get()).data}catch(err){throw new Error('CLOUD_RECORD_NOT_FOUND')}
+  try{record=firstDoc(await db.collection(RECORDS).doc(rid).get())}catch(err){}
+  if(!record)throw new Error('CLOUD_RECORD_NOT_FOUND')
   const meta=Array.isArray(record.imageMeta)?record.imageMeta.slice():[],old=meta[index]||{},fileID=clean(old.cloudFileID,1000),oldSize=Math.max(0,Number(old.cloudSize||0))
   if(fileID)await cloud.deleteFile({fileList:[fileID]}).catch(()=>{})
   if(meta[index])meta[index]=Object.assign({},old,{cloudFileID:'',cloudSize:0,cloudUploadedAt:0})
