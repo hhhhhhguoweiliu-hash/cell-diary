@@ -19,7 +19,7 @@
     <view class="label-row"><view><view class="label">显微图片</view><view class="small muted">最多 4 张 · 点图片上的“AI看图”进行辅助观察</view></view><view class="ai-beta">AI VISION</view></view>
     <view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="ai-image-btn" data-index="{{index}}" catchtap="analyzeImage">✨ AI看图</view><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view>
 
-    <view wx:if="{{aiVision.loading}}" class="ai-vision-loading"><view class="ai-pulse"></view><view><view class="ai-loading-title">AI 正在观察第 {{aiVision.imageIndex+1}} 张图片</view><view class="small muted">正在分析可见形态、分布与汇合度视觉估计……</view></view></view>
+    <view wx:if="{{aiVision.loading}}" class="ai-vision-loading"><view class="ai-pulse"></view><view><view class="ai-loading-title">AI 正在观察第 {{aiVision.imageIndex+1}} 张图片</view><view class="small muted">先提取可见事实，再结合当前细胞上下文做谨慎整理……</view></view></view>
 
     <view wx:if="{{aiVision.error}}" class="ai-vision-error">
       <view class="ai-error-title">⚠️ {{aiVision.error}}</view>
@@ -28,17 +28,41 @@
     </view>
 
     <view wx:if="{{aiVision.result}}" class="ai-vision-result">
-      <view class="ai-result-head"><view><view class="ai-result-eyebrow">AI 辅助观察 · 第 {{aiVision.imageIndex+1}} 张</view><view class="ai-result-title">{{aiVision.result.summary||'观察完成'}}</view></view><view class="ai-beta">BETA</view></view>
-      <view class="ai-metrics">
-        <view><text class="ai-metric-value">{{aiVision.result.estimatedConfluence===null?'—':aiVision.result.estimatedConfluence+'%'}}</text><text class="ai-metric-label">汇合度视觉估计</text></view>
-        <view><text class="ai-metric-value ai-text-value">{{aiVision.result.morphology||'信息不足'}}</text><text class="ai-metric-label">形态观察</text></view>
+      <view class="ai-result-head"><view><view class="ai-result-eyebrow">AI 显微观察 · 第 {{aiVision.imageIndex+1}} 张</view><view class="ai-result-title">先看事实，再看推测</view></view><view class="ai-beta">v0.3</view></view>
+
+      <view class="ai-section-block">
+        <view class="ai-section-label">看到什么</view>
+        <view wx:if="{{aiVision.view.visibleFacts.length}}" class="ai-facts"><view wx:for="{{aiVision.view.visibleFacts}}" wx:key="*this" class="ai-fact">• {{item}}</view></view>
+        <view wx:else class="small muted">当前图片可见信息不足。</view>
       </view>
-      <view wx:if="{{aiVision.result.distribution}}" class="ai-line"><text>分布：</text>{{aiVision.result.distribution}}</view>
-      <view wx:if="{{aiVision.result.imageQuality}}" class="ai-line"><text>图像质量：</text>{{aiVision.result.imageQuality}}</view>
-      <view wx:if="{{aiVision.result.attentionPoints && aiVision.result.attentionPoints.length}}" class="ai-attention"><view class="small muted">值得人工复核</view><view wx:for="{{aiVision.result.attentionPoints}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
-      <view wx:if="{{aiVision.result.uncertainty}}" class="ai-limit">局限：{{aiVision.result.uncertainty}}</view>
-      <view class="ai-actions"><button class="btn-primary ai-apply" bindtap="applyAIObservation">填入这条记录</button><button class="ai-feedback {{aiVision.feedback==='accurate'?'selected':''}}" data-value="accurate" bindtap="setAIFeedback">👍 基本准确</button><button class="ai-feedback {{aiVision.feedback==='inaccurate'?'selected':''}}" data-value="inaccurate" bindtap="setAIFeedback">👎 不太准</button></view>
-      <button class="ai-detail-feedback" open-type="feedback">哪里不准？告诉我们</button>
+
+      <view class="ai-metrics">
+        <view><text class="ai-metric-value">{{aiVision.view.confluenceRange||'—'}}</text><text class="ai-metric-label">汇合度视觉估计</text><text wx:if="{{aiVision.view.confluenceConfidence}}" class="ai-confidence">置信度 {{aiVision.view.confluenceConfidence}}</text></view>
+        <view><text class="ai-metric-value ai-text-value">{{aiVision.view.morphologyDescription||'信息不足'}}</text><text class="ai-metric-label">形态观察</text><text wx:if="{{aiVision.view.morphologyConfidence}}" class="ai-confidence">置信度 {{aiVision.view.morphologyConfidence}}</text></view>
+      </view>
+
+      <view wx:if="{{aiVision.view.distribution}}" class="ai-line"><text>分布：</text>{{aiVision.view.distribution}}</view>
+
+      <view wx:if="{{aiVision.view.possibleTrend}}" class="ai-interpretation">
+        <view class="ai-section-label">可能趋势 · 推测</view>
+        <view class="ai-interpretation-copy">{{aiVision.view.possibleTrend}}</view>
+      </view>
+
+      <view wx:if="{{aiVision.view.needsReview.length}}" class="ai-attention"><view class="ai-section-label">需要人工确认</view><view wx:for="{{aiVision.view.needsReview}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
+      <view wx:if="{{aiVision.view.limitation}}" class="ai-limit">局限：{{aiVision.view.limitation}}</view>
+
+      <view class="ai-actions"><button class="btn-primary ai-apply" bindtap="applyAIObservation">填入记录</button><button class="ai-feedback {{aiVision.feedback==='accurate'?'selected':''}}" data-value="accurate" bindtap="setAIFeedback">👍 基本准确</button><button class="ai-feedback {{aiVision.feedback==='inaccurate'?'selected':''}}" data-value="inaccurate" bindtap="setAIFeedback">✏️ 修正</button></view>
+
+      <view wx:if="{{aiCorrection.visible}}" class="ai-correction-panel">
+        <view class="ai-correction-title">告诉显微日记哪里需要改</view>
+        <view class="small muted">这份修正会和 AI 原始判断一起保存，用于后续优化。</view>
+        <view class="correction-reasons"><view wx:for="{{correctionReasonOptions}}" wx:key="label" class="correction-chip {{item.selected?'selected':''}}" data-index="{{index}}" bindtap="toggleCorrectionReason">{{item.label}}</view></view>
+        <view class="correction-grid"><view><view class="small muted">我的汇合度判断（%）</view><input class="input correction-input" type="number" value="{{aiCorrection.confluence}}" data-key="confluence" bindinput="onAICorrectionInput" /></view><view><view class="small muted">我的形态判断</view><input class="input correction-input" value="{{aiCorrection.morphology}}" data-key="morphology" bindinput="onAICorrectionInput" /></view></view>
+        <textarea class="textarea correction-note" maxlength="300" placeholder="可选：哪里判断得不对，或你看到了什么？" value="{{aiCorrection.note}}" data-key="note" bindinput="onAICorrectionInput" />
+        <view class="correction-actions"><button class="btn-primary" bindtap="saveAICorrection">保存修正</button><button class="btn-ghost" bindtap="cancelAICorrection">稍后再说</button></view>
+      </view>
+
+      <button class="ai-detail-feedback" open-type="feedback">还有其他问题？告诉我们</button>
       <view class="ai-disclaimer">AI 只做显微图片辅助观察；汇合度是视觉估计，不是自动图像定量，不替代人工判断、污染检测或实验室 SOP。</view>
       <view class="small muted ai-provider">{{aiVision.providerText}}</view>
     </view>
