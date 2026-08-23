@@ -18,7 +18,9 @@
           var mod=await import(sources[i]);
           var cb=mod.default||mod;
           if(cb&&typeof cb.init==='function'){
-            return cb.init(config);
+            // Do not hard-code a region here. The mini-program itself only supplies env,
+            // and CloudBase can resolve the environment region from the env id.
+            return cb.init({env:config&&config.env});
           }
         }catch(e){errors.push(sources[i]+' -> '+String(e&&e.message||e));}
       }
@@ -44,18 +46,30 @@
           },
           signInAnonymously:async function(){
             var app=await appPromise;
-            return app.auth.signInAnonymously();
+            try{return await app.auth.signInAnonymously();}
+            catch(e){
+              if(String(e&&e.message||e).toLowerCase().includes('failed to fetch')){
+                throw new Error('WEB_ORIGIN_FETCH_BLOCKED: 请确认 Vercel 域名已加入 CloudBase Web 安全域名/安全来源');
+              }
+              throw e;
+            }
           }
         },
         callFunction:async function(opts){
           var app=await appPromise;
-          return app.callFunction(opts);
+          try{return await app.callFunction(opts);}
+          catch(e){
+            if(String(e&&e.message||e).toLowerCase().includes('failed to fetch')){
+              throw new Error('WEB_ORIGIN_FETCH_BLOCKED: 请确认 Vercel 域名已加入 CloudBase Web 安全域名/安全来源');
+            }
+            throw e;
+          }
         }
       };
     }
   };
   try{
     var v=document.querySelector('.web-ver');
-    if(v)v.textContent='WEB 0.4.6';
+    if(v)v.textContent='WEB 0.4.7';
   }catch(e){}
 })();
