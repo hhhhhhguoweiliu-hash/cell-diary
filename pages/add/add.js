@@ -19,7 +19,10 @@ function patchObservation(ai,imageIndex,patch){
   next.visionObservations=visionObservations(next).map(item=>Number(item.imageIndex)===Number(imageIndex)?Object.assign({},item,patch):item)
   return next
 }
-function numberOrNull(value){const n=Number(value);return Number.isFinite(n)?n:null}
+function numberOrNull(value){
+  if(value===null||value===undefined||String(value).trim()==='')return null
+  const n=Number(value);return Number.isFinite(n)?n:null
+}
 function viewOf(raw){
   raw=raw||{}
   const observation=raw.observation||{}
