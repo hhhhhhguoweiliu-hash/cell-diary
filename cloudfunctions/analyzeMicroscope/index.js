@@ -102,21 +102,9 @@ function extractText(response){
   return joinContent((message&&message.content)||(choice&&choice.content)||response.output_text||response.content||'')
 }
 
-function requestVision(apiKey,imageDataUri,context){
-  const body=JSON.stringify({
-    model:MODEL,
-    stream:false,
-    temperature:0.15,
-    max_tokens:1200,
-    messages:[
-      {role:'system',content:'你是科研显微图像记录助手。严格区分可见事实与推测，并且只返回要求的 JSON。'},
-      {role:'user',content:[
-        {type:'text',text:buildPrompt(context)},
-        {type:'image_url',image_url:{url:imageDataUri}}
-      ]}
-    ]
-  })
+function requestJson(apiKey,body){
   const endpoint=new URL(`${API_BASE}/chat/completions`)
+  const payload=JSON.stringify(body)
   return new Promise((resolve,reject)=>{
     const req=https.request({
       protocol:endpoint.protocol,
@@ -127,7 +115,7 @@ function requestVision(apiKey,imageDataUri,context){
       headers:{
         Authorization:`Bearer ${apiKey}`,
         'Content-Type':'application/json',
-        'Content-Length':Buffer.byteLength(body)
+        'Content-Length':Buffer.byteLength(payload)
       },
       timeout:80000
     },res=>{
@@ -135,20 +123,48 @@ function requestVision(apiKey,imageDataUri,context){
       res.on('data',chunk=>chunks.push(chunk))
       res.on('end',()=>{
         const raw=Buffer.concat(chunks).toString('utf8')
-        let payload
-        try{payload=JSON.parse(raw)}catch(err){return reject(new Error(`UPSTREAM_BAD_RESPONSE HTTP_${res.statusCode||0}: ${clean(raw,300)}`))}
+        let data
+        try{data=JSON.parse(raw)}catch(err){return reject(new Error(`UPSTREAM_BAD_RESPONSE HTTP_${res.statusCode||0}: ${clean(raw,300)}`))}
         if((res.statusCode||500)>=400){
-          const detail=payload&&payload.error&&(payload.error.message||payload.error.code)||payload&&payload.message||raw
+          const detail=data&&data.error&&(data.error.message||data.error.code)||data&&data.message||raw
           return reject(new Error(`UPSTREAM_HTTP_${res.statusCode}: ${clean(detail,400)}`))
         }
-        resolve(payload)
+        resolve(data)
       })
     })
     req.on('timeout',()=>req.destroy(new Error('UPSTREAM_TIMEOUT')))
     req.on('error',reject)
-    req.write(body)
+    req.write(payload)
     req.end()
   })
+}
+
+async function requestVision(apiKey,imageDataUri,context){
+  const base={
+    model:MODEL,
+    stream:false,
+    temperature:0.15,
+    max_tokens:1800,
+    thinking:{type:'disabled'},
+    response_format:{type:'json_object'},
+    messages:[
+      {role:'system',content:'你是科研显微图像记录助手。严格区分可见事实与推测，并且只返回要求的 JSON。'},
+      {role:'user',content:[
+        {type:'text',text:buildPrompt(context)},
+        {type:'image_url',image_url:{url:imageDataUri}}
+      ]}
+    ]
+  }
+  try{
+    return await requestJson(apiKey,base)
+  }catch(err){
+    const msg=String(err&&err.message||'')
+    if(!msg.includes('UPSTREAM_HTTP_400'))throw err
+    console.warn('Structured JSON mode rejected; retrying compatibility mode:',msg)
+    const fallback=Object.assign({},base)
+    delete fallback.response_format
+    return requestJson(apiKey,fallback)
+  }
 }
 
 exports.main=async(event)=>{
@@ -160,15 +176,40 @@ exports.main=async(event)=>{
   try{
     const downloaded=await app.downloadFile({fileID})
     const imageDataUri=toDataUri(fileID,downloaded&&downloaded.fileContent)
-    const response=await requestVision(apiKey,imageDataUri,event&&event.context||{})
-    const text=extractText(response)
+    let response=await requestVision(apiKey,imageDataUri,event&&event.context||{})
+    let text=extractText(response)
+
     if(!text){
-      console.error('Vision model returned empty content',JSON.stringify(response).slice(0,2000))
-      throw new Error('EMPTY_VISION_RESPONSE')
+      const choice=response&&response.choices&&response.choices[0]
+      const message=choice&&choice.message||{}
+      console.warn('Vision response had no final content; retrying once without JSON mode',{finishReason:choice&&choice.finish_reason,hasReasoning:!!message.reasoning_content,usage:response&&response.usage||null})
+      response=await requestJson(apiKey,{
+        model:MODEL,
+        stream:false,
+        temperature:0.1,
+        max_tokens:2400,
+        thinking:{type:'disabled'},
+        messages:[
+          {role:'system',content:'只输出最终 JSON 结果，不要思考过程、Markdown 或额外解释。'},
+          {role:'user',content:[
+            {type:'text',text:buildPrompt(event&&event.context||{})+'\n请现在直接输出最终JSON。'},
+            {type:'image_url',image_url:{url:imageDataUri}}
+          ]}
+        ]
+      })
+      text=extractText(response)
     }
+
+    if(!text){
+      const choice=response&&response.choices&&response.choices[0]
+      const message=choice&&choice.message||{}
+      console.error('Vision model returned empty final content',{finishReason:choice&&choice.finish_reason,hasReasoning:!!message.reasoning_content,usage:response&&response.usage||null})
+      throw new Error(`EMPTY_VISION_RESPONSE${choice&&choice.finish_reason?`_${choice.finish_reason}`:''}`)
+    }
+
     return {
       success:true,
-      schemaVersion:'vision-v0.3',
+      schemaVersion:'vision-v0.3.1',
       provider:PROVIDER,
       model:MODEL,
       analysis:parseJson(text),
