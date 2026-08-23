@@ -10,11 +10,29 @@ const RECORDS='cell_diary_records'
 const PAIRS='cell_diary_pair_codes'
 const LINKS='cell_diary_web_links'
 const USAGE='cell_diary_storage_usage'
+const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,LINKS,USAGE]
+let collectionsReady=false
+let collectionsReadyPromise=null
 
 function hash(value){return crypto.createHash('sha256').update(String(value||'')).digest('hex').slice(0,32)}
 function clean(value,max=500){return String(value==null?'':value).trim().slice(0,max)}
 function clone(value){return JSON.parse(JSON.stringify(value||{}))}
 function firstDoc(res){const data=res&&res.data;return Array.isArray(data)?(data[0]||null):(data||null)}
+function isCollectionExistsError(err){
+  const text=String(err&&((err.code||'')+' '+(err.message||err.errMsg||''))||'').toLowerCase()
+  return text.includes('already exist')||text.includes('collection exist')||text.includes('database_collection_exist')||text.includes('409')
+}
+async function ensureCollections(){
+  if(collectionsReady)return
+  if(collectionsReadyPromise)return collectionsReadyPromise
+  collectionsReadyPromise=(async()=>{
+    for(const name of REQUIRED_COLLECTIONS){
+      try{await db.createCollection(name)}catch(err){if(!isCollectionExistsError(err))throw err}
+    }
+    collectionsReady=true
+  })()
+  try{await collectionsReadyPromise}finally{collectionsReadyPromise=null}
+}
 function stripServer(item){const x=clone(item);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.cloudUpdatedAt;delete x.localId;return x}
 function webUid(){const info=auth.getUserInfo()||{};return clean(info.uid,256)}
 async function getLink(uid){if(!uid)return null;try{return firstDoc(await db.collection(LINKS).doc(hash(uid)).get())}catch(err){return null}}
@@ -59,6 +77,7 @@ async function snapshot(){
 
 exports.main=async(event)=>{
   try{
+    await ensureCollections()
     const action=clean(event&&event.action,40)
     if(action==='redeemPairCode')return {success:true,result:await redeem(event.code)}
     if(action==='status')return {success:true,result:await status()}
