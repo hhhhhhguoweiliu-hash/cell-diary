@@ -2,6 +2,10 @@ const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 
+function validNumber(value){
+  if(value===null||value===undefined||String(value).trim()==='')return null
+  const n=Number(value);return Number.isFinite(n)?n:null
+}
 function flattenPrediction(prediction){
   prediction=prediction||{}
   if(!prediction.observation)return prediction
@@ -9,9 +13,10 @@ function flattenPrediction(prediction){
   const confluence=observation.estimatedConfluence||{}
   const morphology=observation.morphology||{}
   const interpretation=prediction.interpretation||{}
+  const value=validNumber(confluence.value)
   return {
     summary:Array.isArray(observation.visibleFacts)&&observation.visibleFacts.length?observation.visibleFacts.join('；'):'AI观察结果已保存',
-    estimatedConfluence:Number.isFinite(Number(confluence.value))?Number(confluence.value):null,
+    estimatedConfluence:value,
     morphology:morphology.description||'信息不足',
     distribution:observation.distribution||'',
     imageQuality:'',
