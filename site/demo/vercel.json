@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/vendor/cloudbase.full.js",
+      "destination": "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/vendor/cloudbase.full.js",
+      "headers": [
+        {"key":"x-vercel-enable-rewrite-caching","value":"1"},
+        {"key":"CDN-Cache-Control","value":"public, max-age=86400"}
+      ]
+    }
+  ]
+}
