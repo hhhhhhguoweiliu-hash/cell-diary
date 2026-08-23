@@ -1,3 +1,4 @@
+const cloudSync = require('./cloud-sync')
 const CELLS_KEY = 'cell_diary_cells_v2'
 const RECORDS_KEY = 'cell_diary_records_v2'
 const MIGRATION_KEY = 'cell_diary_migrated_v2'
@@ -8,27 +9,28 @@ function cleanTags(items) { return [...new Set((Array.isArray(items)?items:[]).m
 function getCells() { return wx.getStorageSync(CELLS_KEY) || [] }
 function saveCells(items) { wx.setStorageSync(CELLS_KEY, items) }
 function getCell(id) { return getCells().find(x => x.id === id) }
-function addCell(cell) { const items=getCells(); items.unshift(cell); saveCells(items); return cell }
-function updateCell(id, patch) { const items=getCells().map(x => x.id===id ? Object.assign({},x,patch,{updatedAt:Date.now()}) : x); saveCells(items); return getCell(id) }
-function removeCell(id) { saveCells(getCells().filter(x => x.id!==id)); saveRecords(getAllRecords().filter(r => r.cellId!==id)) }
+function addCell(cell) { const items=getCells(); items.unshift(cell); saveCells(items); cloudSync.queueMutation({entity:'cell',op:'upsert',doc:cell}); return cell }
+function updateCell(id, patch) { const items=getCells().map(x => x.id===id ? Object.assign({},x,patch,{updatedAt:Date.now()}) : x); saveCells(items); const cell=getCell(id); if(cell)cloudSync.queueMutation({entity:'cell',op:'upsert',doc:cell}); return cell }
+function removeCell(id) { saveCells(getCells().filter(x => x.id!==id)); saveRecords(getAllRecords().filter(r => r.cellId!==id)); cloudSync.queueMutation({entity:'cell',op:'delete',id}) }
 function archiveCell(id, archived=true) { return updateCell(id,{archived}) }
 
 function getAllRecords() { return wx.getStorageSync(RECORDS_KEY) || [] }
 function saveRecords(items) { wx.setStorageSync(RECORDS_KEY, items) }
 function getRecords(cellId) { const list=getAllRecords(); return cellId ? list.filter(r=>r.cellId===cellId) : list }
 function getRecord(id) { return getAllRecords().find(r=>r.id===id) }
-function addRecord(record) { const items=getAllRecords(); items.unshift(record); saveRecords(items); return record }
+function addRecord(record) { const items=getAllRecords(); items.unshift(record); saveRecords(items); cloudSync.queueMutation({entity:'record',op:'upsert',doc:record}); return record }
 function updateRecord(id, patch) {
   const items=getAllRecords().map(r=>r.id===id?Object.assign({},r,patch,{updatedAt:Date.now()}):r)
   saveRecords(items)
-  return getRecord(id)
+  const record=getRecord(id);if(record)cloudSync.queueMutation({entity:'record',op:'upsert',doc:record})
+  return record
 }
 function normalizeImageMeta(record){
   const images=Array.isArray(record&&record.images)?record.images:[]
   const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
   return images.map((src,index)=>{
     const item=source[index]||{}
-    return {src,favorite:!!item.favorite,note:String(item.note||'').trim()}
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0)}
   })
 }
 function updateImageMeta(recordId,index,patch){
@@ -37,10 +39,10 @@ function updateImageMeta(recordId,index,patch){
   const meta=normalizeImageMeta(record)
   if(index<0||index>=meta.length) throw new Error('IMAGE_NOT_FOUND')
   const current=meta[index]
-  meta[index]={favorite:patch&&Object.prototype.hasOwnProperty.call(patch,'favorite')?!!patch.favorite:current.favorite,note:patch&&Object.prototype.hasOwnProperty.call(patch,'note')?String(patch.note||'').trim():current.note}
-  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:x.favorite,note:x.note}))})
+  meta[index]=Object.assign({},current,patch||{})
+  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0)}))})
 }
-function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); if(record) refreshCellSnapshot(record.cellId) }
+function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
 
 function createCell(form) {
   const now=Date.now()
@@ -63,8 +65,8 @@ function addObservation(cellId, form) {
     experimentGroup:(form.experimentGroup||cell.experimentGroup||'').trim(), tags:cleanTags(form.tags), isKey:!!form.isKey,
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
     operation:form.operation||'无操作', score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images, imageMeta:images.map(()=>({favorite:false,note:''})), note:(form.note||'').trim(), ai,
-    nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now
+    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0})), note:(form.note||'').trim(), ai,
+    nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now, updatedAt:now
   }
   addRecord(record)
   updateCell(cellId,{
@@ -82,13 +84,14 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:1,app:'细胞日记本',version:'1.1.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:2,app:'显微日记',version:'1.1.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
   saveCells(payload.cells)
   saveRecords(payload.records)
   wx.setStorageSync(MIGRATION_KEY,true)
+  cloudSync.seed(payload.cells,payload.records).catch(err=>console.warn('Cloud seed skipped:',err&&err.message))
   return {cells:payload.cells.length,records:payload.records.length}
 }
 
@@ -100,14 +103,14 @@ function migrateLegacy() {
     legacy.slice().reverse().forEach(r=>{
       const key=`${r.cellName||'未命名'}|${r.passage||''}|${r.condition||''}`
       if(!grouped[key]) grouped[key]=createCell({name:r.cellName||'未命名细胞',passage:r.passage||'',condition:r.condition||'',medium:r.medium||'',startedAt:''})
-      const record=Object.assign({},r,{id:r.id||uid('rec'),cellId:grouped[key].id,cellName:grouped[key].name})
+      const record=Object.assign({},r,{id:r.id||uid('rec'),cellId:grouped[key].id,cellName:grouped[key].name,updatedAt:r.updatedAt||r.createdAt||Date.now()})
       addRecord(record)
     })
     Object.values(grouped).forEach(c=>refreshCellSnapshot(c.id))
   }
   wx.setStorageSync(MIGRATION_KEY,true)
 }
-function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy() }
-function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true) }
+function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
+function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
 module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
