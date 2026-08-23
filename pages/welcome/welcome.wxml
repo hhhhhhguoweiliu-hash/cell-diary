@@ -1,17 +1,17 @@
 <view class="container">
   <view class="hero">
-    <view class="hero-badge">🧫</view>
-    <view class="title">欢迎使用细胞日记本</view>
+    <view class="hero-badge">🔬</view>
+    <view class="title">欢迎使用显微日记</view>
     <view class="subtitle">记录每一次细胞状态变化</view>
   </view>
 
   <view class="card feature">
     <view>🧫 管理细胞批次</view>
     <view>📷 保存显微图片</view>
-    <view>📅 追踪培养时间线</view>
-    <view>📊 回顾实验过程</view>
+    <view>🤖 AI 辅助观察</view>
+    <view>📊 回顾培养过程</view>
   </view>
 
-  <button class="btn-primary" bindtap="loadDemo">✨ 体验一个示例</button>
-  <button class="btn-ghost" bindtap="start">开始记录自己的细胞</button>
+  <!-- Demo entry intentionally hidden; keep loadDemo() for future onboarding use. -->
+  <button class="btn-primary" bindtap="start">开始记录自己的细胞</button>
 </view>
