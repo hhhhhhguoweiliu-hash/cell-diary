@@ -5,6 +5,7 @@ const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV,timeout:90000})
 const MODEL=process.env.VISION_MODEL||'deepseek/deepseek-v4-flash-vision-exp'
 const API_BASE=String(process.env.VISION_API_BASE||'https://tokenhub.tencentmaas.com/v1').replace(/\/+$/,'')
 const PROVIDER=process.env.VISION_PROVIDER||(API_BASE.includes('api.deepseek.com')?'DeepSeek API':'Tencent TokenHub')
+const MAX_IMAGE_BYTES=10*1024*1024
 
 function clean(value,max=2000){return String(value||'').trim().slice(0,max)}
 function stripFence(text){return clean(text,12000).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim()}
@@ -67,6 +68,21 @@ function getApiKey(){
   return clean(process.env.VISION_API_KEY||process.env.TOKENHUB_API_KEY||process.env.DEEPSEEK_API_KEY,1000)
 }
 
+function mimeFromFileID(fileID){
+  const lower=String(fileID||'').toLowerCase().split('?')[0]
+  if(lower.endsWith('.png'))return 'image/png'
+  if(lower.endsWith('.webp'))return 'image/webp'
+  if(lower.endsWith('.jpeg')||lower.endsWith('.jpg'))return 'image/jpeg'
+  return 'image/jpeg'
+}
+
+function toDataUri(fileID,fileContent){
+  const buffer=Buffer.isBuffer(fileContent)?fileContent:Buffer.from(fileContent||'')
+  if(!buffer.length)throw new Error('IMAGE_DOWNLOAD_EMPTY')
+  if(buffer.length>MAX_IMAGE_BYTES)throw new Error('IMAGE_TOO_LARGE')
+  return `data:${mimeFromFileID(fileID)};base64,${buffer.toString('base64')}`
+}
+
 function joinContent(content){
   if(typeof content==='string')return content.trim()
   if(Array.isArray(content))return content.map(joinContent).filter(Boolean).join('\n').trim()
@@ -86,7 +102,7 @@ function extractText(response){
   return joinContent((message&&message.content)||(choice&&choice.content)||response.output_text||response.content||'')
 }
 
-function requestVision(apiKey,imageUrl,context){
+function requestVision(apiKey,imageDataUri,context){
   const body=JSON.stringify({
     model:MODEL,
     stream:false,
@@ -96,7 +112,7 @@ function requestVision(apiKey,imageUrl,context){
       {role:'system',content:'你是科研显微图像记录助手。严格区分可见事实与推测，并且只返回要求的 JSON。'},
       {role:'user',content:[
         {type:'text',text:buildPrompt(context)},
-        {type:'image_url',image_url:{url:imageUrl}}
+        {type:'image_url',image_url:{url:imageDataUri}}
       ]}
     ]
   })
@@ -142,13 +158,9 @@ exports.main=async(event)=>{
   if(!apiKey)return {success:false,error:'VISION_API_KEY_MISSING'}
 
   try{
-    // 使用字符串 fileID 形式兼容不同版本的 CloudBase Node SDK；官方接口同时支持字符串和 {fileID,maxAge} 对象。
-    const temp=await app.getTempFileURL({fileList:[fileID]})
-    const item=temp&&temp.fileList&&temp.fileList[0]
-    const imageUrl=item&&item.tempFileURL
-    if(!imageUrl)throw new Error('TEMP_URL_FAILED')
-
-    const response=await requestVision(apiKey,imageUrl,event&&event.context||{})
+    const downloaded=await app.downloadFile({fileID})
+    const imageDataUri=toDataUri(fileID,downloaded&&downloaded.fileContent)
+    const response=await requestVision(apiKey,imageDataUri,event&&event.context||{})
     const text=extractText(response)
     if(!text){
       console.error('Vision model returned empty content',JSON.stringify(response).slice(0,2000))
