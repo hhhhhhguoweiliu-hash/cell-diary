@@ -15,8 +15,8 @@ Page({
     const ctx=wx.createCanvasContext('shareCanvas',this)
     ctx.setFillStyle('#F2F7F3');ctx.fillRect(0,0,340,450)
     ctx.setFillStyle('#245C45');ctx.fillRect(0,0,340,78)
-    ctx.setFillStyle('#FFFFFF');ctx.setFontSize(14);ctx.fillText('细胞日记本 · CELL DIARY',22,31)
-    ctx.setFontSize(11);ctx.setGlobalAlpha(.8);ctx.fillText('记录每一皿细胞的一生',22,54);ctx.setGlobalAlpha(1)
+    ctx.setFillStyle('#FFFFFF');ctx.setFontSize(14);ctx.fillText('显微日记 · MICRO DIARY',22,31)
+    ctx.setFontSize(11);ctx.setGlobalAlpha(.8);ctx.fillText('记录每一次显微观察与培养变化',22,54);ctx.setGlobalAlpha(1)
     const drawBody=(imagePath)=>{
       ctx.setFillStyle('#213028');ctx.setFontSize(24);ctx.fillText(cell.alias||cell.name,22,116)
       ctx.setFillStyle('#718179');ctx.setFontSize(12);ctx.fillText(`${cell.name} · P${cell.passage||'-'} · ${cell.condition||'未填条件'}`,22,139)
@@ -30,7 +30,7 @@ Page({
       ctx.setFillStyle('#213028');ctx.setFontSize(13);ctx.fillText(record?(record.operation||'无操作'):'-',218,y+12)
       ctx.setFontSize(11);ctx.setFillStyle('#7B8A82');ctx.fillText('今日操作',218,y+35)
       ctx.setFillStyle('#7A8981');ctx.setFontSize(10);ctx.fillText(record?fmt.formatDate(record.createdAt):fmt.formatDate(),22,432)
-      ctx.setTextAlign('right');ctx.fillText('由「细胞日记本」生成',318,432);ctx.setTextAlign('left')
+      ctx.setTextAlign('right');ctx.fillText('由「显微日记」生成',318,432);ctx.setTextAlign('left')
       ctx.draw(false,()=>setTimeout(()=>this.exportCanvas(),120))
     }
     if(record&&record.images&&record.images[0]){
@@ -47,7 +47,7 @@ Page({
   },
   copyText(){
     const {cell,record}=this.data
-    const text=record?`🧫 ${cell.alias||cell.name}\n${cell.name} · P${record.passage||'-'} · ${record.condition||'-'}\n汇合度：${record.confluence}%\n状态：${scoreText[record.score]||'未评级'}\n操作：${record.operation||'无操作'}\n${record.note||''}\n—— 细胞日记本`:`🧫 ${cell.alias||cell.name} · 细胞日记本`
+    const text=record?`🔬 ${cell.alias||cell.name}\n${cell.name} · P${record.passage||'-'} · ${record.condition||'-'}\n汇合度：${record.confluence}%\n状态：${scoreText[record.score]||'未评级'}\n操作：${record.operation||'无操作'}\n${record.note||''}\n—— 显微日记`:`🔬 ${cell.alias||cell.name} · 显微日记`
     wx.setClipboardData({data:text})
   }
 })
