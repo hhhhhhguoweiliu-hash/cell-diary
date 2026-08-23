@@ -1,10 +1,17 @@
 const storage=require('../../utils/storage')
+const cloudSync=require('../../utils/cloud-sync')
 const fmt=require('../../utils/format')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 
 function validNumber(value){
   if(value===null||value===undefined||String(value).trim()==='')return null
   const n=Number(value);return Number.isFinite(n)?n:null
+}
+function formatBytes(bytes){
+  const n=Number(bytes||0);if(!n)return ''
+  if(n<1024)return `${n} B`
+  if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`
+  return `${(n/1024/1024).toFixed(1)} MB`
 }
 function flattenPrediction(prediction){
   prediction=prediction||{}
@@ -53,13 +60,13 @@ function buildAIObservations(ai){
 }
 
 Page({
-  data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[]},
+  data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[],cloudImageBusy:-1},
   onLoad(options){this.setData({id:options.id||''});this.load()},
   load(){
     const r=storage.getRecord(this.data.id)
     if(!r){wx.showToast({title:'记录不存在',icon:'none'});return}
     const cell=storage.getCell(r.cellId)
-    const imageItems=storage.normalizeImageMeta(r).map((item,index)=>Object.assign({},item,{index}))
+    const imageItems=storage.normalizeImageMeta(r).map((item,index)=>Object.assign({},item,{index,cloudUploaded:!!item.cloudFileID,cloudSizeText:formatBytes(item.cloudSize),cloudStatusText:item.cloudFileID?`已上传云端${item.cloudSize?` · ${formatBytes(item.cloudSize)}`:''}`:'仅保存在本机'}))
     const aiObservations=buildAIObservations(r.ai)
     this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级'}),cell,imageItems,aiObservations})
   },
@@ -78,6 +85,42 @@ Page({
       storage.updateImageMeta(this.data.id,index,{note:res.content||''});this.load();wx.showToast({title:'图片备注已保存',icon:'none'})
     }})
   },
+  uploadImageCloud(e){
+    const index=Number(e.currentTarget.dataset.index),item=this.data.imageItems[index]
+    if(!item||this.data.cloudImageBusy>=0)return
+    wx.showModal({
+      title:item.cloudUploaded?'重新上传这张图片？':'上传图片到云端？',
+      content:'图片默认只保存在本机。手动上传后会占用你的云端空间，并可在电脑网页版查看。',
+      confirmText:'上传云端',
+      success:async res=>{
+        if(!res.confirm)return
+        this.setData({cloudImageBusy:index});wx.showLoading({title:'正在上传',mask:true})
+        try{
+          await cloudSync.flush()
+          const meta=await cloudSync.uploadRecordImage({recordId:this.data.id,index,filePath:item.src})
+          storage.updateImageMeta(this.data.id,index,{cloudFileID:meta.cloudFileID,cloudSize:meta.cloudSize,cloudUploadedAt:meta.cloudUploadedAt})
+          this.load();wx.showToast({title:'已上传云端',icon:'success'})
+        }catch(err){
+          console.warn('Cloud image upload failed:',err)
+          wx.showModal({title:'上传失败',content:String(err&&err.message||'CLOUD_IMAGE_UPLOAD_FAILED'),showCancel:false})
+        }finally{wx.hideLoading();this.setData({cloudImageBusy:-1})}
+      }
+    })
+  },
+  removeImageCloud(e){
+    const index=Number(e.currentTarget.dataset.index),item=this.data.imageItems[index]
+    if(!item||!item.cloudUploaded||this.data.cloudImageBusy>=0)return
+    wx.showModal({title:'移除云端副本？',content:'只删除云端副本并释放云空间，本机原图不会删除。电脑网页版将不再显示这张图片。',confirmColor:'#B44A52',success:async res=>{
+      if(!res.confirm)return
+      this.setData({cloudImageBusy:index});wx.showLoading({title:'正在移除',mask:true})
+      try{
+        await cloudSync.removeCloudImage({recordId:this.data.id,index})
+        storage.updateImageMeta(this.data.id,index,{cloudFileID:'',cloudSize:0,cloudUploadedAt:0})
+        this.load();wx.showToast({title:'云端副本已移除',icon:'none'})
+      }catch(err){wx.showModal({title:'移除失败',content:String(err&&err.message||'CLOUD_IMAGE_REMOVE_FAILED'),showCancel:false})}
+      finally{wx.hideLoading();this.setData({cloudImageBusy:-1})}
+    }})
+  },
   toggleKey(){
     if(!this.data.record)return
     const next=!this.data.record.isKey
@@ -85,7 +128,7 @@ Page({
   },
   goCell(){if(this.data.cell)wx.redirectTo({url:`/pages/cell/cell?id=${this.data.cell.id}`})},
   remove(){
-    wx.showModal({title:'删除这条记录？',content:'只删除本次观察，不会删除整个细胞档案。',confirmColor:'#B44A52',success:res=>{
+    wx.showModal({title:'删除这条记录？',content:'只删除本次观察，不会删除整个细胞档案。已上传云端的图片建议先手动移除云端副本。',confirmColor:'#B44A52',success:res=>{
       if(!res.confirm)return
       ;(this.data.record.images||[]).forEach(path=>{if(path.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:path})})
       const cellId=this.data.record.cellId;storage.removeRecord(this.data.id);wx.redirectTo({url:`/pages/cell/cell?id=${cellId}`})
