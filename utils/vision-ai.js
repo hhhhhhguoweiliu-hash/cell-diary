@@ -24,15 +24,22 @@ function getFileSize(filePath){
 }
 
 function compactContext(cell,form){
+  // AI 看图时故意不发送当前表单里的人工汇合度、人工形态和总体状态，
+  // 避免默认值或先验判断对视觉模型产生锚定偏差。分析完成后再与人工值比较。
   return {
+    contextPolicy:'image-first-no-human-visual-judgement',
     cell:{
-      name:cell&&cell.name||'',alias:cell&&cell.alias||'',passage:form&&form.passage||cell&&cell.passage||'',
-      condition:form&&form.condition||cell&&cell.condition||'',medium:form&&form.medium||cell&&cell.medium||'',
+      name:cell&&cell.name||'',
+      alias:cell&&cell.alias||'',
+      passage:form&&form.passage||cell&&cell.passage||'',
+      condition:form&&form.condition||cell&&cell.condition||'',
+      medium:form&&form.medium||cell&&cell.medium||'',
       experimentGroup:form&&form.experimentGroup||cell&&cell.experimentGroup||''
     },
     record:{
-      confluence:form&&form.confluence,
-      morphology:form&&form.morphology||'',operation:form&&form.operation||'',note:form&&form.note||''
+      operation:form&&form.operation||'',
+      note:form&&form.note||'',
+      tags:form&&Array.isArray(form.tags)?form.tags:[]
     }
   }
 }
