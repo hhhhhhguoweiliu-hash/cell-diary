@@ -46,6 +46,9 @@ jobs:
           echo "WECHAT_PRIVATE_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
       - name: Upload developer version to WeChat
-        env:
-          MINIPROGRAM_VERSION: 0.2.${{ github.run_number }}
-        run: node scripts/wechat-upload.js
+        shell: bash
+        run: |
+          PATCH=$((GITHUB_RUN_NUMBER - 1))
+          export MINIPROGRAM_VERSION="3.2.${PATCH}"
+          echo "Uploading WeChat developer version ${MINIPROGRAM_VERSION}"
+          node scripts/wechat-upload.js
