@@ -24,14 +24,16 @@ function clean(value,max=500){return String(value==null?'':value).trim().slice(0
 function clone(value){return JSON.parse(JSON.stringify(value||{}))}
 function isCollectionExistsError(err){
   const text=String(err&&((err.code||'')+' '+(err.message||err.errMsg||''))||'').toLowerCase()
-  return text.includes('already exist')||text.includes('collection exist')||text.includes('database_collection_exist')||text.includes('409')
+  return text.includes('already exist')||text.includes('collection exist')||text.includes('database_collection_exist')||text.includes('database_collection_already_exist')||text.includes('resourceexist')||text.includes('resource exist')||text.includes('table exist')||text.includes('table already exist')||text.includes('409')
 }
 async function ensureCollections(){
   if(collectionsReady)return
   if(collectionsReadyPromise)return collectionsReadyPromise
   collectionsReadyPromise=(async()=>{
     for(const name of REQUIRED_COLLECTIONS){
-      try{await adminDb.createCollection(name)}catch(err){if(!isCollectionExistsError(err))throw err}
+      try{await adminDb.createCollection(name)}catch(err){
+        if(!isCollectionExistsError(err))throw err
+      }
     }
     collectionsReady=true
   })()
