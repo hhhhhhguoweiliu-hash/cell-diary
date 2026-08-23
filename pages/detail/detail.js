@@ -96,6 +96,7 @@ Page({
         if(!res.confirm)return
         this.setData({cloudImageBusy:index});wx.showLoading({title:'正在上传',mask:true})
         try{
+          await cloudSync.seed(this.data.cell?[this.data.cell]:[],this.data.record?[this.data.record]:[])
           await cloudSync.flush()
           const meta=await cloudSync.uploadRecordImage({recordId:this.data.id,index,filePath:item.src})
           storage.updateImageMeta(this.data.id,index,{cloudFileID:meta.cloudFileID,cloudSize:meta.cloudSize,cloudUploadedAt:meta.cloudUploadedAt})
