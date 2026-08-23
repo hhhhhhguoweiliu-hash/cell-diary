@@ -48,7 +48,9 @@ jobs:
       - name: Upload developer version to WeChat
         shell: bash
         run: |
-          PATCH=$((GITHUB_RUN_NUMBER - 1))
+          # Versioning migrated from 0.2.160 to 3.2.160.
+          # The fixed offset keeps future CI uploads increasing as 3.2.161, 3.2.162, ...
+          PATCH=$((GITHUB_RUN_NUMBER - 3))
           export MINIPROGRAM_VERSION="3.2.${PATCH}"
           echo "Uploading WeChat developer version ${MINIPROGRAM_VERSION}"
           node scripts/wechat-upload.js
