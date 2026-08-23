@@ -17,7 +17,7 @@
     "pages/growth/growth"
   ],
   "window": {
-    "navigationBarTitleText": "细胞日记本",
+    "navigationBarTitleText": "显微日记",
     "navigationBarBackgroundColor": "#F7FAF8",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F4F7F5",
