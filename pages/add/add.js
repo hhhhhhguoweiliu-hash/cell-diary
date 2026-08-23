@@ -31,7 +31,7 @@ Page({
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     recordTags:[{label:'处理前',selected:false},{label:'处理后',selected:false},{label:'对照',selected:false},{label:'复测',selected:false},{label:'关键节点',selected:false}],
-    aiVision:{loading:false,result:null,imageIndex:-1,feedback:'',providerText:''},
+    aiVision:{loading:false,result:null,imageIndex:-1,feedback:'',providerText:'',error:'',errorDetail:''},
     form:{passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',score:'good',contamination:false,detachment:false,images:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
@@ -114,7 +114,7 @@ Page({
       patch['form.ai']=shifted.length?Object.assign({},clone(this.data.form.ai),{visionObservations:shifted}):null
     }
     const active=this.data.aiVision.imageIndex
-    if(active===index)patch.aiVision={loading:false,result:null,imageIndex:-1,feedback:'',providerText:''}
+    if(active===index)patch.aiVision={loading:false,result:null,imageIndex:-1,feedback:'',providerText:'',error:'',errorDetail:''}
     else if(active>index)patch['aiVision.imageIndex']=active-1
     this.setData(patch)
     if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})
@@ -125,7 +125,7 @@ Page({
     const filePath=this.data.form.images[index]
     if(!filePath){wx.showToast({title:'先选择显微图片',icon:'none'});return}
     if(!visionAI.isAvailable()){wx.showToast({title:'云开发尚未启用',icon:'none'});return}
-    this.setData({aiVision:{loading:true,result:null,imageIndex:index,feedback:'',providerText:''}})
+    this.setData({aiVision:{loading:true,result:null,imageIndex:index,feedback:'',providerText:'',error:'',errorDetail:''}})
     wx.showLoading({title:'AI正在看图',mask:true})
     try{
       const response=await visionAI.analyzeImage({filePath,cell:this.data.cell,form:this.data.form})
@@ -136,21 +136,29 @@ Page({
       }
       const nextAI=withObservation(this.data.form.ai,observation)
       this.setData({
-        aiVision:{loading:false,result:analysis,imageIndex:index,feedback:'',providerText:`${response.provider||'CloudBase Vision'} · ${response.model||''}`},
+        aiVision:{loading:false,result:analysis,imageIndex:index,feedback:'',providerText:`${response.provider||'Vision API'} · ${response.model||''}`,error:'',errorDetail:''},
         'form.ai':nextAI
       })
     }catch(err){
       console.warn('Microscope AI failed:',err)
-      const message=String(err&&err.message||'')
-      let friendly='AI看图暂不可用，请稍后重试'
+      const message=String(err&&err.message||'VISION_ANALYZE_FAILED')
+      let friendly='AI看图调用失败'
       if(message.includes('FUNCTION_NOT_FOUND')||message.includes('analyzeMicroscope'))friendly='AI看图云函数尚未部署'
-      else if(message.includes('IMAGE_TOO_LARGE'))friendly='图片超过 10MB，请换一张'
-      else if(message.includes('TOKENHUB_API_KEY_MISSING'))friendly='AI看图密钥尚未配置'
-      this.setData({aiVision:{loading:false,result:null,imageIndex:index,feedback:'',providerText:''}})
+      else if(message.includes('IMAGE_TOO_LARGE'))friendly='图片超过 10MB'
+      else if(message.includes('VISION_API_KEY_MISSING')||message.includes('TOKENHUB_API_KEY_MISSING'))friendly='AI看图密钥尚未配置'
+      else if(message.includes('401'))friendly='AI Key 认证失败'
+      else if(message.includes('402'))friendly='模型未开通或账户额度不足'
+      else if(message.includes('404')||message.toLowerCase().includes('model'))friendly='模型或 API 地址不匹配'
+      else if(message.includes('TIMEOUT'))friendly='AI响应超时'
+      this.setData({aiVision:{loading:false,result:null,imageIndex:index,feedback:'',providerText:'',error:friendly,errorDetail:message}})
       wx.showToast({title:friendly,icon:'none'})
     }finally{
       wx.hideLoading()
     }
+  },
+  copyAIError(){
+    const text=String(this.data.aiVision.errorDetail||'')
+    if(text)wx.setClipboardData({data:text})
   },
   applyAIObservation(){
     const r=this.data.aiVision.result
