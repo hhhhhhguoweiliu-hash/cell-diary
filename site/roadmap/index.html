@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#173f31" />
+  <title>显微日记 · 上线路线图</title>
+  <style>
+    :root{
+      --bg:#f4f7f5;--card:#fff;--ink:#183028;--muted:#73847c;--green:#1f684e;
+      --green2:#2d7b5d;--line:#dfe8e3;--soft:#eaf3ee;--warm:#fff7e8;--shadow:0 18px 60px rgba(23,63,49,.08)
+    }
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#edf4f0 0,#f7f9f8 34%,#f4f7f5 100%);color:var(--ink)}
+    a{color:inherit}.wrap{max-width:1060px;margin:0 auto;padding:28px 20px 72px}.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:56px}.brand{font-weight:850;letter-spacing:.04em}.pill{font-size:13px;color:var(--green);background:#e3f0e9;padding:8px 12px;border-radius:999px;font-weight:700}
+    .hero{display:grid;grid-template-columns:1.25fr .75fr;gap:26px;align-items:stretch}.hero-main,.hero-side{border:1px solid rgba(31,104,78,.12);border-radius:30px;box-shadow:var(--shadow)}.hero-main{background:linear-gradient(145deg,#174b39,#236c51);color:white;padding:46px}.eyebrow{font-size:13px;letter-spacing:.18em;font-weight:800;opacity:.72}.hero h1{font-size:54px;line-height:1.08;margin:16px 0 18px}.hero p{font-size:18px;line-height:1.75;margin:0;max-width:680px;color:rgba(255,255,255,.83)}
+    .hero-side{background:rgba(255,255,255,.9);padding:30px;display:flex;flex-direction:column;justify-content:space-between}.status{display:grid;gap:14px}.status-item{background:#f5f8f6;border-radius:18px;padding:18px}.status-k{font-size:12px;color:var(--muted);margin-bottom:5px}.status-v{font-size:21px;font-weight:800}.ok{color:var(--green)}
+    section{margin-top:58px}.section-head{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:22px}.section-head h2{font-size:32px;margin:0}.section-head p{margin:0;color:var(--muted);line-height:1.6;max-width:600px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 10px 32px rgba(30,75,58,.04)}.num{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;border-radius:12px;background:var(--soft);color:var(--green);font-weight:900;margin-bottom:16px}.card h3{margin:0 0 10px;font-size:20px}.card p{margin:0;color:var(--muted);line-height:1.7;font-size:15px}.card strong{color:var(--ink)}
+    .timeline{display:grid;gap:14px}.step{display:grid;grid-template-columns:58px 1fr auto;gap:18px;align-items:center;background:white;border:1px solid var(--line);border-radius:22px;padding:20px 22px}.step-n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#1f684e;color:#fff;font-weight:850}.step h3{margin:0 0 5px}.step p{margin:0;color:var(--muted);line-height:1.55}.tag{font-size:12px;padding:7px 10px;border-radius:999px;background:#edf3ef;color:#587067;white-space:nowrap}.tag.now{background:#dff0e7;color:#1f684e;font-weight:800}.tag.later{background:#fff3d6;color:#866723}
+    .callout{display:grid;grid-template-columns:1fr 1fr;gap:18px}.good,.avoid{border-radius:24px;padding:26px}.good{background:#e8f3ed;border:1px solid #d5e9df}.avoid{background:#fff7e8;border:1px solid #f1e3bf}.callout h3{margin:0 0 14px;font-size:21px}.callout ul{margin:0;padding-left:20px;color:#52665d;line-height:1.9}.note{margin-top:34px;color:#87938d;font-size:13px;line-height:1.7;text-align:center}
+    .footer{margin-top:54px;border-top:1px solid var(--line);padding-top:24px;display:flex;justify-content:space-between;gap:20px;color:#7b8b83;font-size:13px}.mini-logo{font-size:32px}
+    @media(max-width:800px){.wrap{padding:18px 14px 48px}.nav{margin-bottom:26px}.hero{grid-template-columns:1fr}.hero-main{padding:30px 24px}.hero h1{font-size:40px}.hero p{font-size:16px}.grid{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}.step{grid-template-columns:46px 1fr}.step .tag{grid-column:2}.callout{grid-template-columns:1fr}.footer{flex-direction:column}.section-head h2{font-size:28px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <nav class="nav">
+      <div class="brand">🔬 显微日记</div>
+      <div class="pill">Release Roadmap · 2026</div>
+    </nav>
+
+    <div class="hero">
+      <div class="hero-main">
+        <div class="eyebrow">MICRO DIARY · LAUNCH PLAN</div>
+        <h1>先把产品做好，<br>再把正式发行走稳。</h1>
+        <p>当前以个人主体继续开发和体验测试，不因为审核问题砍掉 AI。等产品准备正式推广时，再集中完成主体升级、AI 合规和正式提审。</p>
+      </div>
+      <aside class="hero-side">
+        <div class="mini-logo">🧫</div>
+        <div class="status">
+          <div class="status-item"><div class="status-k">当前主体</div><div class="status-v">个人主体</div></div>
+          <div class="status-item"><div class="status-k">当前阶段</div><div class="status-v ok">体验版 / AI Beta</div></div>
+          <div class="status-item"><div class="status-k">核心策略</div><div class="status-v">继续开发，不急提审</div></div>
+        </div>
+      </aside>
+    </div>
+
+    <section>
+      <div class="section-head">
+        <h2>现在继续做什么</h2>
+        <p>当前最重要的不是为了审核去删功能，而是把“显微图片 → AI 辅助观察 → 人工修正 → 保存记录”这条核心体验做扎实。</p>
+      </div>
+      <div class="grid">
+        <article class="card"><span class="num">01</span><h3>继续体验版测试</h3><p>显微识图、实验记录、成长曲线和历史回顾继续正常开发，让真实用户先告诉我们哪里不好用。</p></article>
+        <article class="card"><span class="num">02</span><h3>积累 AI 纠错数据</h3><p>保存 <strong>AI 原始判断 + 用户最终修正</strong>。这比单纯统计 AI 调用次数更有长期价值。</p></article>
+        <article class="card"><span class="num">03</span><h3>保持安全边界</h3><p>AI 始终定位为科研记录辅助：描述可见现象、明确不确定性，不做医疗诊断，也不替代实验室 SOP。</p></article>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>正式上线的路线</h2>
+        <p>当显微日记已经值得公开推广，再一次性处理主体、类目、AI 标识与审核材料，不让合规工作反过来拖累早期产品验证。</p>
+      </div>
+      <div class="timeline">
+        <div class="step"><div class="step-n">1</div><div><h3>把体验版跑顺</h3><p>稳定核心记录流程和 AI 显微观察，收集一批真实反馈。</p></div><span class="tag now">现在</span></div>
+        <div class="step"><div class="step-n">2</div><div><h3>办理个体工商户</h3><p>准备正式推广前，把主体从个人路径升级到适合后续 AI 类目和商业化的非个人主体。</p></div><span class="tag later">正式推广前</span></div>
+        <div class="step"><div class="step-n">3</div><div><h3>迁移 / 注册非个人主体小程序</h3><p>根据届时微信后台的最新规则选择主体迁移或重新注册，尽量保留已有产品资产。</p></div><span class="tag later">主体准备好后</span></div>
+        <div class="step"><div class="step-n">4</div><div><h3>补齐 AI 合规层</h3><p>完善 AI 内容标识、用户协议、隐私说明、模型信息公示，以及届时要求的 AI 类目 / 登记材料。</p></div><span class="tag later">提审前</span></div>
+        <div class="step"><div class="step-n">5</div><div><h3>正式提审</h3><p>首个公开版本保持定位清晰：科研记录工具 + AI 辅助观察，不包装成医疗诊断或万能 AI。</p></div><span class="tag later">Release</span></div>
+        <div class="step"><div class="step-n">6</div><div><h3>再接商业化</h3><p>根据真实使用成本和留存，再逐步加入会员、广告解锁、邀请、积分和次数包。</p></div><span class="tag later">有用户后</span></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>两条原则</h2></div>
+      <div class="callout">
+        <div class="good"><h3>✅ 现在坚持</h3><ul><li>继续开发 AI 核心体验</li><li>API Key 只放服务端 / 云函数</li><li>AI 输出明确标识为辅助生成</li><li>真实用户纠错优先于盲目加功能</li><li>正式提审前重新核对最新规则</li></ul></div>
+        <div class="avoid"><h3>⏸️ 暂时不急</h3><ul><li>不为了个人主体提前砍掉 AI</li><li>不急着现在就正式公开发行</li><li>不急着上复杂会员和广告系统</li><li>不把 AI 包装成污染 / 疾病诊断</li><li>不把实验模型当成永久不变的正式模型</li></ul></div>
+      </div>
+    </section>
+
+    <p class="note">这是一份产品推进路线，而不是法律意见。平台类目、AI 登记和审核规则可能变化；正式发行前应以微信公众平台及相关监管部门届时公布的最新要求为准。</p>
+    <footer class="footer"><span>显微日记 · Micro Diary</span><span>AI-native microscopy & cell culture diary</span></footer>
+  </main>
+</body>
+</html>
