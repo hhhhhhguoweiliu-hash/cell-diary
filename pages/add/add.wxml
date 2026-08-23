@@ -21,6 +21,12 @@
 
     <view wx:if="{{aiVision.loading}}" class="ai-vision-loading"><view class="ai-pulse"></view><view><view class="ai-loading-title">AI 正在观察第 {{aiVision.imageIndex+1}} 张图片</view><view class="small muted">正在分析可见形态、分布与汇合度视觉估计……</view></view></view>
 
+    <view wx:if="{{aiVision.error}}" class="ai-vision-error">
+      <view class="ai-error-title">⚠️ {{aiVision.error}}</view>
+      <view class="ai-error-copy">{{aiVision.errorDetail}}</view>
+      <button class="ai-error-btn" bindtap="copyAIError">复制错误信息</button>
+    </view>
+
     <view wx:if="{{aiVision.result}}" class="ai-vision-result">
       <view class="ai-result-head"><view><view class="ai-result-eyebrow">AI 辅助观察 · 第 {{aiVision.imageIndex+1}} 张</view><view class="ai-result-title">{{aiVision.result.summary||'观察完成'}}</view></view><view class="ai-beta">BETA</view></view>
       <view class="ai-metrics">
@@ -29,7 +35,7 @@
       </view>
       <view wx:if="{{aiVision.result.distribution}}" class="ai-line"><text>分布：</text>{{aiVision.result.distribution}}</view>
       <view wx:if="{{aiVision.result.imageQuality}}" class="ai-line"><text>图像质量：</text>{{aiVision.result.imageQuality}}</view>
-      <view wx:if="{{aiVision.result.attentionPoints.length}}" class="ai-attention"><view class="small muted">值得人工复核</view><view wx:for="{{aiVision.result.attentionPoints}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
+      <view wx:if="{{aiVision.result.attentionPoints && aiVision.result.attentionPoints.length}}" class="ai-attention"><view class="small muted">值得人工复核</view><view wx:for="{{aiVision.result.attentionPoints}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
       <view wx:if="{{aiVision.result.uncertainty}}" class="ai-limit">局限：{{aiVision.result.uncertainty}}</view>
       <view class="ai-actions"><button class="btn-primary ai-apply" bindtap="applyAIObservation">填入这条记录</button><button class="ai-feedback {{aiVision.feedback==='accurate'?'selected':''}}" data-value="accurate" bindtap="setAIFeedback">👍 基本准确</button><button class="ai-feedback {{aiVision.feedback==='inaccurate'?'selected':''}}" data-value="inaccurate" bindtap="setAIFeedback">👎 不太准</button></view>
       <button class="ai-detail-feedback" open-type="feedback">哪里不准？告诉我们</button>
