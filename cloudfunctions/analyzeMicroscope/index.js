@@ -142,7 +142,8 @@ exports.main=async(event)=>{
   if(!apiKey)return {success:false,error:'VISION_API_KEY_MISSING'}
 
   try{
-    const temp=await app.getTempFileURL({fileList:[{fileID,maxAge:600}]})
+    // 使用字符串 fileID 形式兼容不同版本的 CloudBase Node SDK；官方接口同时支持字符串和 {fileID,maxAge} 对象。
+    const temp=await app.getTempFileURL({fileList:[fileID]})
     const item=temp&&temp.fileList&&temp.fileList[0]
     const imageUrl=item&&item.tempFileURL
     if(!imageUrl)throw new Error('TEMP_URL_FAILED')
