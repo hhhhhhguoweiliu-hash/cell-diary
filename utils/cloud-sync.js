@@ -1,27 +1,68 @@
-const CONFIG_KEY='cell_diary_cloud_config_v1'
-const COLLECTION='cell_diary_backups'
-let initializedEnv=''
+const ENV_ID='cloud1-d7gshvnkrf026e713'
+const PENDING_KEY='cell_diary_sync_pending_v2'
+let flushTimer=null
+let flushing=false
 
-function getConfig(){return wx.getStorageSync(CONFIG_KEY)||{envId:''}}
-function setEnvId(envId){const config={envId:(envId||'').trim()};wx.setStorageSync(CONFIG_KEY,config);initializedEnv='';return config}
-function isConfigured(){return !!getConfig().envId}
-function ensureCloud(){
-  const envId=getConfig().envId
-  if(!envId) throw new Error('CLOUD_NOT_CONFIGURED')
-  if(!wx.cloud) throw new Error('CLOUD_UNAVAILABLE')
-  if(initializedEnv!==envId){wx.cloud.init({env:envId,traceUser:true});initializedEnv=envId}
-  return wx.cloud.database({env:envId})
+function clone(value){return value?JSON.parse(JSON.stringify(value)):value}
+function getPending(){return wx.getStorageSync(PENDING_KEY)||[]}
+function setPending(items){wx.setStorageSync(PENDING_KEY,items.slice(-200))}
+function available(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudAvailable)}
+function call(action,data={}){
+  if(!wx.cloud)return Promise.reject(new Error('CLOUD_UNAVAILABLE'))
+  return wx.cloud.callFunction({name:'syncDiary',data:Object.assign({action},data)}).then(res=>{
+    const result=res&&res.result||{}
+    if(!result.success)throw new Error(result.error||'SYNC_FAILED')
+    return result.result
+  })
 }
-async function uploadBackup(payload){
-  const db=ensureCloud()
-  const res=await db.collection(COLLECTION).add({data:{schemaVersion:1,app:'细胞日记本',createdAt:db.serverDate(),clientCreatedAt:Date.now(),payload}})
-  return res
+function sanitizeImageMeta(items){return (Array.isArray(items)?items:[]).map(item=>({favorite:!!(item&&item.favorite),note:String(item&&item.note||'').trim(),cloudFileID:String(item&&item.cloudFileID||''),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))}
+function sanitizeCell(cell){const x=clone(cell)||{};delete x.images;return x}
+function sanitizeRecord(record){const x=clone(record)||{};x.imageCount=Array.isArray(x.images)?x.images.length:Number(x.imageCount||0);delete x.images;x.imageMeta=sanitizeImageMeta(x.imageMeta);return x}
+function normalizeMutation(m){
+  if(!m)return null
+  if(m.op==='clearAll')return {op:'clearAll',entity:'record'}
+  const entity=m.entity==='cell'?'cell':'record'
+  if(m.op==='delete')return {entity,op:'delete',id:String(m.id||'')}
+  return {entity,op:'upsert',doc:entity==='cell'?sanitizeCell(m.doc):sanitizeRecord(m.doc)}
 }
-async function downloadLatest(){
-  const db=ensureCloud()
-  const res=await db.collection(COLLECTION).orderBy('createdAt','desc').limit(1).get()
-  if(!res.data||!res.data.length) throw new Error('CLOUD_BACKUP_NOT_FOUND')
-  return res.data[0].payload
+function queueMutation(mutation){
+  const m=normalizeMutation(mutation);if(!m)return
+  const pending=getPending()
+  if(m.op==='upsert'&&m.doc&&m.doc.id){
+    const next=pending.filter(x=>!(x.op==='upsert'&&x.entity===m.entity&&x.doc&&x.doc.id===m.doc.id));next.push(m);setPending(next)
+  }else{pending.push(m);setPending(pending)}
+  scheduleFlush()
 }
+function scheduleFlush(){if(flushTimer)clearTimeout(flushTimer);flushTimer=setTimeout(()=>flush().catch(()=>{}),900)}
+async function flush(){
+  if(flushing||!available())return {sent:0,pending:getPending().length}
+  const pending=getPending();if(!pending.length)return {sent:0,pending:0}
+  flushing=true
+  const batch=pending.slice(0,40)
+  try{
+    await call('batchMutate',{mutations:batch})
+    setPending(getPending().slice(batch.length))
+    if(getPending().length)scheduleFlush()
+    return {sent:batch.length,pending:getPending().length}
+  }finally{flushing=false}
+}
+async function seed(cells,records){return call('seed',{cells:(cells||[]).map(sanitizeCell),records:(records||[]).map(sanitizeRecord)})}
+async function createPairCode(){return call('createPairCode')}
+async function getUsage(){return call('usage')}
+function fileSize(filePath){return new Promise((resolve,reject)=>wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject}))}
+function extension(filePath){const m=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/);const ext=m&&m[1]||'jpg';return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'}
+async function uploadRecordImage({recordId,index,filePath}){
+  if(!recordId||!filePath)throw new Error('IMAGE_UPLOAD_INPUT_REQUIRED')
+  const size=await fileSize(filePath)
+  const quota=await call('quotaCheck',{size})
+  if(!quota.allowed)throw new Error('CLOUD_STORAGE_QUOTA_EXCEEDED')
+  const cloudPath=`cell-diary-images/${recordId}/${index}_${Date.now()}.${extension(filePath)}`
+  const uploaded=await new Promise((resolve,reject)=>wx.cloud.uploadFile({cloudPath,filePath,success:resolve,fail:reject}))
+  if(!uploaded||!uploaded.fileID)throw new Error('CLOUD_IMAGE_UPLOAD_FAILED')
+  try{return await call('registerImage',{recordId,index,fileID:uploaded.fileID,size})}
+  catch(err){try{await wx.cloud.deleteFile({fileList:[uploaded.fileID]})}catch(cleanErr){}throw err}
+}
+async function removeCloudImage({recordId,index}){return call('removeCloudImage',{recordId,index})}
+async function downloadSnapshot(){return call('snapshot')}
 
-module.exports={getConfig,setEnvId,isConfigured,uploadBackup,downloadLatest,COLLECTION}
+module.exports={ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord}
