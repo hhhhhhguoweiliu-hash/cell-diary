@@ -1,8 +1,9 @@
 App({
   globalData:{
-    appName:'细胞日记本',
+    appName:'显微日记',
     version:'1.1.0-beta',
-    cloudAvailable:false
+    cloudAvailable:false,
+    cloudEnvId:'cloud1-d7gshvnkrf026e713'
   },
   onLaunch(){
     const storage=require('./utils/storage')
@@ -11,8 +12,7 @@ App({
 
     if(wx.cloud){
       try{
-        // 未显式指定 env 时使用该小程序第一个云开发环境；尚未开通云开发时 AI 会自动降级到本地整理。
-        wx.cloud.init({traceUser:false})
+        wx.cloud.init({env:this.globalData.cloudEnvId,traceUser:false})
         this.globalData.cloudAvailable=true
       }catch(err){
         this.globalData.cloudAvailable=false
