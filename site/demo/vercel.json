@@ -1,7 +1,6 @@
 {
   "$schema":"https://openapi.vercel.sh/vercel.json",
   "name":"microdiary-lab",
-  "alias":["microdiary-science.vercel.app"],
   "rewrites":[
     {
       "source":"/api/diary",
@@ -11,12 +10,6 @@
   "headers":[
     {
       "source":"/api/diary",
-      "headers":[
-        {"key":"Cache-Control","value":"no-store, max-age=0"}
-      ]
-    },
-    {
-      "source":"/vendor/cloudbase.full.js",
       "headers":[
         {"key":"Cache-Control","value":"no-store, max-age=0"}
       ]
