@@ -14,6 +14,7 @@ const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE]
 const SESSION_MS=30*24*60*60*1000
 const ATTEMPT_WINDOW_MS=10*60*1000
 const ATTEMPT_LIMIT=12
+const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot'])
 let collectionsReady=false
 let collectionsReadyPromise=null
 
@@ -44,9 +45,7 @@ function parseTextBody(value,isBase64){
   if(typeof value!=='string')return null
   let text=value.trim()
   if(!text)return {}
-  if(isBase64){
-    try{text=Buffer.from(text,'base64').toString('utf8').trim()}catch(e){}
-  }
+  if(isBase64){try{text=Buffer.from(text,'base64').toString('utf8').trim()}catch(e){}}
   try{return JSON.parse(text)}catch(e){}
   if(!isBase64){
     try{
@@ -61,7 +60,41 @@ function parseTextBody(value,isBase64){
   }catch(e){}
   return null
 }
+function isActionPayload(value){return !!(value&&typeof value==='object'&&ACTIONS.has(clean(value.action,40)))}
+function findActionPayload(value,depth=0,seen=new Set()){
+  if(value==null||depth>5)return null
+  if(Buffer.isBuffer(value)){
+    const parsed=parseTextBody(value.toString('utf8'),false)
+    return parsed?findActionPayload(parsed,depth+1,seen):null
+  }
+  if(typeof value==='string'){
+    const parsed=parseTextBody(value,false)
+    return parsed?findActionPayload(parsed,depth+1,seen):null
+  }
+  if(typeof value!=='object')return null
+  if(seen.has(value))return null
+  seen.add(value)
+  if(isActionPayload(value))return value
+  if(Array.isArray(value)){
+    for(const item of value.slice(0,20)){
+      const found=findActionPayload(item,depth+1,seen)
+      if(found)return found
+    }
+    return null
+  }
+  for(const key of Object.keys(value).slice(0,60)){
+    if(String(key).toLowerCase()==='headers')continue
+    const found=findActionPayload(value[key],depth+1,seen)
+    if(found)return found
+  }
+  return null
+}
 function parseBody(event,context){
+  const direct=findActionPayload(event)
+  if(direct)return direct
+  const fromContext=findActionPayload(context)
+  if(fromContext)return fromContext
+
   if(!event)return {}
   if(Buffer.isBuffer(event)){
     const parsed=parseTextBody(event.toString('utf8'),false)
@@ -73,10 +106,6 @@ function parseBody(event,context){
   }
   if(typeof event!=='object')return {}
 
-  // Newer CloudBase HTTP runtimes may pass the JSON request body directly as event.
-  // Prefer an explicit top-level action before unwrapping any legacy HTTP envelope.
-  if(event.action||event.sessionToken||event.code||event.deviceId)return event
-
   const candidates=[
     [event.body,!!event.isBase64Encoded],
     [event.data,false],
@@ -87,18 +116,34 @@ function parseBody(event,context){
   ]
   for(const [candidate,isBase64] of candidates){
     if(candidate==null)continue
-    if(candidate&&typeof candidate==='object'&&!Buffer.isBuffer(candidate)){
-      if(candidate.action||candidate.sessionToken||candidate.code||candidate.deviceId)return candidate
-      const nested=parseBody(candidate,context)
-      if(nested&&(nested.action||nested.sessionToken||nested.code||nested.deviceId))return nested
-      continue
-    }
-    const parsed=Buffer.isBuffer(candidate)
-      ?parseTextBody(candidate.toString('utf8'),false)
-      :parseTextBody(candidate,isBase64)
+    if(candidate&&typeof candidate==='object'&&!Buffer.isBuffer(candidate))return candidate
+    const parsed=Buffer.isBuffer(candidate)?parseTextBody(candidate.toString('utf8'),false):parseTextBody(candidate,isBase64)
     if(parsed&&typeof parsed==='object')return parsed
   }
   return event
+}
+function shape(value,depth=0,seen=new Set()){
+  if(value==null)return value===null?'null':'undefined'
+  if(Buffer.isBuffer(value))return {type:'buffer',length:value.length}
+  if(typeof value==='string')return {type:'string',length:value.length}
+  if(typeof value!=='object')return {type:typeof value}
+  if(seen.has(value))return {type:'circular'}
+  seen.add(value)
+  if(Array.isArray(value))return {type:'array',length:value.length,first:value.length&&depth<2?shape(value[0],depth+1,seen):undefined}
+  const keys=Object.keys(value).slice(0,40)
+  const out={type:'object',keys}
+  if(depth<2){
+    out.children={}
+    for(const key of keys.slice(0,20)){
+      const lower=String(key).toLowerCase()
+      if(lower.includes('token')||lower.includes('code')||lower.includes('authorization')||lower.includes('cookie')){
+        out.children[key]={type:typeof value[key],redacted:true}
+      }else{
+        out.children[key]=shape(value[key],depth+1,seen)
+      }
+    }
+  }
+  return out
 }
 function headerMap(event,context){
   const raw=Object.assign({},event&&event.headers||{},context&&context.httpContext&&context.httpContext.headers||{})
@@ -112,9 +157,7 @@ function clientFingerprint(event,context,body){
   const deviceId=clean(body&&body.deviceId,160)
   return hash(`${ip}|${ua}|${deviceId}`).slice(0,40)
 }
-function httpJson(statusCode,data){
-  return {statusCode,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:JSON.stringify(data)}
-}
+function httpJson(statusCode,data){return {statusCode,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:JSON.stringify(data)}}
 async function rateLimitPair(key){
   const id=hash(key).slice(0,40),t=now();let row=null
   try{row=firstDoc(await db.collection(ATTEMPTS).doc(id).get())}catch(e){}
@@ -125,8 +168,7 @@ async function rateLimitPair(key){
 }
 async function createSession(owner,body){
   const token=crypto.randomBytes(32).toString('base64url')
-  const id=hash(token)
-  const expiresAt=now()+SESSION_MS
+  const id=hash(token),expiresAt=now()+SESSION_MS
   await db.collection(SESSIONS).doc(id).set({ownerOpenId:owner,tokenHash:id,deviceId:clean(body&&body.deviceId,160),label:clean(body&&body.deviceLabel||'Web Desktop',80),createdAt:db.serverDate(),lastSeenAt:db.serverDate(),expiresAt,revoked:false})
   return {sessionToken:token,expiresAt}
 }
@@ -189,14 +231,15 @@ exports.main=async(event,context)=>{
     else if(action==='unlink')result=await unlink(token)
     else if(action==='snapshot')result=await snapshot(token)
     else{
-      console.warn('[webDiary] unknown action; event keys=',event&&typeof event==='object'?Object.keys(event).slice(0,20):typeof event,'body keys=',body&&typeof body==='object'?Object.keys(body).slice(0,20):typeof body)
-      return httpJson(400,{success:false,error:'UNKNOWN_ACTION'})
+      const debug={event:shape(event),context:shape(context),parsed:shape(body)}
+      console.warn('[webDiary] unknown action shape=',JSON.stringify(debug))
+      return httpJson(400,{success:false,error:'UNKNOWN_ACTION',debug})
     }
     return httpJson(200,{success:true,result})
   }catch(err){
     console.error('[webDiary]',err)
     const code=err&&err.message?err.message:'WEB_DIARY_FAILED'
-    const status=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:400)
-    return httpJson(status,{success:false,error:code})
+    const statusCode=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:400)
+    return httpJson(statusCode,{success:false,error:code})
   }
 }
