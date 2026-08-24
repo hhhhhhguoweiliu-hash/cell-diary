@@ -3,18 +3,22 @@ const crypto=require('crypto')
 
 const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV})
 const db=app.database()
-const auth=app.auth()
 
 const CELLS='cell_diary_cells'
 const RECORDS='cell_diary_records'
 const PAIRS='cell_diary_pair_codes'
-const LINKS='cell_diary_web_links'
+const SESSIONS='cell_diary_web_sessions'
+const ATTEMPTS='cell_diary_web_pair_attempts'
 const USAGE='cell_diary_storage_usage'
-const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,LINKS,USAGE]
+const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE]
+const SESSION_MS=30*24*60*60*1000
+const ATTEMPT_WINDOW_MS=10*60*1000
+const ATTEMPT_LIMIT=12
 let collectionsReady=false
 let collectionsReadyPromise=null
 
-function hash(value){return crypto.createHash('sha256').update(String(value||'')).digest('hex').slice(0,32)}
+function now(){return Date.now()}
+function hash(value){return crypto.createHash('sha256').update(String(value||'')).digest('hex')}
 function clean(value,max=500){return String(value==null?'':value).trim().slice(0,max)}
 function clone(value){return JSON.parse(JSON.stringify(value||{}))}
 function firstDoc(res){const data=res&&res.data;return Array.isArray(data)?(data[0]||null):(data||null)}
@@ -27,32 +31,79 @@ async function ensureCollections(){
   if(collectionsReadyPromise)return collectionsReadyPromise
   collectionsReadyPromise=(async()=>{
     for(const name of REQUIRED_COLLECTIONS){
-      try{await db.createCollection(name)}catch(err){
-        if(!isCollectionExistsError(err))throw err
-      }
+      try{await db.createCollection(name)}catch(err){if(!isCollectionExistsError(err))throw err}
     }
     collectionsReady=true
   })()
   try{await collectionsReadyPromise}finally{collectionsReadyPromise=null}
 }
 function stripServer(item){const x=clone(item);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.cloudUpdatedAt;delete x.localId;return x}
-function webUid(){const info=auth.getUserInfo()||{};return clean(info.uid,256)}
-async function getLink(uid){if(!uid)return null;try{return firstDoc(await db.collection(LINKS).doc(hash(uid)).get())}catch(err){return null}}
-async function requireOwner(){const uid=webUid();if(!uid)throw new Error('WEB_AUTH_REQUIRED');const link=await getLink(uid);if(!link||!link.ownerOpenId)throw new Error('WEB_NOT_LINKED');return {uid,ownerOpenId:link.ownerOpenId}}
-async function redeem(code){
-  const uid=webUid();if(!uid)throw new Error('WEB_AUTH_REQUIRED')
+function parseBody(event){
+  if(!event)return {}
+  if(event.isBase64Encoded&&typeof event.body==='string'){
+    try{return JSON.parse(Buffer.from(event.body,'base64').toString('utf8'))}catch(e){return {}}
+  }
+  if(typeof event.body==='string'){
+    try{return JSON.parse(event.body||'{}')}catch(e){return {}}
+  }
+  if(event.body&&typeof event.body==='object')return event.body
+  return event
+}
+function headerMap(event,context){
+  const raw=Object.assign({},event&&event.headers||{},context&&context.httpContext&&context.httpContext.headers||{})
+  const out={};Object.keys(raw).forEach(k=>{out[String(k).toLowerCase()]=raw[k]});return out
+}
+function clientFingerprint(event,context,body){
+  const h=headerMap(event,context)
+  const forwarded=clean(h['x-forwarded-for']||h['x-real-ip']||'',200).split(',')[0]
+  const ip=forwarded||clean(context&&context.httpContext&&(context.httpContext.clientIp||context.httpContext.clientIP),120)||clean(event&&event.requestContext&&event.requestContext.identity&&event.requestContext.identity.sourceIp,120)
+  const ua=clean(h['user-agent'],300)
+  const deviceId=clean(body&&body.deviceId,160)
+  return hash(`${ip}|${ua}|${deviceId}`).slice(0,40)
+}
+function httpJson(statusCode,data){
+  return {statusCode,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:JSON.stringify(data)}
+}
+async function rateLimitPair(key){
+  const id=hash(key).slice(0,40),t=now();let row=null
+  try{row=firstDoc(await db.collection(ATTEMPTS).doc(id).get())}catch(e){}
+  const windowStart=Number(row&&row.windowStart||0),count=Number(row&&row.count||0)
+  if(windowStart&&t-windowStart<ATTEMPT_WINDOW_MS&&count>=ATTEMPT_LIMIT)throw new Error('PAIR_RATE_LIMITED')
+  const next=t-windowStart>=ATTEMPT_WINDOW_MS||!windowStart?{windowStart:t,count:1}:{windowStart,count:count+1}
+  await db.collection(ATTEMPTS).doc(id).set(Object.assign({},next,{updatedAt:db.serverDate(),expiresAt:t+ATTEMPT_WINDOW_MS}))
+}
+async function createSession(owner,body){
+  const token=crypto.randomBytes(32).toString('base64url')
+  const id=hash(token)
+  const expiresAt=now()+SESSION_MS
+  await db.collection(SESSIONS).doc(id).set({ownerOpenId:owner,tokenHash:id,deviceId:clean(body&&body.deviceId,160),label:clean(body&&body.deviceLabel||'Web Desktop',80),createdAt:db.serverDate(),lastSeenAt:db.serverDate(),expiresAt,revoked:false})
+  return {sessionToken:token,expiresAt}
+}
+async function getSession(token){
+  token=clean(token,500);if(token.length<20)return null
+  let row=null;try{row=firstDoc(await db.collection(SESSIONS).doc(hash(token)).get())}catch(e){}
+  if(!row||row.revoked||!row.ownerOpenId)return null
+  if(Number(row.expiresAt||0)<now()){
+    await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{})
+    return null
+  }
+  return row
+}
+async function requireSession(token){const row=await getSession(token);if(!row)throw new Error('WEB_SESSION_REQUIRED');return row}
+async function redeem(code,body,event,context){
+  await rateLimitPair(clientFingerprint(event,context,body))
   code=clean(code,12);if(!/^\d{6}$/.test(code))throw new Error('PAIR_CODE_INVALID')
-  let pair=null;try{pair=firstDoc(await db.collection(PAIRS).doc(code).get())}catch(err){}
+  let pair=null;try{pair=firstDoc(await db.collection(PAIRS).doc(code).get())}catch(e){}
   if(!pair)throw new Error('PAIR_CODE_NOT_FOUND')
   if(pair.used)throw new Error('PAIR_CODE_USED')
-  if(Number(pair.expiresAt||0)<Date.now())throw new Error('PAIR_CODE_EXPIRED')
-  await db.collection(LINKS).doc(hash(uid)).set({webUid:uid,ownerOpenId:pair.ownerOpenId,createdAt:db.serverDate(),lastSeenAt:db.serverDate(),label:'Web Desktop'})
-  await db.collection(PAIRS).doc(code).update({used:true,usedAt:db.serverDate(),webUidHash:hash(uid)})
-  return {linked:true}
+  if(Number(pair.expiresAt||0)<now())throw new Error('PAIR_CODE_EXPIRED')
+  const session=await createSession(pair.ownerOpenId,body)
+  await db.collection(PAIRS).doc(code).update({used:true,usedAt:db.serverDate(),sessionHash:hash(session.sessionToken).slice(0,32)}).catch(()=>{})
+  return {linked:true,sessionToken:session.sessionToken,expiresAt:session.expiresAt}
 }
-async function status(){const uid=webUid();if(!uid)return {linked:false};const link=await getLink(uid);return {linked:!!(link&&link.ownerOpenId),linkedAt:link&&link.createdAt||null}}
-async function unlink(){const uid=webUid();if(!uid)return {unlinked:true};await db.collection(LINKS).doc(hash(uid)).remove().catch(()=>{});return {unlinked:true}}
-async function loadUsage(owner){try{const x=firstDoc(await db.collection(USAGE).doc(hash(owner)).get());return {usedBytes:Number(x&&x.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload'}}catch(err){return {usedBytes:0,quotaBytes:null,plan:'beta-manual-upload'}}}
+async function status(token){const row=await getSession(token);return {linked:!!row,expiresAt:row&&row.expiresAt||null}}
+async function unlink(token){token=clean(token,500);if(token.length>=20)await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{});return {unlinked:true}}
+async function loadUsage(owner){try{const x=firstDoc(await db.collection(USAGE).doc(hash(owner)).get());return {usedBytes:Number(x&&x.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload'}}catch(e){return {usedBytes:0,quotaBytes:null,plan:'beta-manual-upload'}}}
 async function resolveImageUrls(records){
   const fileIDs=[]
   for(const r of records){for(const item of (Array.isArray(r.imageMeta)?r.imageMeta:[])){if(item&&item.cloudFileID&&!fileIDs.includes(item.cloudFileID))fileIDs.push(item.cloudFileID)}}
@@ -64,27 +115,34 @@ async function resolveImageUrls(records){
   }catch(err){console.warn('[webDiary] temp URL failed',err&&err.message)}
   return map
 }
-async function snapshot(){
-  const {ownerOpenId,uid}=await requireOwner()
+async function snapshot(token){
+  const session=await requireSession(token),owner=session.ownerOpenId
   const [cellsRes,recordsRes,usage]=await Promise.all([
-    db.collection(CELLS).where({ownerOpenId}).limit(1000).get(),
-    db.collection(RECORDS).where({ownerOpenId}).limit(1000).get(),
-    loadUsage(ownerOpenId)
+    db.collection(CELLS).where({ownerOpenId:owner}).limit(1000).get(),
+    db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get(),
+    loadUsage(owner)
   ])
-  await db.collection(LINKS).doc(hash(uid)).update({lastSeenAt:db.serverDate()}).catch(()=>{})
+  await db.collection(SESSIONS).doc(session.tokenHash).update({lastSeenAt:db.serverDate()}).catch(()=>{})
   const cells=(cellsRes.data||[]).map(stripServer),records=(recordsRes.data||[]).map(stripServer)
   const imageUrls=await resolveImageUrls(records)
   return {cells,records,imageUrls,usage,imagePolicy:{localByDefault:true,manualCloudUpload:true,webShowsCloudOnly:true}}
 }
 
-exports.main=async(event)=>{
+exports.main=async(event,context)=>{
   try{
     await ensureCollections()
-    const action=clean(event&&event.action,40)
-    if(action==='redeemPairCode')return {success:true,result:await redeem(event.code)}
-    if(action==='status')return {success:true,result:await status()}
-    if(action==='unlink')return {success:true,result:await unlink()}
-    if(action==='snapshot')return {success:true,result:await snapshot()}
-    return {success:false,error:'UNKNOWN_ACTION'}
-  }catch(err){console.error('[webDiary]',err);return {success:false,error:err&&err.message?err.message:'WEB_DIARY_FAILED'}}
+    const body=parseBody(event),action=clean(body&&body.action,40),token=clean(body&&body.sessionToken,500)
+    let result
+    if(action==='redeemPairCode')result=await redeem(body.code,body,event,context)
+    else if(action==='status')result=await status(token)
+    else if(action==='unlink')result=await unlink(token)
+    else if(action==='snapshot')result=await snapshot(token)
+    else return httpJson(400,{success:false,error:'UNKNOWN_ACTION'})
+    return httpJson(200,{success:true,result})
+  }catch(err){
+    console.error('[webDiary]',err)
+    const code=err&&err.message?err.message:'WEB_DIARY_FAILED'
+    const status=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:400)
+    return httpJson(status,{success:false,error:code})
+  }
 }
