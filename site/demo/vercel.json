@@ -1,6 +1,7 @@
 {
   "$schema":"https://openapi.vercel.sh/vercel.json",
   "name":"microdiary-lab",
+  "alias":["microdiary-science.vercel.app"],
   "rewrites":[
     {
       "source":"/api/diary",
