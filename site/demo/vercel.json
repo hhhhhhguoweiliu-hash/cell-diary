@@ -4,7 +4,7 @@
   "rewrites":[
     {
       "source":"/api/diary",
-      "destination":"https://cloud1-d7gshvnkrf026e713.service.tcloudbase.com/webDiary"
+      "destination":"https://cloud1-d7gshvnkrf026e713-1473379473.ap-shanghai.app.tcloudbase.com/webDiary"
     }
   ],
   "headers":[
