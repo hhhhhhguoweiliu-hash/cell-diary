@@ -45,7 +45,7 @@ for ($i = 1; $i -le $Attempts; $i++) {
     $text = [string]$response.Content
     if (Test-SuccessPayload $text) {
       Write-Host 'Web session gateway probe passed.' -ForegroundColor Green
-      exit 0
+      return
     }
 
     $preview = if ($text.Length -gt 500) { $text.Substring(0,500) } else { $text }
