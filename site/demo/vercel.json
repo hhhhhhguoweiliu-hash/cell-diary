@@ -1,10 +1,23 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "headers": [
+  "$schema":"https://openapi.vercel.sh/vercel.json",
+  "name":"microdiary-lab",
+  "rewrites":[
     {
-      "source": "/vendor/cloudbase.full.js",
-      "headers": [
-        {"key":"Cache-Control","value":"public, max-age=300"}
+      "source":"/api/diary",
+      "destination":"https://cloud1-d7gshvnkrf026e713.service.tcloudbase.com/webDiary"
+    }
+  ],
+  "headers":[
+    {
+      "source":"/api/diary",
+      "headers":[
+        {"key":"Cache-Control","value":"no-store, max-age=0"}
+      ]
+    },
+    {
+      "source":"/vendor/cloudbase.full.js",
+      "headers":[
+        {"key":"Cache-Control","value":"no-store, max-age=0"}
       ]
     }
   ]
