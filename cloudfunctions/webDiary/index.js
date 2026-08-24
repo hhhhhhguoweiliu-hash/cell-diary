@@ -39,15 +39,65 @@ async function ensureCollections(){
   try{await collectionsReadyPromise}finally{collectionsReadyPromise=null}
 }
 function stripServer(item){const x=clone(item);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.cloudUpdatedAt;delete x.localId;return x}
-function parseBody(event){
+
+function parseTextBody(value,isBase64){
+  if(typeof value!=='string')return null
+  let text=value.trim()
+  if(!text)return {}
+  if(isBase64){
+    try{text=Buffer.from(text,'base64').toString('utf8').trim()}catch(e){}
+  }
+  try{return JSON.parse(text)}catch(e){}
+  if(!isBase64){
+    try{
+      const decoded=Buffer.from(text,'base64').toString('utf8').trim()
+      if(decoded&&decoded[0]==='{')return JSON.parse(decoded)
+    }catch(e){}
+  }
+  try{
+    const params=new URLSearchParams(text),out={}
+    for(const [k,v] of params.entries())out[k]=v
+    if(Object.keys(out).length)return out
+  }catch(e){}
+  return null
+}
+function parseBody(event,context){
   if(!event)return {}
-  if(event.isBase64Encoded&&typeof event.body==='string'){
-    try{return JSON.parse(Buffer.from(event.body,'base64').toString('utf8'))}catch(e){return {}}
+  if(Buffer.isBuffer(event)){
+    const parsed=parseTextBody(event.toString('utf8'),false)
+    return parsed&&typeof parsed==='object'?parsed:{}
   }
-  if(typeof event.body==='string'){
-    try{return JSON.parse(event.body||'{}')}catch(e){return {}}
+  if(typeof event==='string'){
+    const parsed=parseTextBody(event,false)
+    return parsed&&typeof parsed==='object'?parsed:{}
   }
-  if(event.body&&typeof event.body==='object')return event.body
+  if(typeof event!=='object')return {}
+
+  // Newer CloudBase HTTP runtimes may pass the JSON request body directly as event.
+  // Prefer an explicit top-level action before unwrapping any legacy HTTP envelope.
+  if(event.action||event.sessionToken||event.code||event.deviceId)return event
+
+  const candidates=[
+    [event.body,!!event.isBase64Encoded],
+    [event.data,false],
+    [event.payload,false],
+    [event.requestBody,false],
+    [event.request&&event.request.body,false],
+    [context&&context.httpContext&&context.httpContext.body,false]
+  ]
+  for(const [candidate,isBase64] of candidates){
+    if(candidate==null)continue
+    if(candidate&&typeof candidate==='object'&&!Buffer.isBuffer(candidate)){
+      if(candidate.action||candidate.sessionToken||candidate.code||candidate.deviceId)return candidate
+      const nested=parseBody(candidate,context)
+      if(nested&&(nested.action||nested.sessionToken||nested.code||nested.deviceId))return nested
+      continue
+    }
+    const parsed=Buffer.isBuffer(candidate)
+      ?parseTextBody(candidate.toString('utf8'),false)
+      :parseTextBody(candidate,isBase64)
+    if(parsed&&typeof parsed==='object')return parsed
+  }
   return event
 }
 function headerMap(event,context){
@@ -132,13 +182,16 @@ async function snapshot(token){
 exports.main=async(event,context)=>{
   try{
     await ensureCollections()
-    const body=parseBody(event),action=clean(body&&body.action,40),token=clean(body&&body.sessionToken,500)
+    const body=parseBody(event,context),action=clean(body&&body.action,40),token=clean(body&&body.sessionToken,500)
     let result
     if(action==='redeemPairCode')result=await redeem(body.code,body,event,context)
     else if(action==='status')result=await status(token)
     else if(action==='unlink')result=await unlink(token)
     else if(action==='snapshot')result=await snapshot(token)
-    else return httpJson(400,{success:false,error:'UNKNOWN_ACTION'})
+    else{
+      console.warn('[webDiary] unknown action; event keys=',event&&typeof event==='object'?Object.keys(event).slice(0,20):typeof event,'body keys=',body&&typeof body==='object'?Object.keys(body).slice(0,20):typeof body)
+      return httpJson(400,{success:false,error:'UNKNOWN_ACTION'})
+    }
     return httpJson(200,{success:true,result})
   }catch(err){
     console.error('[webDiary]',err)
