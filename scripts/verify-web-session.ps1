@@ -32,13 +32,15 @@ function Test-SuccessPayload([string]$Text) {
 for ($i = 1; $i -le $Attempts; $i++) {
   Write-Host "Web session probe $i/$Attempts -> $Url"
   try {
-    $response = Invoke-WebRequest \
-      -Uri $Url \
-      -Method Post \
-      -ContentType 'application/json; charset=utf-8' \
-      -Body $Payload \
-      -UseBasicParsing \
-      -TimeoutSec 20
+    $request = @{
+      Uri = $Url
+      Method = 'Post'
+      ContentType = 'application/json; charset=utf-8'
+      Body = $Payload
+      UseBasicParsing = $true
+      TimeoutSec = 20
+    }
+    $response = Invoke-WebRequest @request
 
     $text = [string]$response.Content
     if (Test-SuccessPayload $text) {
