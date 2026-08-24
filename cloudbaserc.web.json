@@ -1,0 +1,33 @@
+{
+  "$schema":"https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "version":"2.1",
+  "envId":"cloud1-d7gshvnkrf026e713",
+  "functionRoot":"./cloudfunctions",
+  "functions":[
+    {
+      "name":"webDiary",
+      "runtime":"Nodejs18.15",
+      "handler":"index.main",
+      "timeout":10,
+      "memorySize":256,
+      "installDependency":true
+    }
+  ],
+  "gateway":{
+    "routes":[
+      {
+        "path":"/webDiary",
+        "target":"function:webDiary",
+        "enableAuth":false,
+        "enablePathTransmission":false,
+        "qpsPolicy":{
+          "qpsTotal":100,
+          "qpsPerClient":{
+            "limitBy":"ClientIP",
+            "limitValue":20
+          }
+        }
+      }
+    ]
+  }
+}
