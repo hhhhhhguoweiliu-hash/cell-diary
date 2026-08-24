@@ -10,7 +10,7 @@ $LastError = $null
 
 function Test-SuccessPayload([string]$Text) {
   if (-not $Text) { return $false }
-  if ($Text -match 'UNKNOWN_ACTION') { throw 'Gateway still returns UNKNOWN_ACTION' }
+  if ($Text -match 'UNKNOWN_ACTION') { throw "Gateway still returns UNKNOWN_ACTION | $Text" }
 
   try {
     $json = $Text | ConvertFrom-Json
@@ -57,6 +57,9 @@ for ($i = 1; $i -le $Attempts; $i++) {
     if ($detail.Length -gt 800) { $detail = $detail.Substring(0,800) }
     $LastError = if ($detail) { "$message | $detail" } else { $message }
     Write-Host "Probe failed: $LastError" -ForegroundColor Yellow
+    if ($LastError -match 'UNKNOWN_ACTION') {
+      throw "WEB_SESSION_PROBE_FAILED: $LastError"
+    }
     if ($i -lt $Attempts) { Start-Sleep -Seconds $DelaySeconds }
   }
 }
