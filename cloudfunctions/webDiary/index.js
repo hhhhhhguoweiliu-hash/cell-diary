@@ -19,6 +19,7 @@ let collectionsReadyPromise=null
 
 function now(){return Date.now()}
 function hash(value){return crypto.createHash('sha256').update(String(value||'')).digest('hex')}
+function legacyHash(value){return hash(value).slice(0,32)}
 function clean(value,max=500){return String(value==null?'':value).trim().slice(0,max)}
 function clone(value){return JSON.parse(JSON.stringify(value||{}))}
 function firstDoc(res){const data=res&&res.data;return Array.isArray(data)?(data[0]||null):(data||null)}
@@ -103,7 +104,7 @@ async function redeem(code,body,event,context){
 }
 async function status(token){const row=await getSession(token);return {linked:!!row,expiresAt:row&&row.expiresAt||null}}
 async function unlink(token){token=clean(token,500);if(token.length>=20)await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{});return {unlinked:true}}
-async function loadUsage(owner){try{const x=firstDoc(await db.collection(USAGE).doc(hash(owner)).get());return {usedBytes:Number(x&&x.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload'}}catch(e){return {usedBytes:0,quotaBytes:null,plan:'beta-manual-upload'}}}
+async function loadUsage(owner){try{const x=firstDoc(await db.collection(USAGE).doc(legacyHash(owner)).get());return {usedBytes:Number(x&&x.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload'}}catch(e){return {usedBytes:0,quotaBytes:null,plan:'beta-manual-upload'}}}
 async function resolveImageUrls(records){
   const fileIDs=[]
   for(const r of records){for(const item of (Array.isArray(r.imageMeta)?r.imageMeta:[])){if(item&&item.cloudFileID&&!fileIDs.includes(item.cloudFileID))fileIDs.push(item.cloudFileID)}}
