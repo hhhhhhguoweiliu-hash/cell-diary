@@ -38,5 +38,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not list HTTP routes' }
 Write-Host ''
 Write-Host 'Gateway setup finished.' -ForegroundColor Green
 Write-Host 'Expected route: /webDiary -> webDiary'
-Write-Host 'Gateway: https://cloud1-d7gshvnkrf026e713.service.tcloudbase.com/webDiary'
+Write-Host 'Gateway: https://cloud1-d7gshvnkrf026e713-1473379473.ap-shanghai.app.tcloudbase.com/webDiary'
 Write-Host 'Wait about 3-5 minutes, then retry the desktop site.'
