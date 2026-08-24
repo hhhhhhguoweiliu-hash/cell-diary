@@ -52,7 +52,10 @@ for ($i = 1; $i -le $Attempts; $i++) {
     throw "Unexpected gateway response: $preview"
   }
   catch {
-    $LastError = $_.Exception.Message
+    $message = $_.Exception.Message
+    $detail = [string]$_.ErrorDetails.Message
+    if ($detail.Length -gt 800) { $detail = $detail.Substring(0,800) }
+    $LastError = if ($detail) { "$message | $detail" } else { $message }
     Write-Host "Probe failed: $LastError" -ForegroundColor Yellow
     if ($i -lt $Attempts) { Start-Sleep -Seconds $DelaySeconds }
   }
