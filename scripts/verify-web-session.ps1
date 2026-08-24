@@ -48,13 +48,13 @@ for ($i = 1; $i -le $Attempts; $i++) {
       return
     }
 
-    $preview = if ($text.Length -gt 500) { $text.Substring(0,500) } else { $text }
+    $preview = if ($text.Length -gt 4000) { $text.Substring(0,4000) } else { $text }
     throw "Unexpected gateway response: $preview"
   }
   catch {
     $message = $_.Exception.Message
     $detail = [string]$_.ErrorDetails.Message
-    if ($detail.Length -gt 800) { $detail = $detail.Substring(0,800) }
+    if ($detail.Length -gt 4000) { $detail = $detail.Substring(0,4000) }
     $LastError = if ($detail) { "$message | $detail" } else { $message }
     Write-Host "Probe failed: $LastError" -ForegroundColor Yellow
     if ($LastError -match 'UNKNOWN_ACTION') {
