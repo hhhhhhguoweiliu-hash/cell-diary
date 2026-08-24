@@ -1,75 +1,50 @@
 (function(){
-  var realAppPromise=null;
-  function isNoCredentials(err){
-    var msg=String((err&&err.message)||err||'').toLowerCase();
-    return msg.includes('credentials not found')||msg.includes('credential')&&msg.includes('not found')||msg.includes('no credentials');
+  var SESSION_KEY='microdiary_web_session_v1';
+  var DEVICE_KEY='microdiary_web_device_v1';
+  function randomId(){
+    try{
+      var arr=new Uint8Array(16);crypto.getRandomValues(arr);return Array.from(arr).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+    }catch(e){return 'web-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
   }
-  async function loadRealApp(config){
-    if(realAppPromise)return realAppPromise;
-    realAppPromise=(async function(){
-      var sources=[
-        'https://cdn.jsdelivr.net/npm/@cloudbase/js-sdk@3.4.8/dist/index.esm.js',
-        'https://unpkg.com/@cloudbase/js-sdk@3.4.8/dist/index.esm.js',
-        'https://esm.sh/@cloudbase/js-sdk@3.4.8'
-      ];
-      var errors=[];
-      for(var i=0;i<sources.length;i++){
-        try{
-          var mod=await import(sources[i]);
-          var cb=mod.default||mod;
-          if(cb&&typeof cb.init==='function'){
-            // Do not hard-code a region here. The mini-program itself only supplies env,
-            // and CloudBase can resolve the environment region from the env id.
-            return cb.init({env:config&&config.env});
-          }
-        }catch(e){errors.push(sources[i]+' -> '+String(e&&e.message||e));}
-      }
-      throw new Error('CloudBase SDK 加载失败：'+errors.join(' | '));
-    })();
-    return realAppPromise;
+  function deviceId(){
+    var id='';try{id=localStorage.getItem(DEVICE_KEY)||''}catch(e){}
+    if(!id){id=randomId();try{localStorage.setItem(DEVICE_KEY,id)}catch(e){}}
+    return id;
+  }
+  function token(){try{return localStorage.getItem(SESSION_KEY)||''}catch(e){return ''}}
+  function saveToken(value){try{if(value)localStorage.setItem(SESSION_KEY,value);else localStorage.removeItem(SESSION_KEY)}catch(e){}}
+  async function request(action,data){
+    var payload=Object.assign({},data||{}, {action:action,sessionToken:token(),deviceId:deviceId(),deviceLabel:'Web Desktop'});
+    var res;
+    try{
+      res=await fetch('/api/diary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'same-origin'});
+    }catch(e){throw new Error('WEB_GATEWAY_UNREACHABLE')}
+    var text=await res.text(),out;
+    try{out=JSON.parse(text)}catch(e){throw new Error('WEB_GATEWAY_INVALID_RESPONSE_'+res.status)}
+    if(!res.ok||!out||!out.success)throw new Error(out&&out.error?out.error:'WEB_GATEWAY_HTTP_'+res.status)
+    if(action==='redeemPairCode'&&out.result&&out.result.sessionToken)saveToken(out.result.sessionToken)
+    if(action==='unlink')saveToken('')
+    return {result:out}
   }
   window.cloudbase={
-    init:function(config){
-      var appPromise=loadRealApp(config);
+    init:function(){
       return {
         auth:{
-          getSession:async function(){
-            var app=await appPromise;
-            try{
-              var res=await app.auth.getSession();
-              if(res&&res.error&&isNoCredentials(res.error))return {data:{session:null},error:null};
-              return res;
-            }catch(e){
-              if(isNoCredentials(e))return {data:{session:null},error:null};
-              throw e;
-            }
-          },
-          signInAnonymously:async function(){
-            var app=await appPromise;
-            try{return await app.auth.signInAnonymously();}
-            catch(e){
-              if(String(e&&e.message||e).toLowerCase().includes('failed to fetch')){
-                throw new Error('WEB_ORIGIN_FETCH_BLOCKED: 请确认 Vercel 域名已加入 CloudBase Web 安全域名/安全来源');
-              }
-              throw e;
-            }
-          }
+          getSession:async function(){return {data:{session:{type:'microdiary-session',present:!!token()}},error:null}},
+          signInAnonymously:async function(){return {data:{session:{type:'microdiary-session',present:!!token()}},error:null}}
         },
         callFunction:async function(opts){
-          var app=await appPromise;
-          try{return await app.callFunction(opts);}
-          catch(e){
-            if(String(e&&e.message||e).toLowerCase().includes('failed to fetch')){
-              throw new Error('WEB_ORIGIN_FETCH_BLOCKED: 请确认 Vercel 域名已加入 CloudBase Web 安全域名/安全来源');
-            }
-            throw e;
-          }
+          var data=opts&&opts.data||{};
+          return request(data.action,data);
         }
       };
     }
   };
-  try{
-    var v=document.querySelector('.web-ver');
-    if(v)v.textContent='WEB 0.4.7';
-  }catch(e){}
+  function patchUi(){
+    try{
+      var v=document.querySelector('.web-ver');if(v)v.textContent='WEB 0.5.0';
+      var note=document.querySelector('.connect-card .small');if(note)note.textContent='连接电脑不会自动上传任何显微图片。电脑端使用显微日记专属 Web Session，不需要 CloudBase 匿名登录。';
+    }catch(e){}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',patchUi);else patchUi();
 })();
