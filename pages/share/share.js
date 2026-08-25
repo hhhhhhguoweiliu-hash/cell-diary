@@ -86,10 +86,10 @@ Page({
   },
   selectQuestion(e){
     const question=e.currentTarget.dataset.value||this.data.question
-    this.setData({question,tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''},()=>this.drawCard())
+    this.setData({question,tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在准备可回复的问题…'},()=>this.drawCard())
   },
   onQuestionInput(e){this.setData({question:e.detail.value})},
-  onQuestionBlur(){this.setData({tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''},()=>this.drawCard())},
+  onQuestionBlur(){this.setData({tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在准备可回复的问题…'},()=>this.drawCard())},
   onCompareFromChange(e){this.setData({compareFromIndex:Number(e.detail.value),tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新对比卡…'},()=>this.drawCard())},
   onCompareToChange(e){this.setData({compareToIndex:Number(e.detail.value),tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新对比卡…'},()=>this.drawCard())},
   drawWrapped(ctx,text,x,y,maxWidth,lineHeight,maxLines=2){
@@ -240,28 +240,31 @@ Page({
       }
     })
   },
-  async ensureHelpCase(posterFileID=''){
-    if(this.data.mode!==MODES.help||!cloudSync.available())return
-    if(this.data.helpCaseId){
-      if(posterFileID){try{await cloudSync.updateHelpPoster({helpCaseId:this.data.helpCaseId,posterFileID})}catch(err){}}
-      return
-    }
+  helpPayload(posterFileID=''){
     const r=this.data.helpLatestRecord,prev=this.data.helpPreviousRecord,cell=this.data.cell
-    if(!cell)return
-    this.setData({helpCaseStatus:'正在建立可回复的问题…'})
+    return {
+      question:this.data.question||'我这批细胞状态正常吗？',posterFileID,
+      originCellId:cell&&cell.id||'',originRecordId:r&&r.id||'',
+      context:{
+        cellName:cell&&cell.name||'',passage:(r&&r.passage)||(cell&&cell.passage)||'',condition:(r&&r.condition)||(cell&&cell.condition)||'',
+        confluence:r?Number(r.confluence||0):null,operation:r&&r.operation||'',score:r&&r.score||'',morphology:r&&r.morphology||'',
+        dayLabel:r?this.dayLabel(r):'',previousDayLabel:prev?this.dayLabel(prev):'',createdAt:r&&r.createdAt||Date.now()
+      }
+    }
+  },
+  async ensureHelpCase(posterFileID=''){
+    if(this.data.mode!==MODES.help||!cloudSync.available()||!this.data.cell)return
+    this.setData({helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在建立可回复的问题…'})
     try{
-      const result=await cloudSync.publishHelpCase({
-        question:this.data.question||'我这批细胞状态正常吗？',posterFileID,
-        originCellId:cell.id,originRecordId:r&&r.id||'',
-        context:{
-          cellName:cell.name,passage:(r&&r.passage)||cell.passage||'',condition:(r&&r.condition)||cell.condition||'',
-          confluence:r?Number(r.confluence||0):null,operation:r&&r.operation||'',score:r&&r.score||'',morphology:r&&r.morphology||'',
-          dayLabel:r?this.dayLabel(r):'',previousDayLabel:prev?this.dayLabel(prev):'',createdAt:r&&r.createdAt||Date.now()
-        }
-      })
+      if(this.data.helpCaseId){
+        await cloudSync.updateHelpCase(Object.assign({helpCaseId:this.data.helpCaseId},this.helpPayload(posterFileID)))
+        this.setData({helpCaseStatus:'问题已更新 · 对方点击原分享也会看到最新内容'})
+        return
+      }
+      const result=await cloudSync.publishHelpCase(this.helpPayload(posterFileID))
       this.setData({helpCaseId:result.helpCaseId||'',helpShareToken:result.shareToken||'',helpCaseStatus:'已建立可回复的问题 · 对方点击后可以直接给建议'})
     }catch(err){
-      console.warn('Help case create failed:',err)
+      console.warn('Help case create/update failed:',err)
       this.setData({helpCaseStatus:`求助反馈暂未建立：${String(err&&err.message||'HELP_CASE_FAILED')}`})
     }
   },
