@@ -1,0 +1,29 @@
+<view class="container">
+  <view class="head">
+    <view class="eyebrow">LAB · KNOWLEDGE LOOP</view>
+    <view class="title">我的课题组</view>
+    <view class="muted">回答一次，整个组以后都能用。这里不做群聊，只沉淀真实实验问题、回答和后续结果。</view>
+  </view>
+
+  <view class="action-grid">
+    <button class="btn-primary" bindtap="createLab">＋ 创建课题组</button>
+    <button class="btn-ghost" bindtap="joinLab">输入加入码</button>
+  </view>
+
+  <view wx:if="{{loading}}" class="card state-card"><view class="muted">正在加载课题组…</view></view>
+  <view wx:if="{{error}}" class="card state-card error"><view>{{error}}</view></view>
+
+  <view wx:if="{{!loading && !error && !labs.length}}" class="card empty">
+    <view class="empty-icon">🧪</view>
+    <view class="section-title">还没有课题组</view>
+    <view class="small muted">可以自己创建一个，也可以输入师兄师姐给你的 6 位加入码。</view>
+  </view>
+
+  <view wx:for="{{labs}}" wx:key="labId" class="card lab-card" data-id="{{item.labId}}" bindtap="openLab">
+    <view class="lab-top"><view><view class="lab-name">{{item.name}}</view><view class="small muted">你在组内：{{item.memberDisplayName || '成员'}}</view></view><view class="role">{{item.memberRole==='owner'?'发起人':'成员'}}</view></view>
+    <view class="join-line"><text>加入码</text><text class="join-code">{{item.joinCode}}</text></view>
+    <view class="enter">查看组内问题与经验 →</view>
+  </view>
+
+  <view class="foot small muted">课题组内容默认只在组内流转；具体 Cell / Record 仍然保持各自原有隐私设置。</view>
+</view>
