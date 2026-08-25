@@ -1,7 +1,80 @@
-<view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="title">我的细胞成长日记</view><view class="muted">不是分享一个软件，而是分享这批细胞真实长起来的过程。</view></view>
-  <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
-  <view class="tips card"><view class="section-title">适合发给同学、群聊或小红书</view><view class="small muted">成长日记只整理这批细胞的时间跨度、前后显微图片和基础统计；本地原始记录不会随着这张图片一起公开。</view></view>
-  <button class="btn-primary" bindtap="shareImage">分享 / 保存成长日记</button>
-  <button class="btn-ghost copy" bindtap="copyText">复制成长日记文字</button>
+<view class="container">
+  <block wx:if="{{shared}}">
+    <view class="shared-head">
+      <view class="eyebrow">MICRO DIARY · SHARED</view>
+      <view class="title">{{sharedMeta.title || '来自显微日记的一份细胞记录'}}</view>
+      <view class="muted">{{sharedMeta.summary}}</view>
+    </view>
+
+    <view wx:if="{{sharedPosterUrl}}" class="shared-poster card">
+      <image src="{{sharedPosterUrl}}" mode="widthFix" class="shared-image" />
+    </view>
+    <view wx:else class="card shared-fallback">
+      <view class="shared-cell">🔬 {{sharedMeta.cellName || '一批细胞'}}</view>
+      <view wx:if="{{sharedMeta.condition}}" class="small muted">培养条件 · {{sharedMeta.condition}}</view>
+      <view class="shared-copy">{{sharedMeta.summary || '朋友分享了一段真实培养记录。'}}</view>
+    </view>
+
+    <view class="card shared-cta-card">
+      <view class="section-title">你也在养 {{sharedMeta.cellName || '这种细胞'}}？</view>
+      <view class="small muted">不用重新研究怎么记。直接建立自己的这一批，从第一张显微图开始往后记录。</view>
+      <button class="btn-primary shared-cta" bindtap="startMyCell">我也养这个</button>
+      <view class="small muted shared-foot">打开后会自动预填细胞名称，其余条件仍由你自己确认。</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{cell}}">
+    <view class="head">
+      <view class="eyebrow">SHARE · GROWTH LOOP 0.1</view>
+      <view class="title">分享这批细胞</view>
+      <view class="muted">不要求你“宣传显微日记”。先选一个你现在真的有理由分享的场景。</view>
+    </view>
+
+    <view class="scene-grid">
+      <view wx:for="{{scenes}}" wx:key="key" class="scene-card {{mode===item.key?'active':''}}" data-mode="{{item.key}}" bindtap="selectMode">
+        <view class="scene-icon">{{item.icon}}</view>
+        <view class="scene-title">{{item.title}}</view>
+        <view class="scene-copy">{{item.copy}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{mode==='help'}}" class="card control-card">
+      <view class="section-title">你想问别人什么？</view>
+      <view class="small muted">先选一句常用问题，也可以改成你自己的话。</view>
+      <view class="question-chips">
+        <view wx:for="{{questionPresets}}" wx:key="*this" class="question-chip {{question===item?'active':''}}" data-value="{{item}}" bindtap="selectQuestion">{{item}}</view>
+      </view>
+      <textarea class="question-input" maxlength="80" value="{{question}}" bindinput="onQuestionInput" bindblur="onQuestionBlur" placeholder="例如：传代后 24 小时变成这样正常吗？" />
+    </view>
+
+    <view wx:if="{{mode==='compare'}}" class="card control-card">
+      <view class="section-title">选择两个时间点</view>
+      <view class="small muted">默认是最早和最近；也可以手动换成处理前后、传代前后等你真正想比较的节点。</view>
+      <view class="compare-controls">
+        <picker mode="selector" range="{{compareOptions}}" value="{{compareFromIndex}}" bindchange="onCompareFromChange">
+          <view class="compare-picker"><text>前</text><view>{{compareOptions[compareFromIndex] || '暂无记录'}}</view></view>
+        </picker>
+        <view class="compare-arrow">→</view>
+        <picker mode="selector" range="{{compareOptions}}" value="{{compareToIndex}}" bindchange="onCompareToChange">
+          <view class="compare-picker"><text>后</text><view>{{compareOptions[compareToIndex] || '暂无记录'}}</view></view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
+
+    <view class="card channel-card">
+      <view class="channel-head"><view><view class="section-title">微信好友 / 实验室群</view><view class="small muted">发的是可点击的小程序卡片。别人点开后可以直接看到这份分享，并点「我也养这个」开始自己的记录。</view></view><view class="channel-badge">回流</view></view>
+      <view class="cloud-status">{{cloudStatus}}</view>
+      <button class="btn-primary" open-type="share">发到微信</button>
+    </view>
+
+    <view class="card channel-card">
+      <view class="channel-head"><view><view class="section-title">小红书 / 朋友圈 / 群聊图片</view><view class="small muted">这里更看重视觉传播：保存成长、求助或对比图片，再配上你自己的文字。</view></view><view class="channel-badge soft">传播</view></view>
+      <button class="btn-ghost share-image-btn" bindtap="shareImage">分享 / 保存图片</button>
+      <button class="btn-ghost copy" bindtap="copyText">复制配套文字</button>
+    </view>
+
+    <view class="privacy-note small muted">只会分享当前生成的卡片内容。你的本地原始记录、未选择的显微图片和其他批次不会自动公开。</view>
+  </block>
 </view>
