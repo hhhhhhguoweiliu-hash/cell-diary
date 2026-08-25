@@ -1,5 +1,6 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const cloudSync=require('../../utils/cloud-sync')
 
 const MODES={growth:'growth',help:'help',compare:'compare'}
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
@@ -9,7 +10,6 @@ function safeDecode(value){
 }
 function confluenceText(record){return record?`${Number(record.confluence||0)}%`:'-'}
 function clampText(value,max=28){const s=String(value||'');return s.length>max?`${s.slice(0,max-1)}…`:s}
-function modeTitle(mode){return mode===MODES.help?'找人看看':(mode===MODES.compare?'前后对比':'分享成长')}
 
 Page({
   data:{
@@ -25,7 +25,8 @@ Page({
     questionPresets:['我这批细胞状态正常吗？','有没有人遇到过类似情况？','这批细胞还能继续养吗？'],
     question:'我这批细胞状态正常吗？',
     compareRecords:[],compareOptions:[],compareFromIndex:0,compareToIndex:0,
-    tempFile:'',shareCloudFileID:'',cloudStatus:'正在生成分享内容…'
+    tempFile:'',shareCloudFileID:'',cloudStatus:'正在生成分享内容…',
+    helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''
   },
   onLoad(options){
     if(options&&options.shared==='1'){
@@ -35,7 +36,9 @@ Page({
         condition:safeDecode(options.condition),
         title:safeDecode(options.title),
         summary:safeDecode(options.summary),
-        posterFileID:safeDecode(options.poster)
+        posterFileID:safeDecode(options.poster),
+        helpCaseId:safeDecode(options.helpCaseId),
+        helpToken:safeDecode(options.helpToken)
       }
       this.setData({shared:true,sharedMeta})
       wx.setNavigationBarTitle({title:'显微日记分享'})
@@ -79,14 +82,14 @@ Page({
   selectMode(e){
     const mode=e.currentTarget.dataset.mode
     if(![MODES.growth,MODES.help,MODES.compare].includes(mode)||mode===this.data.mode)return
-    this.setData({mode,tempFile:'',shareCloudFileID:'',cloudStatus:'正在生成分享内容…'},()=>this.drawCard())
+    this.setData({mode,tempFile:'',shareCloudFileID:'',cloudStatus:'正在生成分享内容…',helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''},()=>this.drawCard())
   },
   selectQuestion(e){
     const question=e.currentTarget.dataset.value||this.data.question
-    this.setData({question,tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…'},()=>this.drawCard())
+    this.setData({question,tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''},()=>this.drawCard())
   },
   onQuestionInput(e){this.setData({question:e.detail.value})},
-  onQuestionBlur(){this.setData({tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…'},()=>this.drawCard())},
+  onQuestionBlur(){this.setData({tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseId:'',helpShareToken:'',helpCaseStatus:'',labPublishStatus:''},()=>this.drawCard())},
   onCompareFromChange(e){this.setData({compareFromIndex:Number(e.detail.value),tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新对比卡…'},()=>this.drawCard())},
   onCompareToChange(e){this.setData({compareToIndex:Number(e.detail.value),tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新对比卡…'},()=>this.drawCard())},
   drawWrapped(ctx,text,x,y,maxWidth,lineHeight,maxLines=2){
@@ -175,7 +178,7 @@ Page({
       ctx.setFillStyle('#5F7167');ctx.setFontSize(10)
       ctx.fillText(`今天：汇合 ${confluenceText(helpLatestRecord)} · ${helpLatestRecord.operation||'无操作'} · ${scoreText[helpLatestRecord.score]||'未评级'}`,38,426)
     }
-    ctx.setFillStyle('#7A8981');ctx.setFontSize(10);ctx.fillText('发给同门/实验室群，一起看真实培养过程',22,511)
+    ctx.setFillStyle('#7A8981');ctx.setFontSize(10);ctx.fillText('回答会留在这批 Cell 上，并等待后续结果验证',22,511)
     ctx.setTextAlign('right');ctx.fillText('显微日记',318,511);ctx.setTextAlign('left')
     ctx.draw(false,()=>setTimeout(()=>this.exportCanvas(),120))
   },
@@ -218,14 +221,84 @@ Page({
   uploadSharePoster(filePath){
     if(!filePath||!wx.cloud||!(getApp&&getApp().globalData&&getApp().globalData.cloudAvailable)){
       this.setData({cloudStatus:'图片分享已就绪；微信卡片将使用文字落地页'})
+      if(this.data.mode===MODES.help&&cloudSync.available())this.ensureHelpCase('')
+      else if(this.data.mode===MODES.help)this.setData({helpCaseStatus:'联网后才能收集师兄师姐的评价与建议'})
       return
     }
     const cloudPath=`cell-diary-shares/${this.data.cellId}/${Date.now()}_${this.data.mode}.png`
     wx.cloud.uploadFile({
       cloudPath,filePath,
-      success:res=>this.setData({shareCloudFileID:res.fileID||'',cloudStatus:res.fileID?'可点击微信卡片已准备好':'图片分享已就绪'}),
-      fail:err=>{console.warn('Share poster cloud upload skipped:',err);this.setData({shareCloudFileID:'',cloudStatus:'图片分享已就绪；微信卡片将使用文字落地页'})}
+      success:res=>{
+        const fileID=res.fileID||''
+        this.setData({shareCloudFileID:fileID,cloudStatus:fileID?'可点击微信卡片已准备好':'图片分享已就绪'})
+        if(this.data.mode===MODES.help)this.ensureHelpCase(fileID)
+      },
+      fail:err=>{
+        console.warn('Share poster cloud upload skipped:',err)
+        this.setData({shareCloudFileID:'',cloudStatus:'图片分享已就绪；微信卡片将使用文字落地页'})
+        if(this.data.mode===MODES.help)this.ensureHelpCase('')
+      }
     })
+  },
+  async ensureHelpCase(posterFileID=''){
+    if(this.data.mode!==MODES.help||!cloudSync.available())return
+    if(this.data.helpCaseId){
+      if(posterFileID){try{await cloudSync.updateHelpPoster({helpCaseId:this.data.helpCaseId,posterFileID})}catch(err){}}
+      return
+    }
+    const r=this.data.helpLatestRecord,prev=this.data.helpPreviousRecord,cell=this.data.cell
+    if(!cell)return
+    this.setData({helpCaseStatus:'正在建立可回复的问题…'})
+    try{
+      const result=await cloudSync.publishHelpCase({
+        question:this.data.question||'我这批细胞状态正常吗？',posterFileID,
+        originCellId:cell.id,originRecordId:r&&r.id||'',
+        context:{
+          cellName:cell.name,passage:(r&&r.passage)||cell.passage||'',condition:(r&&r.condition)||cell.condition||'',
+          confluence:r?Number(r.confluence||0):null,operation:r&&r.operation||'',score:r&&r.score||'',morphology:r&&r.morphology||'',
+          dayLabel:r?this.dayLabel(r):'',previousDayLabel:prev?this.dayLabel(prev):'',createdAt:r&&r.createdAt||Date.now()
+        }
+      })
+      this.setData({helpCaseId:result.helpCaseId||'',helpShareToken:result.shareToken||'',helpCaseStatus:'已建立可回复的问题 · 对方点击后可以直接给建议'})
+    }catch(err){
+      console.warn('Help case create failed:',err)
+      this.setData({helpCaseStatus:`求助反馈暂未建立：${String(err&&err.message||'HELP_CASE_FAILED')}`})
+    }
+  },
+  async publishToLab(){
+    if(this.data.mode!==MODES.help)return
+    if(!cloudSync.available()){wx.showToast({title:'当前无法连接课题组',icon:'none'});return}
+    if(!this.data.helpCaseId){await this.ensureHelpCase(this.data.shareCloudFileID||'')}
+    if(!this.data.helpCaseId){wx.showToast({title:'请稍后再试',icon:'none'});return}
+    wx.showLoading({title:'正在读取课题组',mask:true})
+    try{
+      const labs=await cloudSync.myLabs()||[]
+      wx.hideLoading()
+      if(!labs.length){
+        wx.showModal({title:'还没有课题组',content:'先创建或加入课题组，再把这条真实问题沉淀到组内。',confirmText:'去课题组',success:r=>{if(r.confirm)wx.navigateTo({url:'/pages/labs/labs'})}})
+        return
+      }
+      const assign=async lab=>{
+        wx.showLoading({title:'正在发布',mask:true})
+        try{
+          await cloudSync.assignHelpCaseToLab({helpCaseId:this.data.helpCaseId,labId:lab.labId})
+          this.setData({labPublishStatus:`已发布到「${lab.name}」`})
+          wx.showToast({title:'已发布到课题组',icon:'success'})
+        }catch(err){wx.showModal({title:'发布失败',content:String(err&&err.message||'LAB_PUBLISH_FAILED'),showCancel:false})}
+        finally{wx.hideLoading()}
+      }
+      if(labs.length===1){await assign(labs[0]);return}
+      wx.showActionSheet({itemList:labs.slice(0,6).map(x=>x.name),success:r=>{const lab=labs[r.tapIndex];if(lab)assign(lab)}})
+    }catch(err){wx.hideLoading();wx.showModal({title:'课题组加载失败',content:String(err&&err.message||'LAB_LOAD_FAILED'),showCancel:false})}
+  },
+  openMyHelpCase(){
+    if(!this.data.helpCaseId)return
+    wx.navigateTo({url:`/pages/help-case/help-case?id=${encodeURIComponent(this.data.helpCaseId)}&token=${encodeURIComponent(this.data.helpShareToken||'')}`})
+  },
+  openSharedHelp(){
+    const m=this.data.sharedMeta||{}
+    if(!m.helpCaseId)return
+    wx.navigateTo({url:`/pages/help-case/help-case?id=${encodeURIComponent(m.helpCaseId)}&token=${encodeURIComponent(m.helpToken||'')}`})
   },
   resolveSharedPoster(fileID){
     if(!fileID||!wx.cloud)return
@@ -236,7 +309,7 @@ Page({
   },
   shareTitle(){
     if(this.data.shared){return this.data.sharedMeta&&this.data.sharedMeta.title||'来自显微日记的一份细胞记录'}
-    const {cell,mode,question,compareRecords,compareFromIndex,compareToIndex}=this.data
+    const {cell,mode,compareRecords,compareFromIndex,compareToIndex}=this.data
     if(!cell)return '显微日记'
     if(mode===MODES.help)return `帮我看看这批 ${cell.name} 怎么了`
     if(mode===MODES.compare){
@@ -261,9 +334,11 @@ Page({
       const m=this.data.sharedMeta||{}
       const params=[`shared=1`,`mode=${encodeURIComponent(m.mode||MODES.growth)}`,`cellName=${encodeURIComponent(m.cellName||'')}`,`condition=${encodeURIComponent(m.condition||'')}`,`title=${encodeURIComponent(m.title||'')}`,`summary=${encodeURIComponent(m.summary||'')}`]
       if(m.posterFileID)params.push(`poster=${encodeURIComponent(m.posterFileID)}`)
+      if(m.helpCaseId)params.push(`helpCaseId=${encodeURIComponent(m.helpCaseId)}`)
+      if(m.helpToken)params.push(`helpToken=${encodeURIComponent(m.helpToken)}`)
       return `/pages/share/share?${params.join('&')}`
     }
-    const {cell,mode,shareCloudFileID}=this.data
+    const {cell,mode,shareCloudFileID,helpCaseId,helpShareToken}=this.data
     const params=[
       'shared=1',
       `mode=${encodeURIComponent(mode)}`,
@@ -273,6 +348,8 @@ Page({
       `summary=${encodeURIComponent(this.shareSummary())}`
     ]
     if(shareCloudFileID)params.push(`poster=${encodeURIComponent(shareCloudFileID)}`)
+    if(mode===MODES.help&&helpCaseId)params.push(`helpCaseId=${encodeURIComponent(helpCaseId)}`)
+    if(mode===MODES.help&&helpShareToken)params.push(`helpToken=${encodeURIComponent(helpShareToken)}`)
     return `/pages/share/share?${params.join('&')}`
   },
   onShareAppMessage(){
