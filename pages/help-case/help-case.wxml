@@ -1,0 +1,71 @@
+<view class="container">
+  <view wx:if="{{loading}}" class="card state"><view class="muted">正在加载这个实验问题…</view></view>
+  <view wx:if="{{error}}" class="card state error">{{error}}</view>
+
+  <block wx:if="{{caseData}}">
+    <view class="head">
+      <view class="eyebrow">HELP CASE · REAL EXPERIMENT</view>
+      <view class="title">{{caseData.question}}</view>
+      <view class="small muted">{{caseData.authorDisplayName}} 发起 · {{caseData.status==='resolved'?'已沉淀结果':'等待同行建议'}}</view>
+    </view>
+
+    <view wx:if="{{posterUrl}}" class="card poster-card"><image class="poster" src="{{posterUrl}}" mode="widthFix" /></view>
+
+    <view class="card context-card">
+      <view class="section-title">当时的实验上下文</view>
+      <view class="context-grid">
+        <view><text class="v">{{caseData.context.cellName || '-'}}</text><text class="k">Cell</text></view>
+        <view><text class="v">P{{caseData.context.passage || '-'}}</text><text class="k">代次</text></view>
+        <view><text class="v">{{caseData.context.confluence===null?'-':caseData.context.confluence+'%'}}</text><text class="k">汇合度</text></view>
+        <view><text class="v">{{caseData.context.condition || '-'}}</text><text class="k">培养条件</text></view>
+      </view>
+      <view wx:if="{{caseData.context.dayLabel || caseData.context.operation || caseData.context.morphology}}" class="context-lines">
+        <view wx:if="{{caseData.context.dayLabel}}">时间点：{{caseData.context.dayLabel}}</view>
+        <view wx:if="{{caseData.context.operation}}">当天操作：{{caseData.context.operation}}</view>
+        <view wx:if="{{caseData.context.morphology}}">形态记录：{{caseData.context.morphology}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{caseData.status!=='resolved'}}" class="card feedback-card">
+      <view class="section-title">你怎么看？</view>
+      <view class="small muted">不是考试，也允许“不确定”。把你的经验留在这条真实 Cell 记录上。</view>
+      <view class="judgment-grid">
+        <view wx:for="{{judgments}}" wx:key="key" class="judgment {{feedback.judgment===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectJudgment">{{item.label}}</view>
+      </view>
+
+      <view class="label">你建议怎么做？</view>
+      <view class="suggestions"><view wx:for="{{suggestionOptions}}" wx:key="label" class="suggestion {{item.selected?'active':''}}" data-index="{{index}}" bindtap="toggleSuggestion">{{item.label}}</view></view>
+
+      <view class="field"><view class="label">补充经验</view><textarea class="textarea" maxlength="800" placeholder="例如：我之前这批也这样，传代后第二天会比较圆，可以再观察一天……" value="{{feedback.note}}" data-key="note" bindinput="onFeedbackInput" /></view>
+      <view class="field"><view class="label">你的称呼（可选）</view><input class="input" maxlength="40" placeholder="例如 刘师兄；课题组成员会优先显示组内名称" value="{{feedback.displayName}}" data-key="displayName" bindinput="onFeedbackInput" /></view>
+      <button class="btn-primary submit" bindtap="submitFeedback">留下我的判断和建议</button>
+    </view>
+
+    <view class="section-head"><view><view class="section-title">大家怎么判断</view><view class="small muted">回答不是最终真值，真正重要的是后面发生了什么。</view></view><view class="count">{{responses.length}}</view></view>
+    <view wx:if="{{!responses.length}}" class="card empty small muted">还没有人回答。你可以把原分享卡发给真正熟悉这类细胞的人。</view>
+    <view wx:for="{{responses}}" wx:key="responseId" class="card response-card">
+      <view class="response-top"><view class="name">{{item.displayName}}</view><view class="judgment-text">{{item.judgmentText}}</view></view>
+      <view wx:if="{{item.suggestions.length}}" class="response-tags"><text wx:for="{{item.suggestions}}" wx:key="*this" class="response-tag">{{item}}</text></view>
+      <view wx:if="{{item.note}}" class="response-note">{{item.note}}</view>
+      <view wx:if="{{item.dateText}}" class="small muted response-date">{{item.dateText}}</view>
+    </view>
+
+    <view wx:if="{{caseData.isOwner && caseData.status!=='resolved'}}" class="card outcome-card">
+      <view class="section-title">后来怎么样了？</view>
+      <view class="small muted">这是最珍贵的一步：把同行判断、你实际做的事和最终结果连起来。</view>
+      <view class="outcomes"><view wx:for="{{outcomes}}" wx:key="key" class="outcome-option {{resolution.outcome===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectOutcome">{{item.label}}</view></view>
+      <view class="field"><view class="label">你后来实际做了什么？</view><textarea class="textarea short" maxlength="500" placeholder="例如：没有额外处理，继续培养 24 h；或重新换液后观察。" value="{{resolution.actualAction}}" data-key="actualAction" bindinput="onResolutionInput" /></view>
+      <view class="field"><view class="label">补充结果</view><textarea class="textarea short" maxlength="800" placeholder="例如：第二天重新铺开，漂浮减少；或情况继续恶化。" value="{{resolution.outcomeNote}}" data-key="outcomeNote" bindinput="onResolutionInput" /></view>
+      <button class="btn-primary" bindtap="resolveCase">保存后续结果 · 沉淀为案例</button>
+    </view>
+
+    <view wx:if="{{caseData.status==='resolved'}}" class="card resolved-card">
+      <view class="resolved-badge">✓ 已形成可复用案例</view>
+      <view class="section-title">后来发生了什么</view>
+      <view class="result-row"><text>最终结果</text><text>{{caseData.outcome==='recovered'?'恢复正常':caseData.outcome==='improved'?'有所改善':caseData.outcome==='unchanged'?'没有明显变化':caseData.outcome==='worse'?'更严重了':caseData.outcome==='contamination'?'后续确认污染':caseData.outcome==='unknown'?'仍无法判断':'其他结果'}}</text></view>
+      <view wx:if="{{caseData.actualAction}}" class="result-block"><view class="small muted">实际采取</view><view>{{caseData.actualAction}}</view></view>
+      <view wx:if="{{caseData.outcomeNote}}" class="result-block"><view class="small muted">结果补充</view><view>{{caseData.outcomeNote}}</view></view>
+      <view class="knowledge-note">这条记录会继续留在课题组知识区，让下一位遇到类似问题的人不必从头再问。</view>
+    </view>
+  </block>
+</view>
