@@ -69,7 +69,7 @@
         </picker>
         <view class="compare-arrow">→</view>
         <picker mode="selector" range="{{compareOptions}}" value="{{compareToIndex}}" bindchange="onCompareToChange">
-          <view class="compare-picker"><text>后</text><view>{{compareOptions[compareToIndex] || '暂无记录'}}</view></picker>
+          <view class="compare-picker"><text>后</text><view>{{compareOptions[compareToIndex] || '暂无记录'}}</view></view>
         </picker>
       </view>
     </view>
