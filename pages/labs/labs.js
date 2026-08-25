@@ -1,17 +1,49 @@
 const cloudSync=require('../../utils/cloud-sync')
+const helpHistory=require('../../utils/help-history')
+const fmt=require('../../utils/format')
+
+const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
 
 function prompt(title,placeholderText,content=''){
   return new Promise(resolve=>wx.showModal({title,editable:true,content,placeholderText,confirmText:'确定',success:r=>resolve(r.confirm?String(r.content||'').trim():''),fail:()=>resolve('')}))
 }
 
 Page({
-  data:{labs:[],loading:false,error:''},
+  data:{labs:[],myHelp:[],openHelp:[],resolvedHelp:[],loading:false,error:''},
   onShow(){this.load()},
   async load(){
-    if(!cloudSync.available()){this.setData({labs:[],error:'课题组需要云开发能力，当前环境尚未连接。'});return}
+    const history=helpHistory.list()
+    if(!cloudSync.available()){
+      const local=history.map(x=>Object.assign({},x,{status:x.resolved?'resolved':'open',statusText:x.resolved?'已补结果':'待后续',dateText:x.createdAt?fmt.formatDate(x.createdAt):'',outcomeText:outcomeText[x.outcome]||''}))
+      this.setData({labs:[],myHelp:local,openHelp:local.filter(x=>x.status!=='resolved'),resolvedHelp:local.filter(x=>x.status==='resolved'),error:'课题组和求助反馈需要联网；当前先显示本机保存的求助索引。'})
+      return
+    }
     this.setData({loading:true,error:''})
-    try{this.setData({labs:await cloudSync.myLabs()||[]})}
-    catch(err){this.setData({error:String(err&&err.message||'课题组加载失败')})}
+    try{
+      const labsPromise=cloudSync.myLabs().catch(()=>[])
+      const helpPromise=Promise.all(history.map(async item=>{
+        try{
+          const result=await cloudSync.getHelpCase({helpCaseId:item.helpCaseId,shareToken:item.shareToken||''})
+          const c=result&&result.case
+          if(!c)return null
+          return Object.assign({},item,c,{
+            shareToken:item.shareToken||'',
+            cellName:c.context&&c.context.cellName||item.cellName||'',
+            question:c.question||item.question||'',
+            statusText:c.status==='resolved'?'已沉淀结果':'等待回复 / 后续',
+            dateText:c.clientCreatedAt?fmt.formatDate(c.clientCreatedAt):(item.createdAt?fmt.formatDate(item.createdAt):''),
+            outcomeText:outcomeText[c.outcome]||''
+          })
+        }catch(err){
+          const message=String(err&&err.message||'')
+          if(message==='HELP_CASE_NOT_FOUND'){helpHistory.remove(item.helpCaseId);return null}
+          return Object.assign({},item,{status:item.resolved?'resolved':'open',statusText:'暂时无法同步',dateText:item.createdAt?fmt.formatDate(item.createdAt):'',outcomeText:outcomeText[item.outcome]||'',syncError:true})
+        }
+      }))
+      const [labs,myHelpRaw]=await Promise.all([labsPromise,helpPromise])
+      const myHelp=(myHelpRaw||[]).filter(Boolean).sort((a,b)=>Number(b.clientCreatedAt||b.createdAt||0)-Number(a.clientCreatedAt||a.createdAt||0))
+      this.setData({labs:labs||[],myHelp,openHelp:myHelp.filter(x=>x.status!=='resolved'),resolvedHelp:myHelp.filter(x=>x.status==='resolved')})
+    }catch(err){this.setData({error:String(err&&err.message||'课题组加载失败')})}
     finally{this.setData({loading:false})}
   },
   async createLab(){
@@ -42,5 +74,10 @@ Page({
       wx.showModal({title:'加入失败',content:message==='LAB_NOT_FOUND'?'没有找到这个课题组，请检查加入码。':message,showCancel:false})
     }finally{wx.hideLoading()}
   },
-  openLab(e){wx.navigateTo({url:`/pages/lab/lab?id=${encodeURIComponent(e.currentTarget.dataset.id||'')}`})}
+  openLab(e){wx.navigateTo({url:`/pages/lab/lab?id=${encodeURIComponent(e.currentTarget.dataset.id||'')}`})},
+  openHelp(e){
+    const item=this.data.myHelp.find(x=>x.helpCaseId===e.currentTarget.dataset.id)
+    if(!item)return
+    wx.navigateTo({url:`/pages/help-case/help-case?id=${encodeURIComponent(item.helpCaseId)}&token=${encodeURIComponent(item.shareToken||'')}`})
+  }
 })
