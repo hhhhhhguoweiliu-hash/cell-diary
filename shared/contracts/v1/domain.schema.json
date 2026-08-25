@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://microdiary.example/contracts/v1/domain.schema.json",
+  "title": "Micro Diary Domain Contract v1",
+  "type": "object",
+  "required": ["contractVersion", "entities"],
+  "properties": {
+    "contractVersion": { "const": "1.0.0" },
+    "entities": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/User" },
+          { "$ref": "#/$defs/AuthIdentity" },
+          { "$ref": "#/$defs/Lab" },
+          { "$ref": "#/$defs/LabMember" },
+          { "$ref": "#/$defs/Cell" },
+          { "$ref": "#/$defs/Record" },
+          { "$ref": "#/$defs/HelpCase" },
+          { "$ref": "#/$defs/HelpResponse" },
+          { "$ref": "#/$defs/HelpOutcome" },
+          { "$ref": "#/$defs/Protocol" },
+          { "$ref": "#/$defs/ProtocolVersion" },
+          { "$ref": "#/$defs/ProtocolExecution" },
+          { "$ref": "#/$defs/Outcome" },
+          { "$ref": "#/$defs/ShareGrant" }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "EpochMillis": { "type": "integer", "minimum": 0 },
+    "Visibility": { "enum": ["private", "members", "lab", "public"] },
+    "EntityBase": {
+      "type": "object",
+      "required": ["id", "schemaVersion", "createdAt", "updatedAt", "revision"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "schemaVersion": { "type": "integer", "minimum": 1 },
+        "createdAt": { "$ref": "#/$defs/EpochMillis" },
+        "updatedAt": { "$ref": "#/$defs/EpochMillis" },
+        "revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "AccessScope": {
+      "type": "object",
+      "required": ["visibility", "allowedUserIds", "allowedLabIds"],
+      "properties": {
+        "visibility": { "$ref": "#/$defs/Visibility" },
+        "allowedUserIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true },
+        "allowedLabIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true }
+      }
+    },
+    "User": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "displayName", "status"],
+          "properties": {
+            "entityType": { "const": "user" },
+            "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "avatarUrl": { "type": "string", "maxLength": 2000 },
+            "status": { "enum": ["active", "disabled"] }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "AuthIdentity": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "userId", "provider", "subject"],
+          "properties": {
+            "entityType": { "const": "auth_identity" },
+            "userId": { "$ref": "#/$defs/Id" },
+            "provider": { "enum": ["wechat-mini", "wechat-web", "apple", "development"] },
+            "subject": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "unionId": { "type": "string", "maxLength": 500 },
+            "verifiedAt": { "$ref": "#/$defs/EpochMillis" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Lab": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "name", "ownerUserId"],
+          "properties": {
+            "entityType": { "const": "lab" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "joinCode": { "type": "string", "pattern": "^[0-9]{6}$" },
+            "joinCodeExpiresAt": { "$ref": "#/$defs/EpochMillis" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "LabMember": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "labId", "userId", "displayName", "role", "joinedAt"],
+          "properties": {
+            "entityType": { "const": "lab_member" },
+            "labId": { "$ref": "#/$defs/Id" },
+            "userId": { "$ref": "#/$defs/Id" },
+            "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "role": { "enum": ["owner", "admin", "mentor", "member"] },
+            "joinedAt": { "$ref": "#/$defs/EpochMillis" },
+            "leftAt": { "$ref": "#/$defs/EpochMillis" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "MediaAsset": {
+      "type": "object",
+      "required": ["id", "ownerUserId", "kind", "storage", "createdAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "ownerUserId": { "$ref": "#/$defs/Id" },
+        "kind": { "enum": ["microscope_image", "poster", "attachment"] },
+        "storage": { "enum": ["local", "cloud"] },
+        "localReference": { "type": "string", "maxLength": 2000 },
+        "cloudFileId": { "type": "string", "maxLength": 2000 },
+        "downloadUrl": { "type": "string", "maxLength": 4000 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "favorite": { "type": "boolean" },
+        "byteSize": { "type": "integer", "minimum": 0 },
+        "createdAt": { "$ref": "#/$defs/EpochMillis" }
+      },
+      "additionalProperties": false
+    },
+    "Cell": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        { "$ref": "#/$defs/AccessScope" },
+        {
+          "type": "object",
+          "required": ["entityType", "ownerUserId", "name", "archived"],
+          "properties": {
+            "entityType": { "const": "cell" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "alias": { "type": "string", "maxLength": 160 },
+            "passage": { "type": "string", "maxLength": 40 },
+            "vessel": { "type": "string", "maxLength": 120 },
+            "condition": { "type": "string", "maxLength": 300 },
+            "medium": { "type": "string", "maxLength": 300 },
+            "experimentGroup": { "type": "string", "maxLength": 300 },
+            "startedAt": { "type": "string", "maxLength": 40 },
+            "note": { "type": "string", "maxLength": 2000 },
+            "archived": { "type": "boolean" },
+            "nextActionType": { "type": "string", "maxLength": 120 },
+            "nextActionDate": { "type": "string", "maxLength": 40 },
+            "lastConfluence": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "lastScore": { "enum": ["", "good", "watch", "bad"] },
+            "lastRecordAt": { "$ref": "#/$defs/EpochMillis" },
+            "acquisitionSource": { "type": "string", "maxLength": 120 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Record": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        { "$ref": "#/$defs/AccessScope" },
+        {
+          "type": "object",
+          "required": ["entityType", "ownerUserId", "cellId", "observedAt", "confluence", "media"],
+          "properties": {
+            "entityType": { "const": "record" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "cellId": { "$ref": "#/$defs/Id" },
+            "cellName": { "type": "string", "maxLength": 160 },
+            "observedAt": { "$ref": "#/$defs/EpochMillis" },
+            "passage": { "type": "string", "maxLength": 40 },
+            "condition": { "type": "string", "maxLength": 300 },
+            "experimentGroup": { "type": "string", "maxLength": 300 },
+            "tags": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "uniqueItems": true, "maxItems": 24 },
+            "isKey": { "type": "boolean" },
+            "confluence": { "type": "number", "minimum": 0, "maximum": 100 },
+            "morphology": { "type": "string", "maxLength": 500 },
+            "medium": { "type": "string", "maxLength": 300 },
+            "operation": { "type": "string", "maxLength": 160 },
+            "score": { "enum": ["good", "watch", "bad", "unknown"] },
+            "contamination": { "type": "boolean" },
+            "detachment": { "type": "boolean" },
+            "note": { "type": "string", "maxLength": 3000 },
+            "media": { "type": "array", "items": { "$ref": "#/$defs/MediaAsset" }, "maxItems": 30 },
+            "nextActionType": { "type": "string", "maxLength": 120 },
+            "nextActionDate": { "type": "string", "maxLength": 40 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "HelpContextSnapshot": {
+      "type": "object",
+      "required": ["cellName"],
+      "properties": {
+        "cellName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "passage": { "type": "string", "maxLength": 40 },
+        "cultureDay": { "type": "integer", "minimum": 0 },
+        "condition": { "type": "string", "maxLength": 300 },
+        "confluence": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "operation": { "type": "string", "maxLength": 160 },
+        "morphology": { "type": "string", "maxLength": 500 },
+        "previousRecordId": { "$ref": "#/$defs/Id" },
+        "currentRecordId": { "$ref": "#/$defs/Id" },
+        "media": { "type": "array", "items": { "$ref": "#/$defs/MediaAsset" }, "maxItems": 12 }
+      },
+      "additionalProperties": false
+    },
+    "HelpCase": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        { "$ref": "#/$defs/AccessScope" },
+        {
+          "type": "object",
+          "required": ["entityType", "ownerUserId", "question", "context", "status", "feedbackCount"],
+          "properties": {
+            "entityType": { "const": "help_case" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "labId": { "$ref": "#/$defs/Id" },
+            "originCellId": { "$ref": "#/$defs/Id" },
+            "originRecordId": { "$ref": "#/$defs/Id" },
+            "question": { "type": "string", "minLength": 1, "maxLength": 1200 },
+            "context": { "$ref": "#/$defs/HelpContextSnapshot" },
+            "status": { "enum": ["open", "resolved", "closed"] },
+            "feedbackCount": { "type": "integer", "minimum": 0 },
+            "resolvedAt": { "$ref": "#/$defs/EpochMillis" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "HelpResponse": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "helpCaseId", "responderUserId", "judgment", "suggestions", "note"],
+          "properties": {
+            "entityType": { "const": "help_response" },
+            "helpCaseId": { "$ref": "#/$defs/Id" },
+            "responderUserId": { "$ref": "#/$defs/Id" },
+            "displayName": { "type": "string", "maxLength": 80 },
+            "judgment": { "enum": ["normal", "watch", "abnormal", "unclear"] },
+            "suggestions": { "type": "array", "items": { "type": "string", "maxLength": 200 }, "uniqueItems": true, "maxItems": 12 },
+            "note": { "type": "string", "maxLength": 2000 },
+            "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "HelpOutcome": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "helpCaseId", "ownerUserId", "result", "actualAction"],
+          "properties": {
+            "entityType": { "const": "help_outcome" },
+            "helpCaseId": { "$ref": "#/$defs/Id" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "result": { "enum": ["recovered", "improved", "unchanged", "worse", "contamination", "other", "unknown"] },
+            "actualAction": { "type": "string", "maxLength": 2000 },
+            "note": { "type": "string", "maxLength": 3000 },
+            "followUpRecordId": { "$ref": "#/$defs/Id" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Protocol": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        { "$ref": "#/$defs/AccessScope" },
+        {
+          "type": "object",
+          "required": ["entityType", "ownerUserId", "title", "status"],
+          "properties": {
+            "entityType": { "const": "protocol" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "labId": { "$ref": "#/$defs/Id" },
+            "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "summary": { "type": "string", "maxLength": 4000 },
+            "cellLine": { "type": "string", "maxLength": 160 },
+            "status": { "enum": ["draft", "published", "archived"] },
+            "currentVersionId": { "$ref": "#/$defs/Id" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ProtocolStep": {
+      "type": "object",
+      "required": ["id", "order", "title", "instruction"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "order": { "type": "integer", "minimum": 0 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "instruction": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "expectedDurationMinutes": { "type": "number", "minimum": 0 },
+        "caution": { "type": "string", "maxLength": 2000 }
+      },
+      "additionalProperties": false
+    },
+    "ProtocolVersion": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "protocolId", "authorUserId", "version", "steps"],
+          "properties": {
+            "entityType": { "const": "protocol_version" },
+            "protocolId": { "$ref": "#/$defs/Id" },
+            "authorUserId": { "$ref": "#/$defs/Id" },
+            "version": { "type": "integer", "minimum": 1 },
+            "changeNote": { "type": "string", "maxLength": 2000 },
+            "forkedFromVersionId": { "$ref": "#/$defs/Id" },
+            "steps": { "type": "array", "items": { "$ref": "#/$defs/ProtocolStep" }, "minItems": 1 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ProtocolExecution": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "protocolId", "protocolVersionId", "ownerUserId", "status", "recordIds", "modifications"],
+          "properties": {
+            "entityType": { "const": "protocol_execution" },
+            "protocolId": { "$ref": "#/$defs/Id" },
+            "protocolVersionId": { "$ref": "#/$defs/Id" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "cellId": { "$ref": "#/$defs/Id" },
+            "status": { "enum": ["planned", "running", "completed", "abandoned"] },
+            "startedAt": { "$ref": "#/$defs/EpochMillis" },
+            "completedAt": { "$ref": "#/$defs/EpochMillis" },
+            "recordIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true },
+            "modifications": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 100 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Outcome": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "protocolExecutionId", "ownerUserId", "result"],
+          "properties": {
+            "entityType": { "const": "outcome" },
+            "protocolExecutionId": { "$ref": "#/$defs/Id" },
+            "ownerUserId": { "$ref": "#/$defs/Id" },
+            "result": { "enum": ["successful", "partial", "failed", "unknown"] },
+            "summary": { "type": "string", "maxLength": 4000 },
+            "evidenceRecordIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true },
+            "completedAt": { "$ref": "#/$defs/EpochMillis" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ShareGrant": {
+      "allOf": [
+        { "$ref": "#/$defs/EntityBase" },
+        {
+          "type": "object",
+          "required": ["entityType", "resourceType", "resourceId", "tokenHash", "createdByUserId"],
+          "properties": {
+            "entityType": { "const": "share_grant" },
+            "resourceType": { "enum": ["diary", "cell", "help_case", "protocol"] },
+            "resourceId": { "$ref": "#/$defs/Id" },
+            "tokenHash": { "type": "string", "minLength": 32, "maxLength": 256 },
+            "createdByUserId": { "$ref": "#/$defs/Id" },
+            "expiresAt": { "$ref": "#/$defs/EpochMillis" },
+            "revokedAt": { "$ref": "#/$defs/EpochMillis" },
+            "allowedFields": { "type": "array", "items": { "type": "string", "maxLength": 160 }, "uniqueItems": true }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
