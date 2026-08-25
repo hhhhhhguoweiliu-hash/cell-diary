@@ -15,10 +15,16 @@
       <view class="shared-copy">{{sharedMeta.summary || '朋友分享了一段真实培养记录。'}}</view>
     </view>
 
+    <view wx:if="{{sharedMeta.mode==='help' && sharedMeta.helpCaseId}}" class="card help-reply-card">
+      <view class="section-title">这不是只让你“看一眼”</view>
+      <view class="small muted">你的判断和建议可以直接留在这条真实 Cell 问题上。之后提问者会补充“后来怎么样了”，让这次回答以后还能帮助别人。</view>
+      <button class="btn-primary shared-cta" bindtap="openSharedHelp">给出判断和建议</button>
+    </view>
+
     <view class="card shared-cta-card">
       <view class="section-title">你也在养 {{sharedMeta.cellName || '这种细胞'}}？</view>
       <view class="small muted">不用重新研究怎么记。直接建立自己的这一批，从第一张显微图开始往后记录。</view>
-      <button class="btn-primary shared-cta" bindtap="startMyCell">我也养这个</button>
+      <button class="btn-ghost shared-cta" bindtap="startMyCell">我也养这个</button>
       <view class="small muted shared-foot">打开后会自动预填细胞名称，其余条件仍由你自己确认。</view>
     </view>
   </block>
@@ -40,11 +46,18 @@
 
     <view wx:if="{{mode==='help'}}" class="card control-card">
       <view class="section-title">你想问别人什么？</view>
-      <view class="small muted">先选一句常用问题，也可以改成你自己的话。</view>
+      <view class="small muted">先选一句常用问题，也可以改成你自己的话。系统会把当时的 Cell 上下文一起保存，避免别人反复追问背景。</view>
       <view class="question-chips">
         <view wx:for="{{questionPresets}}" wx:key="*this" class="question-chip {{question===item?'active':''}}" data-value="{{item}}" bindtap="selectQuestion">{{item}}</view>
       </view>
       <textarea class="question-input" maxlength="80" value="{{question}}" bindinput="onQuestionInput" bindblur="onQuestionBlur" placeholder="例如：传代后 24 小时变成这样正常吗？" />
+
+      <view class="help-case-status {{helpCaseId?'ready':''}}">{{helpCaseStatus || '正在准备可回复的问题…'}}</view>
+      <view class="help-actions">
+        <button class="btn-ghost" bindtap="publishToLab">发布到课题组</button>
+        <button wx:if="{{helpCaseId}}" class="btn-ghost" bindtap="openMyHelpCase">查看问题与回复</button>
+      </view>
+      <view wx:if="{{labPublishStatus}}" class="lab-published">{{labPublishStatus}}</view>
     </view>
 
     <view wx:if="{{mode==='compare'}}" class="card control-card">
@@ -56,7 +69,7 @@
         </picker>
         <view class="compare-arrow">→</view>
         <picker mode="selector" range="{{compareOptions}}" value="{{compareToIndex}}" bindchange="onCompareToChange">
-          <view class="compare-picker"><text>后</text><view>{{compareOptions[compareToIndex] || '暂无记录'}}</view></view>
+          <view class="compare-picker"><text>后</text><view>{{compareOptions[compareToIndex] || '暂无记录'}}</view></picker>
         </picker>
       </view>
     </view>
@@ -64,9 +77,9 @@
     <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
 
     <view class="card channel-card">
-      <view class="channel-head"><view><view class="section-title">微信好友 / 实验室群</view><view class="small muted">发的是可点击的小程序卡片。别人点开后可以直接看到这份分享，并点「我也养这个」开始自己的记录。</view></view><view class="channel-badge">回流</view></view>
+      <view class="channel-head"><view><view class="section-title">微信好友 / 实验室群</view><view class="small muted">发的是可点击的小程序卡片。{{mode==='help'?'对方点开后能直接评价和给建议；':'别人点开后可以直接看到这份分享。'}}</view></view><view class="channel-badge">回流</view></view>
       <view class="cloud-status">{{cloudStatus}}</view>
-      <button class="btn-primary" open-type="share">发到微信</button>
+      <button class="btn-primary" open-type="share" disabled="{{mode==='help' && !helpCaseId}}">{{mode==='help'?'发到微信 · 邀请别人帮看':'发到微信'}}</button>
     </view>
 
     <view class="card channel-card">
@@ -75,6 +88,6 @@
       <button class="btn-ghost copy" bindtap="copyText">复制配套文字</button>
     </view>
 
-    <view class="privacy-note small muted">只会分享当前生成的卡片内容。你的本地原始记录、未选择的显微图片和其他批次不会自动公开。</view>
+    <view class="privacy-note small muted">普通成长/对比只分享当前生成卡片。使用「找人看看」时，会额外保存这次求助的结构化上下文和后续反馈，用于形成可复用案例；你的其他本地记录和未选择图片不会自动公开。</view>
   </block>
 </view>
