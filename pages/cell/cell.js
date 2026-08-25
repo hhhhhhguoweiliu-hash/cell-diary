@@ -1,16 +1,18 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
-const cultureAssistant=require('../../utils/culture-assistant')
 const experimentSummary=require('../../utils/experiment-summary')
+
+// Mini-program release policy: AI/assistant features are disabled here.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{id:'',cell:null,records:[],trend:[],due:null,assistant:null,photos:[],tagSummary:[],keyCount:0,favoriteCount:0,summary:null},
+  data:{id:'',cell:null,records:[],trend:[],due:null,photos:[],tagSummary:[],keyCount:0,favoriteCount:0,summary:null,lifecycle:null},
   onLoad(options){this.setData({id:options.id||''})},
   onShow(){this.load()},
   load(){
     const cell=storage.getCell(this.data.id)
     if(!cell){wx.showToast({title:'细胞档案不存在',icon:'none'});return}
     const sourceRecords=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)
+    const chronological=sourceRecords.slice().sort((a,b)=>a.createdAt-b.createdAt)
     const records=sourceRecords.map((r,i)=>Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${sourceRecords.length-i}`,scoreText:scoreText[r.score]||'未评级'}))
     const due=fmt.dateStatus(cell.nextActionDate)
     const trend=records.slice(0,6).reverse().map(r=>({id:r.id,date:fmt.shortDate(r.createdAt),value:Number(r.confluence||0),height:Math.max(10,Number(r.confluence||0))}))
@@ -22,9 +24,18 @@ Page({
     const keyCount=sourceRecords.filter(r=>r.isKey).length
     const favoriteCount=photos.filter(p=>p.favorite).length
     const viewCell=Object.assign({},cell,{displayName:cell.alias||cell.name,ageDays:cell.startedAt?fmt.daysBetween(cell.startedAt)+1:'-',dueText:cell.nextActionType?`${cell.nextActionType} · ${due.text}`:due.text})
-    const assistant=cultureAssistant.analyze(viewCell,sourceRecords,due)
     const summary=experimentSummary.buildSummary(viewCell,sourceRecords)
-    this.setData({cell:viewCell,records,trend,due,assistant,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary})
+    const firstRecord=chronological[0]||null
+    const lifecycle={
+      startedAtText:cell.startedAt||fmt.formatDate(cell.createdAt),
+      firstRecordText:firstRecord?fmt.formatDate(firstRecord.createdAt):'还没有记录',
+      recordCount:sourceRecords.length,
+      photoCount:photos.length,
+      passageCount:sourceRecords.filter(r=>r.operation==='传代').length,
+      keyEventCount:sourceRecords.filter(r=>r.isKey||(['传代','冻存','复苏','加药','转染'].includes(r.operation))).length,
+      currentPassage:cell.passage||'-'
+    }
+    this.setData({cell:viewCell,records,trend,due,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary,lifecycle})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
@@ -34,6 +45,6 @@ Page({
   growth(){wx.navigateTo({url:`/pages/growth/growth?cellId=${this.data.id}`})},
   shareCard(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}`})},
   archive(){
-    wx.showModal({title:'结束这批培养？',content:'归档后不会出现在首页，但历史记录会保留。',confirmText:'归档',success:r=>{if(r.confirm){storage.archiveCell(this.data.id,true);wx.navigateBack()}}})
+    wx.showModal({title:'结束这批培养？',content:'归档后不会出现在首页，但这批细胞从开始到结束的全部时间线都会保留。',confirmText:'归档',success:r=>{if(r.confirm){storage.archiveCell(this.data.id,true);wx.navigateBack()}}})
   }
 })
