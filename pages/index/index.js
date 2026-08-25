@@ -1,11 +1,12 @@
 const storage = require('../../utils/storage')
 const fmt = require('../../utils/format')
 const demo = require('../../utils/demo')
-const aiReport = require('../../utils/ai-report')
 
+// Mini-program release policy: AI entry points are disabled.
+// AI capabilities are reserved for future Web/App clients.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
-  data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],focusList:[],hasDemo:false,aiObservation:''},
+  data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],focusList:[],hasDemo:false},
   onShow(){this.load()},
   load(){
     const cells=storage.getCells().filter(c=>!c.archived)
@@ -32,8 +33,7 @@ Page({
     })
 
     const stats={cells:view.length,today:records.filter(r=>fmt.formatDate(r.createdAt)===today).length,due:view.filter(c=>c.due).length,alerts:view.filter(c=>c.lastScore==='bad'||c.lastScore==='watch').length}
-    const aiObservation = aiReport.generateGrowthReport(records.slice(0,10))
-    this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,focusList,hasDemo:view.some(c=>c.isDemo),aiObservation})
+    this.setData({todayLabel:fmt.todayLabel(),stats,cells:view,focusList,hasDemo:view.some(c=>c.isDemo)})
   },
   createCell(){wx.navigateTo({url:'/pages/cell-add/cell-add'})},
   loadDemo(){
@@ -43,20 +43,7 @@ Page({
   },
   openCell(e){wx.navigateTo({url:`/pages/cell/cell?id=${e.currentTarget.dataset.id}`})},
   quickRecord(e){wx.navigateTo({url:`/pages/add/add?cellId=${e.currentTarget.dataset.id}`})},
-  goVisionAI(){
-    const cells=this.data.cells||[]
-    if(!cells.length){
-      wx.showModal({title:'先选择一批细胞',content:'AI 看图会把结果和对应培养批次一起保存，所以需要先建立一个细胞档案。',confirmText:'去建档',success:r=>{if(r.confirm)this.createCell()}})
-      return
-    }
-    const choices=cells.slice(0,6)
-    wx.showActionSheet({
-      itemList:choices.map(c=>`${c.displayName}${c.passage?` · P${c.passage}`:''}`),
-      success:r=>{const cell=choices[r.tapIndex];if(cell)wx.navigateTo({url:`/pages/add/add?cellId=${cell.id}`})}
-    })
-  },
   goSearch(){wx.navigateTo({url:'/pages/search/search'})},
   goStats(){wx.navigateTo({url:'/pages/stats/stats'})},
-  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
-  goAI(){wx.navigateTo({url:'/pages/ai-assistant/ai-assistant'})}
+  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})}
 })
