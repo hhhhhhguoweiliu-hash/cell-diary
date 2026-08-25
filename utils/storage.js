@@ -50,6 +50,7 @@ function createCell(form) {
     id:uid('cell'), name:(form.name||'').trim(), alias:(form.alias||'').trim(), passage:form.passage||'', vessel:form.vessel||'',
     condition:form.condition||'', medium:(form.medium||'').trim(), experimentGroup:(form.experimentGroup||'').trim(), startedAt:form.startedAt||'', nextActionType:form.nextActionType||'',
     nextActionDate:form.nextActionDate||'', note:(form.note||'').trim(), archived:false, lastConfluence:null, lastScore:'', lastRecordAt:0,
+    acquisitionSource:String(form.acquisitionSource||''), acquisitionAt:form.acquisitionSource?now:0,
     createdAt:now, updatedAt:now
   }
   return addCell(cell)
