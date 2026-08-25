@@ -1,75 +1,27 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG · v1.1</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 尽量 10 秒记完</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v1.1</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 今天只记录发生变化的部分</view></view>
 
-  <view wx:if="{{latestRecord}}" class="last-card card"><view class="last-copy"><view class="small muted">上次 {{latestRecord.dateText}}</view><view class="last-summary">汇合 {{latestRecord.confluence}}% · {{latestRecord.morphology||'未记形态'}} · {{latestRecord.scoreText}}</view></view><button class="reuse-btn" bindtap="reuseLast">沿用状态</button></view>
+  <view wx:if="{{latestRecord}}" class="last-card card"><view class="last-copy"><view class="small muted">已自动沿用上次基础信息 · {{latestRecord.dateText}}</view><view class="last-summary">上次：汇合 {{latestRecord.confluence}}% · {{latestRecord.morphology||'未记形态'}} · {{latestRecord.scoreText}}</view></view><button class="reuse-btn" bindtap="reuseLast">重新沿用</button></view>
 
   <view class="card form-card">
-    <view class="grid2 grid-basic"><view class="field"><view class="label">代次</view><input class="input" type="number" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value">{{form.condition || '请选择'}}</view></picker></view></view>
+    <view class="grid2 grid-basic"><view class="field"><view class="label">代次</view><input class="input" type="number" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value">{{customConditionVisible?'其他 / 自定义':(form.condition || '请选择')}}</view></picker></view></view>
+    <view wx:if="{{customConditionVisible}}" class="field"><view class="label">自定义培养条件</view><input class="input" placeholder="直接输入你的条件，例如 1% O₂、低血清、特定药物处理" value="{{form.condition}}" bindinput="onCustomConditionInput" /></view>
     <view class="field"><view class="label-row"><view class="label">汇合度</view><view class="confluence">{{form.confluence}}%</view></view><slider min="0" max="100" step="5" value="{{form.confluence}}" activeColor="#245C45" block-color="#245C45" bindchange="onConfluenceChange" /></view>
     <view class="field"><view class="label">今天做了什么</view><view class="operation-chips"><view wx:for="{{quickOperations}}" wx:key="*this" class="op-chip {{form.operation===item?'selected':''}}" data-value="{{item}}" bindtap="selectOperation">{{item}}</view></view><picker mode="selector" range="{{operations}}" bindchange="onOperationChange"><view class="more-operation">更多操作 · 当前：{{form.operation}}</view></picker></view>
     <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
     <view class="field"><view class="label">培养基</view><input class="input" placeholder="例如 DMEM/F12 + 10% FBS" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
 
-  <view class="card form-card experiment-card"><view class="section-title">实验标记</view><view class="small muted experiment-hint">给这条记录加上实验语义，后面回看图片和时间轴时更容易定位关键节点。</view><view class="field experiment-group-field"><view class="label">实验分组</view><input class="input" placeholder="例如 常氧对照、缺氧+cRGD" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view><view class="label">记录标签</view><view class="operation-chips tag-chips"><view wx:for="{{recordTags}}" wx:key="label" class="op-chip {{item.selected?'selected':''}}" data-index="{{index}}" bindtap="toggleTag">{{item.label}}</view></view><view class="switch-row key-switch"><view><view>标记为关键记录</view><view class="small muted">关键记录里的显微图片会在详情页显示星标</view></view><switch color="#245C45" checked="{{form.isKey}}" data-key="isKey" bindchange="onSwitch" /></view></view>
+  <view class="card form-card experiment-card"><view class="section-title">实验标记</view><view class="small muted experiment-hint">基础条件已沿用；只在本次发生变化时修改。这样同一批细胞可以从建档一直记录到传代、处理或归档。</view><view class="field experiment-group-field"><view class="label">实验分组</view><input class="input" placeholder="例如 正常对照、阴性对照、缺氧+cRGD" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view><view class="label">记录标签</view><view class="operation-chips tag-chips"><view wx:for="{{recordTags}}" wx:key="label" class="op-chip {{item.selected?'selected':''}}" data-index="{{index}}" bindtap="toggleTag">{{item.label}}</view></view><view class="switch-row key-switch"><view><view>标记为关键记录</view><view class="small muted">用于快速找到重要节点</view></view><switch color="#245C45" checked="{{form.isKey}}" data-key="isKey" bindchange="onSwitch" /></view></view>
 
   <view class="card form-card"><view class="label">总体状态</view><view class="score-grid"><view class="score-option {{form.score==='good'?'selected good':''}}" data-value="good" bindtap="selectScore"><text>●</text><view>良好</view></view><view class="score-option {{form.score==='watch'?'selected watch':''}}" data-value="watch" bindtap="selectScore"><text>●</text><view>观察</view></view><view class="score-option {{form.score==='bad'?'selected bad':''}}" data-value="bad" bindtap="selectScore"><text>●</text><view>异常</view></view></view><view class="switch-row"><view><view>疑似污染</view><view class="small muted">颗粒、菌丝、培养液异常等</view></view><switch color="#B44A52" checked="{{form.contamination}}" data-key="contamination" bindchange="onSwitch" /></view><view class="switch-row"><view><view>脱落 / 死细胞增多</view><view class="small muted">用于快速筛选异常</view></view><switch color="#B44A52" checked="{{form.detachment}}" data-key="detachment" bindchange="onSwitch" /></view></view>
 
   <view class="card form-card">
-    <view class="label-row"><view><view class="label">显微图片</view><view class="small muted">最多 4 张 · 点图片上的“AI看图”进行辅助观察</view></view><view class="ai-beta">AI VISION</view></view>
-    <view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="ai-image-btn" data-index="{{index}}" catchtap="analyzeImage">✨ AI看图</view><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view>
-
-    <view wx:if="{{aiVision.loading}}" class="ai-vision-loading"><view class="ai-pulse"></view><view><view class="ai-loading-title">AI 正在观察第 {{aiVision.imageIndex+1}} 张图片</view><view class="small muted">先提取可见事实，再结合当前细胞上下文做谨慎整理……</view></view></view>
-
-    <view wx:if="{{aiVision.error}}" class="ai-vision-error">
-      <view class="ai-error-title">⚠️ {{aiVision.error}}</view>
-      <view class="ai-error-copy">{{aiVision.errorDetail}}</view>
-      <button class="ai-error-btn" bindtap="copyAIError">复制错误信息</button>
-    </view>
-
-    <view wx:if="{{aiVision.result}}" class="ai-vision-result">
-      <view class="ai-result-head"><view><view class="ai-result-eyebrow">AI 显微观察 · 第 {{aiVision.imageIndex+1}} 张</view><view class="ai-result-title">先看事实，再看推测</view></view><view class="ai-beta">v0.3</view></view>
-
-      <view class="ai-section-block">
-        <view class="ai-section-label">看到什么</view>
-        <view wx:if="{{aiVision.view.visibleFacts.length}}" class="ai-facts"><view wx:for="{{aiVision.view.visibleFacts}}" wx:key="*this" class="ai-fact">• {{item}}</view></view>
-        <view wx:else class="small muted">当前图片可见信息不足。</view>
-      </view>
-
-      <view class="ai-metrics">
-        <view><text class="ai-metric-value">{{aiVision.view.confluenceRange||'—'}}</text><text class="ai-metric-label">汇合度视觉估计</text><text wx:if="{{aiVision.view.confluenceConfidence}}" class="ai-confidence">置信度 {{aiVision.view.confluenceConfidence}}</text></view>
-        <view><text class="ai-metric-value ai-text-value">{{aiVision.view.morphologyDescription||'信息不足'}}</text><text class="ai-metric-label">形态观察</text><text wx:if="{{aiVision.view.morphologyConfidence}}" class="ai-confidence">置信度 {{aiVision.view.morphologyConfidence}}</text></view>
-      </view>
-
-      <view wx:if="{{aiVision.view.distribution}}" class="ai-line"><text>分布：</text>{{aiVision.view.distribution}}</view>
-
-      <view wx:if="{{aiVision.view.possibleTrend}}" class="ai-interpretation">
-        <view class="ai-section-label">可能趋势 · 推测</view>
-        <view class="ai-interpretation-copy">{{aiVision.view.possibleTrend}}</view>
-      </view>
-
-      <view wx:if="{{aiVision.view.needsReview.length}}" class="ai-attention"><view class="ai-section-label">需要人工确认</view><view wx:for="{{aiVision.view.needsReview}}" wx:key="*this" class="ai-point">• {{item}}</view></view>
-      <view wx:if="{{aiVision.view.limitation}}" class="ai-limit">局限：{{aiVision.view.limitation}}</view>
-
-      <view class="ai-actions"><button class="btn-primary ai-apply" bindtap="applyAIObservation">填入记录</button><button class="ai-feedback {{aiVision.feedback==='accurate'?'selected':''}}" data-value="accurate" bindtap="setAIFeedback">👍 基本准确</button><button class="ai-feedback {{aiVision.feedback==='inaccurate'?'selected':''}}" data-value="inaccurate" bindtap="setAIFeedback">✏️ 修正</button></view>
-
-      <view wx:if="{{aiCorrection.visible}}" class="ai-correction-panel">
-        <view class="ai-correction-title">告诉显微日记哪里需要改</view>
-        <view class="small muted">这份修正会和 AI 原始判断一起保存，用于后续优化。</view>
-        <view class="correction-reasons"><view wx:for="{{correctionReasonOptions}}" wx:key="label" class="correction-chip {{item.selected?'selected':''}}" data-index="{{index}}" bindtap="toggleCorrectionReason">{{item.label}}</view></view>
-        <view class="correction-grid"><view><view class="small muted">我的汇合度判断（%）</view><input class="input correction-input" type="number" value="{{aiCorrection.confluence}}" data-key="confluence" bindinput="onAICorrectionInput" /></view><view><view class="small muted">我的形态判断</view><input class="input correction-input" value="{{aiCorrection.morphology}}" data-key="morphology" bindinput="onAICorrectionInput" /></view></view>
-        <textarea class="textarea correction-note" maxlength="300" placeholder="可选：哪里判断得不对，或你看到了什么？" value="{{aiCorrection.note}}" data-key="note" bindinput="onAICorrectionInput" />
-        <view class="correction-actions"><button class="btn-primary" bindtap="saveAICorrection">保存修正</button><button class="btn-ghost" bindtap="cancelAICorrection">稍后再说</button></view>
-      </view>
-
-      <button class="ai-detail-feedback" open-type="feedback">还有其他问题？告诉我们</button>
-      <view class="ai-disclaimer">AI 只做显微图片辅助观察；汇合度是视觉估计，不是自动图像定量，不替代人工判断、污染检测或实验室 SOP。</view>
-      <view class="small muted ai-provider">{{aiVision.providerText}}</view>
-    </view>
-
+    <view class="label-row"><view><view class="label">显微图片</view><view class="small muted">最多 4 张 · 拍下今天的样子，后续自动汇入成长时间线</view></view></view>
+    <view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view>
     <view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写今天值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
   </view>
 
-  <view class="card form-card reminder-card"><view class="label-row"><view class="section-title">安排下一步</view><view class="clear-reminder" bindtap="clearReminder">清除</view></view><view class="small muted reminder-hint">先选事项，再点一个常用日期；也可以用下面的选择器精确设置。</view><view class="operation-chips next-action-chips"><view wx:for="{{quickNextActions}}" wx:key="*this" class="op-chip {{form.nextActionType===item?'selected':''}}" data-value="{{item}}" bindtap="selectNextAction">{{item}}</view></view><view class="quick-days"><view wx:for="{{quickDays}}" wx:key="days" class="day-chip" data-days="{{item.days}}" bindtap="setQuickDate">{{item.label}}</view></view><view class="grid2 next-grid"><view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置事项'}}</view></picker></view><view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view></view><view wx:if="{{form.nextActionType || form.nextActionDate}}" class="reminder-preview">下一步：{{form.nextActionType||'未选事项'}} · {{form.nextActionDate||'未选日期'}}</view></view>
-  <button class="btn-primary save-btn" bindtap="save">保存并返回</button><view class="save-hint small muted">保存后直接回到上一页，详情可在时间轴里随时查看。</view>
+  <view class="card form-card reminder-card"><view class="label-row"><view class="section-title">安排下一步</view><view class="clear-reminder" bindtap="clearReminder">清除</view></view><view class="small muted reminder-hint">先选事项，再点一个常用日期；也可以精确设置。</view><view class="operation-chips next-action-chips"><view wx:for="{{quickNextActions}}" wx:key="*this" class="op-chip {{form.nextActionType===item?'selected':''}}" data-value="{{item}}" bindtap="selectNextAction">{{item}}</view></view><view class="quick-days"><view wx:for="{{quickDays}}" wx:key="days" class="day-chip" data-days="{{item.days}}" bindtap="setQuickDate">{{item.label}}</view></view><view class="grid2 next-grid"><view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置事项'}}</view></picker></view><view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view></view><view wx:if="{{form.nextActionType || form.nextActionDate}}" class="reminder-preview">下一步：{{form.nextActionType||'未选事项'}} · {{form.nextActionDate||'未选日期'}}</view></view>
+  <button class="btn-primary save-btn" bindtap="save">保存今天，继续这批细胞的一生</button><view class="save-hint small muted">下一次打开时会自动沿用基础信息，只需要改发生变化的部分。</view>
 </view>
