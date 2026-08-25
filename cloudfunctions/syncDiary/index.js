@@ -230,6 +230,18 @@ async function assignHelpCaseToLab(owner,event){
   await db.collection(HELP_CASES).doc(helpDocId(helpCaseId)).update({data:{labId,visibility:'lab',authorDisplayName:member.displayName||caseData.authorDisplayName||'一位同学',updatedAt:db.serverDate()}})
   return {helpCaseId,labId}
 }
+async function updateHelpCase(owner,event){
+  const helpCaseId=clean(event.helpCaseId,160),caseData=await getHelpRaw(helpCaseId)
+  if(!caseData)throw new Error('HELP_CASE_NOT_FOUND')
+  if(caseData.ownerOpenId!==owner)throw new Error('HELP_OWNER_REQUIRED')
+  if(caseData.status==='resolved')throw new Error('HELP_CASE_RESOLVED')
+  const patch={updatedAt:db.serverDate()}
+  if(event.question!==undefined){const q=clean(event.question,300);if(q)patch.question=q}
+  if(event.context)patch.context=safeHelpContext(event)
+  if(event.posterFileID!==undefined)patch.posterFileID=clean(event.posterFileID,1000)
+  await db.collection(HELP_CASES).doc(helpDocId(helpCaseId)).update({data:patch})
+  return {helpCaseId,status:'open'}
+}
 async function updateHelpPoster(owner,event){
   const helpCaseId=clean(event.helpCaseId,160),posterFileID=clean(event.posterFileID,1000),caseData=await getHelpRaw(helpCaseId)
   if(!caseData)throw new Error('HELP_CASE_NOT_FOUND')
@@ -265,6 +277,7 @@ async function getHelpCase(owner,event){
 async function addHelpFeedback(owner,event){
   const helpCaseId=clean(event.helpCaseId,160),token=clean(event.shareToken,200),caseData=await getHelpRaw(helpCaseId)
   if(!caseData)throw new Error('HELP_CASE_NOT_FOUND')
+  if(caseData.status==='resolved')throw new Error('HELP_CASE_RESOLVED')
   if(!(await canAccessHelp(owner,caseData,token)))throw new Error('HELP_ACCESS_DENIED')
   const allowed=['normal','watch','abnormal','unclear'],judgment=allowed.includes(event.judgment)?event.judgment:'unclear'
   const suggestions=cleanArray(event.suggestions,10,100),note=clean(event.note,800)
@@ -288,8 +301,8 @@ async function resolveHelpCase(owner,event){
 }
 async function listLabHelp(owner,event){
   const labId=clean(event.labId,160);await requireMembership(owner,labId)
-  const result=await db.collection(HELP_CASES).where({labId}).orderBy('clientCreatedAt','desc').limit(200).get()
-  return (result.data||[]).map(x=>safeCase(x,x.ownerOpenId===owner))
+  const result=await db.collection(HELP_CASES).where({labId}).limit(200).get()
+  return (result.data||[]).sort((a,b)=>Number(b.clientCreatedAt||0)-Number(a.clientCreatedAt||0)).map(x=>safeCase(x,x.ownerOpenId===owner))
 }
 
 exports.main=async(event)=>{
@@ -311,6 +324,7 @@ exports.main=async(event)=>{
     if(action==='labDetail')return {success:true,result:await labDetail(OPENID,event)}
     if(action==='publishHelpCase')return {success:true,result:await publishHelpCase(OPENID,event)}
     if(action==='assignHelpCaseToLab')return {success:true,result:await assignHelpCaseToLab(OPENID,event)}
+    if(action==='updateHelpCase')return {success:true,result:await updateHelpCase(OPENID,event)}
     if(action==='updateHelpPoster')return {success:true,result:await updateHelpPoster(OPENID,event)}
     if(action==='getHelpCase')return {success:true,result:await getHelpCase(OPENID,event)}
     if(action==='addHelpFeedback')return {success:true,result:await addHelpFeedback(OPENID,event)}
