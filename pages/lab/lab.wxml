@@ -1,0 +1,37 @@
+<view class="container">
+  <view wx:if="{{lab}}" class="head card">
+    <view class="eyebrow">LAB KNOWLEDGE</view>
+    <view class="title">{{lab.name}}</view>
+    <view class="small muted">{{lab.memberCount}} 位成员 · 你在组内：{{lab.memberDisplayName}}</view>
+    <view class="join-box" bindtap="copyJoinCode"><view><view class="small muted">课题组加入码</view><view class="join-code">{{lab.joinCode}}</view></view><view class="copy">复制</view></view>
+    <view class="value-line">微信把答案发给一个人；显微日记让这次回答以后还能帮助整个课题组。</view>
+  </view>
+
+  <button wx:if="{{lab}}" class="btn-primary ask-btn" bindtap="goHelp">🆘 从一批 Cell 发起“帮我看看”</button>
+
+  <view wx:if="{{loading}}" class="card state"><view class="muted">正在加载组内问题…</view></view>
+  <view wx:if="{{error}}" class="card state error">{{error}}</view>
+
+  <view wx:if="{{lab}}" class="section-head"><view><view class="section-title">待帮看</view><view class="small muted">真实实验中的问题，回答会继续跟随后续 Outcome。</view></view><view class="count">{{openCases.length}}</view></view>
+  <view wx:if="{{lab && !openCases.length}}" class="card empty small muted">目前没有待处理问题。以后组员从 Cell 的「找人看看」发布后会出现在这里。</view>
+  <view wx:for="{{openCases}}" wx:key="helpCaseId" class="card case-card" data-id="{{item.helpCaseId}}" bindtap="openCase">
+    <view class="case-top"><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="open-badge">待帮看</view></view>
+    <view class="question">{{item.question}}</view>
+    <view class="meta">{{item.context.dayLabel || ''}}{{item.context.passage ? ' · P'+item.context.passage : ''}}{{item.context.condition ? ' · '+item.context.condition : ''}}</view>
+    <view class="case-foot"><text>{{item.authorDisplayName}}</text><text>{{item.feedbackCount}} 条建议 →</text></view>
+  </view>
+
+  <view wx:if="{{lab}}" class="section-head solved-head"><view><view class="section-title">组内已解决经验</view><view class="small muted">不是人工维护 Wiki，而是从真实问题和后续结果里自然长出来。</view></view><view class="count solved">{{resolvedCases.length}}</view></view>
+  <view wx:if="{{lab && !resolvedCases.length}}" class="card empty small muted">还没有已解决案例。第一批被验证的问题会从这里开始积累。</view>
+  <view wx:for="{{resolvedCases}}" wx:key="helpCaseId" class="card case-card solved-card" data-id="{{item.helpCaseId}}" bindtap="openCase">
+    <view class="case-top"><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="solved-badge">已沉淀</view></view>
+    <view class="question">{{item.question}}</view>
+    <view class="outcome">结果：{{item.outcomeText || '已结束'}}</view>
+    <view class="case-foot"><text>{{item.feedbackCount}} 条同行意见</text><text>查看案例 →</text></view>
+  </view>
+
+  <view wx:if="{{lab && lab.members.length}}" class="card members-card">
+    <view class="section-title">组内成员</view>
+    <view class="member-list"><view wx:for="{{lab.members}}" wx:key="displayName" class="member"><text>{{item.displayName}}</text><text class="small muted">{{item.role==='owner'?'发起人':'成员'}}</text></view></view>
+  </view>
+</view>
