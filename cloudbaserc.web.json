@@ -6,11 +6,17 @@
   "functions":[
     {
       "name":"webDiary",
-      "runtime":"Nodejs18.15",
+      "runtime":"Nodejs20.19",
       "handler":"index.main",
       "timeout":10,
       "memorySize":256,
-      "installDependency":true
+      "installDependency":true,
+      "ignore":[
+        "node_modules",
+        "node_modules/**/*",
+        ".git",
+        "*.log"
+      ]
     }
   ],
   "gateway":{
