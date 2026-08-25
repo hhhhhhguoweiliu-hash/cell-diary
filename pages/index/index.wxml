@@ -13,6 +13,11 @@
     <view class="small muted">建立一次细胞档案，后续换液、处理、拍照和传代都继续追加到同一条时间线。下一次记录会自动沿用基础信息，只改今天发生变化的部分。</view>
   </view>
 
+  <view class="card lab-entry" bindtap="goLabs">
+    <view class="lab-entry-top"><view><view class="section-title">🧪 课题组记忆</view><view class="lab-entry-title">回答一次，整个组以后都能用</view></view><view class="lab-entry-arrow">→</view></view>
+    <view class="small muted lab-entry-copy">组员从真实 Cell 发起「帮我看看」，师兄师姐的判断、建议和后续结果会沉淀成组内可复用案例，而不是消失在微信群里。</view>
+  </view>
+
   <!-- AI features are intentionally disabled in the mini-program release.
        The related code is retained for future Web/App clients. -->
 
