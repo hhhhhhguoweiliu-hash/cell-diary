@@ -7,6 +7,8 @@ const scoreText={good:'良好',watch:'观察',bad:'异常'}
 
 function clone(value){return value?JSON.parse(JSON.stringify(value)):value}
 function numberOr(value,fallback){const n=Number(value);return Number.isFinite(n)?n:fallback}
+function uniqueRecordDays(records){return new Set((records||[]).map(r=>fmt.formatDate(r.createdAt))).size}
+function milestoneKey(cellId,type){return `cell_diary_share_prompt_v1_${cellId}_${type}`}
 
 Page({
   data:{
@@ -103,14 +105,41 @@ Page({
     this.setData({'form.images':images})
     if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})
   },
+  finishAfterSave(form){
+    const records=storage.getRecords(this.data.cellId).sort((a,b)=>a.createdAt-b.createdAt)
+    const dayCount=uniqueRecordDays(records)
+    let prompt=null
+    if(form.score==='bad'||form.contamination||form.detachment){
+      prompt={mode:'help',title:'要不要找人看看？',content:'这条记录里有异常或需要关注的状态。可以自动带上前后显微图和今天的操作，发给同门或实验室群一起看看。'}
+    }else if(form.operation==='传代'){
+      prompt={mode:'growth',title:'这一代告一段落了',content:'传代是一个很自然的阶段节点。要不要把这一阶段整理成成长日记，留档或分享给别人？'}
+    }else if(dayCount>=7&&!wx.getStorageSync(milestoneKey(this.data.cellId,'day7'))){
+      wx.setStorageSync(milestoneKey(this.data.cellId,'day7'),true)
+      prompt={mode:'growth',title:'已经积累 7 天记录',content:'这批细胞已经有一段完整的成长轨迹了。现在很适合生成成长日记，看看它一路是怎么长起来的。'}
+    }else if(dayCount>=3&&!wx.getStorageSync(milestoneKey(this.data.cellId,'day3'))){
+      wx.setStorageSync(milestoneKey(this.data.cellId,'day3'),true)
+      prompt={mode:'growth',title:'已经有 3 天变化了',content:'你已经在 3 个不同日期记录过这批细胞。现在已经能看到变化，要不要生成第一张成长分享？'}
+    }
+
+    if(!prompt){this.leaveRecordPage();return}
+    wx.showModal({
+      title:prompt.title,content:prompt.content,confirmText:'去分享',cancelText:'先返回',
+      success:res=>{
+        if(res.confirm)wx.redirectTo({url:`/pages/share/share?cellId=${this.data.cellId}&mode=${prompt.mode}`})
+        else this.leaveRecordPage()
+      },
+      fail:()=>this.leaveRecordPage()
+    })
+  },
+  leaveRecordPage(){wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/cell/cell?id=${this.data.cellId}`})})},
   save(){
     try{
       const form=clone(this.data.form)
       form.ai=null
       if(this.data.customConditionVisible&&!String(form.condition||'').trim()){wx.showToast({title:'请填写自定义培养条件',icon:'none'});return}
-      const rec=storage.addObservation(this.data.cellId,form)
+      storage.addObservation(this.data.cellId,form)
       wx.showToast({title:'今日状态已记录',icon:'success'})
-      setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/detail/detail?id=${rec.id}`})}),350)
+      setTimeout(()=>this.finishAfterSave(form),320)
     }catch(err){wx.showToast({title:'保存失败',icon:'none'})}
   }
 })
