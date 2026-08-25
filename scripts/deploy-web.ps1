@@ -15,6 +15,14 @@ function Invoke-CmdCapture([string]$Command) {
   return [pscustomobject]@{ ExitCode = $code; Output = $output; Text = ($output -join "`n") }
 }
 
+function Invoke-CmdInteractive([string]$Command) {
+  # Login must stay attached to the terminal so device-code prompts and browser
+  # authorization instructions are visible immediately. Merge stderr in cmd.exe
+  # to avoid harmless npm warnings becoming terminating PowerShell errors.
+  & cmd.exe /d /s /c "$Command 2>&1"
+  return $LASTEXITCODE
+}
+
 Write-Host 'Micro Diary Web deploy'
 Write-Host "Site: $Site"
 
@@ -32,10 +40,9 @@ try {
   Write-Host '1/4 Checking Vercel login...'
   $who = Invoke-CmdCapture "$Vercel whoami"
   if ($who.ExitCode -ne 0 -or -not $who.Text.Trim()) {
-    Write-Host 'Vercel login is required. A browser window may open.' -ForegroundColor Yellow
-    $login = Invoke-CmdCapture "$Vercel login"
-    $login.Output | ForEach-Object { Write-Host $_ }
-    if ($login.ExitCode -ne 0) { throw "VERCEL_LOGIN_FAILED: $($login.Text)" }
+    Write-Host 'Vercel login is required. Follow the browser/device-code prompt below.' -ForegroundColor Yellow
+    $loginExit = Invoke-CmdInteractive "$Vercel login"
+    if ($loginExit -ne 0) { throw "VERCEL_LOGIN_FAILED (exit $loginExit)" }
     $who = Invoke-CmdCapture "$Vercel whoami"
     if ($who.ExitCode -ne 0 -or -not $who.Text.Trim()) { throw 'VERCEL_LOGIN_NOT_CONFIRMED' }
   }
