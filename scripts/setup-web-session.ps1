@@ -9,6 +9,7 @@ $ToolDir = Join-Path $Root '.tools\cloudbase-cli'
 $Tcb = Join-Path $ToolDir 'node_modules\.bin\tcb.cmd'
 $Probe = Join-Path $PSScriptRoot 'verify-web-session.ps1'
 $OnlineDir = Join-Path $ToolDir 'webDiary-online-check'
+$StageDir = Join-Path $ToolDir 'webDiary-upload-stage'
 
 Write-Host 'Micro Diary Web Session gateway setup' -ForegroundColor Green
 Write-Host "Function: $FunctionDir"
@@ -24,10 +25,24 @@ Write-Host '2/7 Login to CloudBase'
 & $Tcb login
 if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
 
-Write-Host '3/7 Update existing webDiary code using ZIP mode'
+Write-Host '3/7 Build minimal upload stage and update webDiary using ZIP mode'
 if (-not (Test-Path $FunctionDir)) { throw "webDiary function directory not found: $FunctionDir" }
-# ZIP mode bypasses the default COS code-upload path. webDiary is well below the 1.5 MB ZIP limit.
-& $Tcb fn code update $FunctionName -e $EnvId --dir $FunctionDir --deployMode zip --yes
+$RequiredFiles = @('index.js','package.json')
+foreach ($name in $RequiredFiles) {
+  $source = Join-Path $FunctionDir $name
+  if (-not (Test-Path $source)) { throw "webDiary required file missing: $source" }
+}
+if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
+New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+foreach ($name in $RequiredFiles) {
+  Copy-Item -LiteralPath (Join-Path $FunctionDir $name) -Destination (Join-Path $StageDir $name) -Force
+}
+$StageBytes = (Get-ChildItem -Path $StageDir -File | Measure-Object -Property Length -Sum).Sum
+if (-not $StageBytes) { $StageBytes = 0 }
+Write-Host ("Minimal upload stage: {0:N1} KB ({1})" -f ($StageBytes / 1KB), ($RequiredFiles -join ', '))
+if ($StageBytes -ge 1.4MB) { throw "WEB_DIARY_STAGE_TOO_LARGE: $StageBytes bytes" }
+# Only index.js + package.json are uploaded. This prevents local node_modules/temp files from exceeding ZIP's 1.5 MB limit.
+& $Tcb fn code update $FunctionName -e $EnvId --dir $StageDir --deployMode zip --yes
 if ($LASTEXITCODE -ne 0) { throw 'webDiary ZIP code update failed' }
 
 Write-Host '4/7 Wait for CloudBase update to finish, then download $LATEST and verify the source'
