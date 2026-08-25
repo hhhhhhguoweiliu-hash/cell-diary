@@ -72,6 +72,7 @@ async function labDetail(labId){return call('labDetail',{labId})}
 async function listLabHelp(labId){return call('listLabHelp',{labId})}
 async function publishHelpCase(payload){return call('publishHelpCase',payload||{})}
 async function assignHelpCaseToLab({helpCaseId,labId}){return call('assignHelpCaseToLab',{helpCaseId,labId})}
+async function updateHelpCase(payload){return call('updateHelpCase',payload||{})}
 async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}
 async function getHelpCase({helpCaseId,shareToken}){return call('getHelpCase',{helpCaseId,shareToken})}
 async function addHelpFeedback(payload){return call('addHelpFeedback',payload||{})}
@@ -79,5 +80,5 @@ async function resolveHelpCase(payload){return call('resolveHelpCase',payload||{
 
 module.exports={
   ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
-  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase
+  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase
 }
