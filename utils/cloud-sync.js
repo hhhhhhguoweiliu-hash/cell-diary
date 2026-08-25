@@ -65,4 +65,19 @@ async function uploadRecordImage({recordId,index,filePath}){
 async function removeCloudImage({recordId,index}){return call('removeCloudImage',{recordId,index})}
 async function downloadSnapshot(){return call('snapshot')}
 
-module.exports={ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord}
+async function createLab({name,displayName}){return call('createLab',{name,displayName})}
+async function joinLab({joinCode,displayName}){return call('joinLab',{joinCode,displayName})}
+async function myLabs(){return call('myLabs')}
+async function labDetail(labId){return call('labDetail',{labId})}
+async function listLabHelp(labId){return call('listLabHelp',{labId})}
+async function publishHelpCase(payload){return call('publishHelpCase',payload||{})}
+async function assignHelpCaseToLab({helpCaseId,labId}){return call('assignHelpCaseToLab',{helpCaseId,labId})}
+async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}
+async function getHelpCase({helpCaseId,shareToken}){return call('getHelpCase',{helpCaseId,shareToken})}
+async function addHelpFeedback(payload){return call('addHelpFeedback',payload||{})}
+async function resolveHelpCase(payload){return call('resolveHelpCase',payload||{})}
+
+module.exports={
+  ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
+  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase
+}
