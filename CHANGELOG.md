@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0-beta - 2026-08-25 · Help Loop / Lab Knowledge V1
+
+- 「找人看看」从单向分享升级为可持续的 Help Case：微信收件人点开后可以直接留下结构化判断、建议标签和自由经验
+- 回答支持“看起来正常 / 建议继续观察 / 我觉得有异常 / 信息不足无法判断”，避免把复杂实验问题强迫成确定二分类
+- 提问者可以回填“后来怎么样了”：恢复、改善、无变化、恶化、后续确认污染、仍无法判断等 Outcome，并记录实际采取的操作
+- Help Case 保存当时的 Cell 上下文快照（Cell、代次、培养条件、汇合度、操作、形态、培养 Day），让回答者不用反复追问背景
+- Help Case 使用单问题访问凭证；分享一条求助不会开放用户其他 Cell / Record
+- 新增课题组 V1：创建课题组、6 位加入码、加入课题组、组内成员显示
+- 「找人看看」可以把同一条 Help Case 发布到课题组，不需要重新发帖或重新描述问题
+- 课题组页新增“待帮看”和“组内已解决经验”：师兄师姐回答过的问题在补充 Outcome 后继续留在组内供后来成员复用
+- 首页新增「课题组记忆」入口，价值主张为“回答一次，整个组以后都能用”
+- CloudBase 新增 Lab / LabMember / HelpCase / HelpResponse 数据对象与云函数 API
+- 当前 Mini Program V1 暂用 OPENID 作为课题组成员云端身份；长期仍按统一 `userId` 架构迁移，不把客户端 openid 作为最终业务主键
+- 新增 `docs/LAB_KNOWLEDGE_AND_HELP_LOOP.md`，正式记录 Growth Loop、Help Loop、Lab Knowledge Loop 与未来 AI/RAG 数据闭环
+- 更新 `docs/CODEX_PROJECT_CONTEXT.md`：显微日记长期网络进一步扩展为 Cell × Protocol × Execution × Outcome × People × Feedback × Lab Knowledge
+- 明确 AI 数据原则：同行回复不直接等于训练真值；应结合实验上下文、多人判断、实际操作、后续 Outcome、授权和隐私治理
+
 ## 1.1.0-beta - 2026-08-25 · 发行前 Growth Loop 0.1
 
 - 根据首批真实用户反馈，培养条件选择“其他”后支持自由输入，不再受少量内置条件限制
