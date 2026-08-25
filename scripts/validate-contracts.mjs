@@ -44,6 +44,28 @@ for (const provider of ['wechat-mini', 'wechat-web', 'apple', 'development']) {
   if (!identityProviders.includes(provider)) fail(`missing identity provider ${provider}`)
 }
 
+const helpOutcomeShape = contract.$defs?.HelpOutcome?.allOf?.[1]
+for (const field of ['adoptedResponseIds', 'actionsActuallyTaken', 'followUpRecordIds']) {
+  if (!helpOutcomeShape?.required?.includes(field)) fail(`HelpOutcome must require ${field}`)
+}
+
+const executionStatuses = contract.$defs?.ProtocolExecution?.allOf?.[1]?.properties?.status?.enum ?? []
+if (JSON.stringify(executionStatuses) !== JSON.stringify(['planned', 'running', 'completed', 'abandoned'])) {
+  fail('ProtocolExecution statuses drifted from the cross-client contract')
+}
+
+const outcomeResults = contract.$defs?.Outcome?.allOf?.[1]?.properties?.result?.enum ?? []
+if (JSON.stringify(outcomeResults) !== JSON.stringify(['successful', 'partial', 'failed', 'unknown'])) {
+  fail('Protocol Outcome results drifted from the cross-client contract')
+}
+
+const shareGrantShape = contract.$defs?.ShareGrant?.allOf?.[1]
+if (!shareGrantShape?.required?.includes('permissions')) fail('ShareGrant permissions must be explicit')
+const grantPermissions = shareGrantShape?.properties?.permissions?.items?.enum ?? []
+if (JSON.stringify(grantPermissions) !== JSON.stringify(['read', 'respond'])) {
+  fail('ShareGrant permissions must distinguish read from Help response authority')
+}
+
 const entityRefs = contract.properties?.entities?.items?.oneOf ?? []
 if (entityRefs.length !== requiredDefinitions.length) {
   fail('root entity union does not cover every required entity')

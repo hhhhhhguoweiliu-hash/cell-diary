@@ -7,7 +7,7 @@
 - 业务归属使用内部稳定 `userId`；微信 OPENID、UnionID、Apple subject 和开发身份仅存在于 `AuthIdentity`/认证适配层。
 - 所有时间字段使用 Epoch milliseconds (`integer`)；现有小程序数据无需改写时间格式。
 - 旧 `Cell.id`、`Record.id` 永远保留；迁移只增加映射，不重新生成真实用户对象 ID。
-- `visibility` 只有 `private | members | lab | public`。持有链接访问是独立 `ShareGrant`，不是把实体改成公开。
+- `visibility` 只有 `private | members | lab | public`。持有链接访问是独立 `ShareGrant`，不是把实体改成公开；grant 默认只有 `read`，Help 回复还需要显式 `respond` 权限。
 - 加入 Lab 不会改变 Cell/Record 的默认 `private`。
 - `HelpOutcome` 与 Protocol `Outcome` 是不同实体；旧 Help Case 内嵌 outcome 在兼容期双写。
 - 图片跨端使用稳定 `MediaAsset.id`；小程序 `record.images[] + imageMeta[index]` 由 adapter 映射，旧数据继续可读。

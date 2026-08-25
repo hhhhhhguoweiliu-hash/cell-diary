@@ -271,15 +271,16 @@
         { "$ref": "#/$defs/EntityBase" },
         {
           "type": "object",
-          "required": ["entityType", "helpCaseId", "ownerUserId", "result", "actualAction"],
+          "required": ["entityType", "helpCaseId", "ownerUserId", "result", "adoptedResponseIds", "actionsActuallyTaken", "followUpRecordIds"],
           "properties": {
             "entityType": { "const": "help_outcome" },
             "helpCaseId": { "$ref": "#/$defs/Id" },
             "ownerUserId": { "$ref": "#/$defs/Id" },
             "result": { "enum": ["recovered", "improved", "unchanged", "worse", "contamination", "other", "unknown"] },
-            "actualAction": { "type": "string", "maxLength": 2000 },
+            "adoptedResponseIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true },
+            "actionsActuallyTaken": { "type": "array", "items": { "type": "string", "maxLength": 500 }, "maxItems": 30 },
             "note": { "type": "string", "maxLength": 3000 },
-            "followUpRecordId": { "$ref": "#/$defs/Id" }
+            "followUpRecordIds": { "type": "array", "items": { "$ref": "#/$defs/Id" }, "uniqueItems": true }
           }
         }
       ],
@@ -384,13 +385,14 @@
         { "$ref": "#/$defs/EntityBase" },
         {
           "type": "object",
-          "required": ["entityType", "resourceType", "resourceId", "tokenHash", "createdByUserId"],
+          "required": ["entityType", "resourceType", "resourceId", "tokenHash", "createdByUserId", "permissions"],
           "properties": {
             "entityType": { "const": "share_grant" },
             "resourceType": { "enum": ["diary", "cell", "help_case", "protocol"] },
             "resourceId": { "$ref": "#/$defs/Id" },
             "tokenHash": { "type": "string", "minLength": 32, "maxLength": 256 },
             "createdByUserId": { "$ref": "#/$defs/Id" },
+            "permissions": { "type": "array", "items": { "enum": ["read", "respond"] }, "minItems": 1, "uniqueItems": true },
             "expiresAt": { "$ref": "#/$defs/EpochMillis" },
             "revokedAt": { "$ref": "#/$defs/EpochMillis" },
             "allowedFields": { "type": "array", "items": { "type": "string", "maxLength": 160 }, "uniqueItems": true }

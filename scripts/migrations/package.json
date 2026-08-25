@@ -1,0 +1,14 @@
+{
+  "name": "cell-diary-network-migrations",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dry-run": "node backfill-network-v1.js"
+  },
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.18.3"
+  }
+}
