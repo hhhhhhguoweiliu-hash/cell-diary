@@ -45,6 +45,23 @@ Page({
   growth(){wx.navigateTo({url:`/pages/growth/growth?cellId=${this.data.id}`})},
   shareCard(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}`})},
   archive(){
-    wx.showModal({title:'结束这批培养？',content:'归档后不会出现在首页，但这批细胞从开始到结束的全部时间线都会保留。',confirmText:'归档',success:r=>{if(r.confirm){storage.archiveCell(this.data.id,true);wx.navigateBack()}}})
+    wx.showModal({
+      title:'结束这批培养？',content:'归档后不会出现在首页，但这批细胞从开始到结束的全部时间线都会保留。',confirmText:'归档',
+      success:r=>{
+        if(!r.confirm)return
+        storage.archiveCell(this.data.id,true)
+        if(!this.data.records.length){wx.navigateBack();return}
+        wx.showModal({
+          title:'这批细胞的一生记录完成了',
+          content:`你一共留下了 ${this.data.records.length} 条培养记录。要不要把这一批从开始到结束整理成一篇成长日记？`,
+          confirmText:'生成回顾',cancelText:'先归档',
+          success:next=>{
+            if(next.confirm)wx.redirectTo({url:`/pages/share/share?cellId=${this.data.id}&mode=growth`})
+            else wx.navigateBack()
+          },
+          fail:()=>wx.navigateBack()
+        })
+      }
+    })
   }
 })
