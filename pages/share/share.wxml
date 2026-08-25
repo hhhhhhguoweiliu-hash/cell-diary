@@ -1,7 +1,7 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="title">细胞状态卡</view><view class="muted">当前版本不依赖社区，先让你能把状态直接发给同学或群聊。</view></view>
+  <view class="head"><view class="title">我的细胞成长日记</view><view class="muted">不是分享一个软件，而是分享这批细胞真实长起来的过程。</view></view>
   <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
-  <view class="tips card"><view class="section-title">轻量分享</view><view class="small muted">状态卡只包含你当前细胞的摘要和最新一次记录；本地原始数据不会随图片分享。</view></view>
-  <button class="btn-primary" bindtap="shareImage">分享 / 保存状态卡</button>
-  <button class="btn-ghost copy" bindtap="copyText">复制文字摘要</button>
+  <view class="tips card"><view class="section-title">适合发给同学、群聊或小红书</view><view class="small muted">成长日记只整理这批细胞的时间跨度、前后显微图片和基础统计；本地原始记录不会随着这张图片一起公开。</view></view>
+  <button class="btn-primary" bindtap="shareImage">分享 / 保存成长日记</button>
+  <button class="btn-ghost copy" bindtap="copyText">复制成长日记文字</button>
 </view>
