@@ -5,6 +5,7 @@ $EnvId = 'cloud1-d7gshvnkrf026e713'
 $FunctionName = 'webDiary'
 $Gateway = 'https://cloud1-d7gshvnkrf026e713-1473379473.ap-shanghai.app.tcloudbase.com/webDiary'
 $FunctionDir = Join-Path $Root 'cloudfunctions\webDiary'
+$ConfigFile = Join-Path $Root 'cloudbaserc.web.json'
 $ToolDir = Join-Path $Root '.tools\cloudbase-cli'
 $Tcb = Join-Path $ToolDir 'node_modules\.bin\tcb.cmd'
 $Probe = Join-Path $PSScriptRoot 'verify-web-session.ps1'
@@ -27,6 +28,7 @@ if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
 
 Write-Host '3/7 Build minimal upload stage and update webDiary using ZIP mode'
 if (-not (Test-Path $FunctionDir)) { throw "webDiary function directory not found: $FunctionDir" }
+if (-not (Test-Path $ConfigFile)) { throw "CloudBase config file not found: $ConfigFile" }
 $RequiredFiles = @('index.js','package.json')
 foreach ($name in $RequiredFiles) {
   $source = Join-Path $FunctionDir $name
@@ -41,8 +43,8 @@ $StageBytes = (Get-ChildItem -Path $StageDir -File | Measure-Object -Property Le
 if (-not $StageBytes) { $StageBytes = 0 }
 Write-Host ("Minimal upload stage: {0:N1} KB ({1})" -f ($StageBytes / 1KB), ($RequiredFiles -join ', '))
 if ($StageBytes -ge 1.4MB) { throw "WEB_DIARY_STAGE_TOO_LARGE: $StageBytes bytes" }
-# Only index.js + package.json are uploaded. This prevents local node_modules/temp files from exceeding ZIP's 1.5 MB limit.
-& $Tcb fn code update $FunctionName -e $EnvId --dir $StageDir --deployMode zip --yes
+# Use the checked-in CloudBase config so --yes is actually non-interactive. Only the minimal stage is uploaded.
+& $Tcb fn code update $FunctionName -e $EnvId --dir $StageDir --deployMode zip --config-file $ConfigFile --yes
 if ($LASTEXITCODE -ne 0) { throw 'webDiary ZIP code update failed' }
 
 Write-Host '4/7 Wait for CloudBase update to finish, then download $LATEST and verify the source'
@@ -52,7 +54,7 @@ for ($i = 1; $i -le 24; $i++) {
   if (Test-Path $OnlineDir) { Remove-Item -Recurse -Force $OnlineDir }
   New-Item -ItemType Directory -Force -Path $OnlineDir | Out-Null
   Write-Host "CloudBase source check $i/24..."
-  $downloadOutput = @(& $Tcb fn code download $FunctionName $OnlineDir -e $EnvId 2>&1)
+  $downloadOutput = @(& $Tcb fn code download $FunctionName $OnlineDir -e $EnvId --config-file $ConfigFile 2>&1)
   $downloadExit = $LASTEXITCODE
   $lastDownload = $downloadOutput -join "`n"
   if ($downloadExit -eq 0) {
@@ -80,7 +82,7 @@ $runtimeReady = $false
 $lastInvoke = ''
 for ($i = 1; $i -le 12; $i++) {
   Write-Host "Direct runtime check $i/12..."
-  $directOutput = @(& $Tcb fn invoke $FunctionName -e $EnvId 2>&1)
+  $directOutput = @(& $Tcb fn invoke $FunctionName -e $EnvId --config-file $ConfigFile 2>&1)
   $directExit = $LASTEXITCODE
   $directText = $directOutput -join "`n"
   $lastInvoke = $directText
@@ -100,7 +102,7 @@ if (-not $runtimeReady) {
 Write-Host 'Direct invoke confirms the new diagnostic build is running.' -ForegroundColor Green
 
 Write-Host '6/7 Confirm HTTP route /webDiary'
-& $Tcb routes list -e $EnvId
+& $Tcb routes list -e $EnvId --config-file $ConfigFile
 if ($LASTEXITCODE -ne 0) { throw 'Could not list HTTP routes' }
 
 Write-Host '7/7 Verify HTTP request parsing'
