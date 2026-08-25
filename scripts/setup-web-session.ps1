@@ -26,7 +26,7 @@ Write-Host '2/7 Login to CloudBase'
 & $Tcb login
 if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
 
-Write-Host '3/7 Build minimal upload stage and update webDiary using ZIP mode'
+Write-Host '3/7 Build minimal upload stage and update webDiary using COS mode'
 if (-not (Test-Path $FunctionDir)) { throw "webDiary function directory not found: $FunctionDir" }
 if (-not (Test-Path $ConfigFile)) { throw "CloudBase config file not found: $ConfigFile" }
 $RequiredFiles = @('index.js','package.json')
@@ -42,10 +42,10 @@ foreach ($name in $RequiredFiles) {
 $StageBytes = (Get-ChildItem -Path $StageDir -File | Measure-Object -Property Length -Sum).Sum
 if (-not $StageBytes) { $StageBytes = 0 }
 Write-Host ("Minimal upload stage: {0:N1} KB ({1})" -f ($StageBytes / 1KB), ($RequiredFiles -join ', '))
-if ($StageBytes -ge 1.4MB) { throw "WEB_DIARY_STAGE_TOO_LARGE: $StageBytes bytes" }
-# Use the checked-in CloudBase config so --yes is actually non-interactive. Only the minimal stage is uploaded.
-& $Tcb fn code update $FunctionName -e $EnvId --dir $StageDir --deployMode zip --config-file $ConfigFile --yes
-if ($LASTEXITCODE -ne 0) { throw 'webDiary ZIP code update failed' }
+# COS is CloudBase's recommended/default upload mode and avoids the 1.5 MB ZipFile limit.
+# The minimal stage still prevents local node_modules/temp files from being uploaded accidentally.
+& $Tcb fn code update $FunctionName -e $EnvId --dir $StageDir --deployMode cos --config-file $ConfigFile --yes
+if ($LASTEXITCODE -ne 0) { throw 'webDiary COS code update failed' }
 
 Write-Host '4/7 Wait for CloudBase update to finish, then download $LATEST and verify the source'
 $downloaded = $false
