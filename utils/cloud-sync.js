@@ -1,5 +1,6 @@
 const ENV_ID='cloud1-d7gshvnkrf026e713'
 const PENDING_KEY='cell_diary_sync_pending_v2'
+const helpHistory=require('./help-history')
 let flushTimer=null
 let flushing=false
 
@@ -70,13 +71,34 @@ async function joinLab({joinCode,displayName}){return call('joinLab',{joinCode,d
 async function myLabs(){return call('myLabs')}
 async function labDetail(labId){return call('labDetail',{labId})}
 async function listLabHelp(labId){return call('listLabHelp',{labId})}
-async function publishHelpCase(payload){return call('publishHelpCase',payload||{})}
-async function assignHelpCaseToLab({helpCaseId,labId}){return call('assignHelpCaseToLab',{helpCaseId,labId})}
-async function updateHelpCase(payload){return call('updateHelpCase',payload||{})}
+async function publishHelpCase(payload){
+  const input=payload||{},result=await call('publishHelpCase',input)
+  if(result&&result.helpCaseId){
+    helpHistory.add({
+      helpCaseId:result.helpCaseId,shareToken:result.shareToken||'',question:input.question||'',
+      cellName:input.context&&input.context.cellName||'',labId:result.labId||'',createdAt:Date.now()
+    })
+  }
+  return result
+}
+async function assignHelpCaseToLab({helpCaseId,labId}){
+  const result=await call('assignHelpCaseToLab',{helpCaseId,labId})
+  helpHistory.update(helpCaseId,{labId:labId||''})
+  return result
+}
+async function updateHelpCase(payload){
+  const input=payload||{},result=await call('updateHelpCase',input)
+  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{question:input.question||'',cellName:input.context&&input.context.cellName||''})
+  return result
+}
 async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}
 async function getHelpCase({helpCaseId,shareToken}){return call('getHelpCase',{helpCaseId,shareToken})}
 async function addHelpFeedback(payload){return call('addHelpFeedback',payload||{})}
-async function resolveHelpCase(payload){return call('resolveHelpCase',payload||{})}
+async function resolveHelpCase(payload){
+  const input=payload||{},result=await call('resolveHelpCase',input)
+  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{resolved:true,resolvedAt:Date.now(),outcome:input.outcome||''})
+  return result
+}
 
 module.exports={
   ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
