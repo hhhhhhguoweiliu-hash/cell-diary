@@ -1,0 +1,96 @@
+const cloudSync=require('../../utils/cloud-sync')
+const fmt=require('../../utils/format')
+
+const judgmentText={normal:'看起来正常',watch:'建议继续观察',abnormal:'我觉得有异常',unclear:'信息不足 / 无法判断'}
+const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
+
+Page({
+  data:{
+    helpCaseId:'',shareToken:'',caseData:null,responses:[],posterUrl:'',loading:false,error:'',
+    judgments:[
+      {key:'normal',label:'🟢 看起来正常'},
+      {key:'watch',label:'🟡 建议继续观察'},
+      {key:'abnormal',label:'🔴 我觉得有异常'},
+      {key:'unclear',label:'⚪ 信息不足 / 无法判断'}
+    ],
+    suggestionOptions:[
+      {label:'再观察一天',selected:false},
+      {label:'换液后再看',selected:false},
+      {label:'检查培养条件',selected:false},
+      {label:'回看消化 / 传代过程',selected:false},
+      {label:'注意污染可能',selected:false},
+      {label:'补拍更清楚的图片',selected:false}
+    ],
+    feedback:{judgment:'unclear',displayName:'',note:''},
+    outcomes:[
+      {key:'recovered',label:'🟢 恢复正常'},
+      {key:'improved',label:'🌱 有所改善'},
+      {key:'unchanged',label:'🟡 没明显变化'},
+      {key:'worse',label:'🔴 更严重了'},
+      {key:'contamination',label:'⚠️ 后续确认污染'},
+      {key:'unknown',label:'⚪ 仍无法判断'},
+      {key:'other',label:'其他'}
+    ],
+    resolution:{outcome:'recovered',actualAction:'',outcomeNote:''}
+  },
+  onLoad(options){this.setData({helpCaseId:options&&options.id||'',shareToken:options&&options.token||''})},
+  onShow(){this.load()},
+  async load(){
+    if(!this.data.helpCaseId)return
+    if(!cloudSync.available()){this.setData({error:'这个问题需要联网查看，当前云开发能力不可用。'});return}
+    this.setData({loading:true,error:''})
+    try{
+      const result=await cloudSync.getHelpCase({helpCaseId:this.data.helpCaseId,shareToken:this.data.shareToken})
+      const c=result&&result.case||null
+      const responses=(result&&result.responses||[]).map(r=>Object.assign({},r,{judgmentText:judgmentText[r.judgment]||judgmentText.unclear,dateText:r.clientCreatedAt?fmt.formatDateTime(r.clientCreatedAt):''}))
+      this.setData({caseData:c,responses})
+      if(c&&c.posterFileID)this.resolvePoster(c.posterFileID);else this.setData({posterUrl:''})
+      if(c&&c.context&&c.context.cellName)wx.setNavigationBarTitle({title:`帮看 · ${c.context.cellName}`})
+    }catch(err){
+      const message=String(err&&err.message||'HELP_CASE_LOAD_FAILED')
+      this.setData({error:message==='HELP_ACCESS_DENIED'?'你没有权限查看这条求助，可能需要从原分享卡片进入或先加入课题组。':message})
+    }finally{this.setData({loading:false})}
+  },
+  resolvePoster(fileID){
+    if(!fileID||!wx.cloud)return
+    wx.cloud.getTempFileURL({fileList:[fileID],success:res=>{
+      const item=res&&res.fileList&&res.fileList[0]
+      if(item&&item.tempFileURL)this.setData({posterUrl:item.tempFileURL})
+    }})
+  },
+  selectJudgment(e){this.setData({'feedback.judgment':e.currentTarget.dataset.key})},
+  toggleSuggestion(e){
+    const index=Number(e.currentTarget.dataset.index)
+    this.setData({suggestionOptions:this.data.suggestionOptions.map((x,i)=>i===index?Object.assign({},x,{selected:!x.selected}):x)})
+  },
+  onFeedbackInput(e){this.setData({[`feedback.${e.currentTarget.dataset.key}`]:e.detail.value})},
+  async submitFeedback(){
+    if(!this.data.caseData||this.data.caseData.status==='resolved')return
+    const suggestions=this.data.suggestionOptions.filter(x=>x.selected).map(x=>x.label)
+    wx.showLoading({title:'正在提交',mask:true})
+    try{
+      await cloudSync.addHelpFeedback({
+        helpCaseId:this.data.helpCaseId,shareToken:this.data.shareToken,judgment:this.data.feedback.judgment,
+        suggestions,note:this.data.feedback.note,displayName:this.data.feedback.displayName
+      })
+      wx.showToast({title:'建议已留下',icon:'success'})
+      this.setData({'feedback.note':'',suggestionOptions:this.data.suggestionOptions.map(x=>Object.assign({},x,{selected:false}))})
+      this.load()
+    }catch(err){wx.showModal({title:'提交失败',content:String(err&&err.message||'HELP_FEEDBACK_FAILED'),showCancel:false})}
+    finally{wx.hideLoading()}
+  },
+  selectOutcome(e){this.setData({'resolution.outcome':e.currentTarget.dataset.key})},
+  onResolutionInput(e){this.setData({[`resolution.${e.currentTarget.dataset.key}`]:e.detail.value})},
+  async resolveCase(){
+    if(!this.data.caseData||!this.data.caseData.isOwner)return
+    wx.showModal({title:'把后续结果沉淀下来？',content:'这一步会把“后来怎么样了”与前面的同行判断连起来，成为以后可复用的真实案例。',confirmText:'保存结果',success:async res=>{
+      if(!res.confirm)return
+      wx.showLoading({title:'正在保存',mask:true})
+      try{
+        await cloudSync.resolveHelpCase({helpCaseId:this.data.helpCaseId,outcome:this.data.resolution.outcome,actualAction:this.data.resolution.actualAction,outcomeNote:this.data.resolution.outcomeNote})
+        wx.showToast({title:'已沉淀为案例',icon:'success'});this.load()
+      }catch(err){wx.showModal({title:'保存失败',content:String(err&&err.message||'HELP_RESOLVE_FAILED'),showCancel:false})}
+      finally{wx.hideLoading()}
+    }})
+  }
+})
