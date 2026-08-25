@@ -41,7 +41,7 @@ Page({
   onDateChange(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
   onSaveTemplateChange(e){this.setData({saveAsTemplate:e.detail.value})},
   save(){
-    const f=this.data.form
+    const f=Object.assign({},this.data.form,{acquisitionSource:this.data.fromShare?'shared_diary':''})
     if(!f.name.trim()){wx.showToast({title:'请填写细胞名称',icon:'none'});return}
     if(this.data.customConditionVisible&&!String(f.condition||'').trim()){wx.showToast({title:'请填写自定义培养条件',icon:'none'});return}
     if(this.data.saveAsTemplate)templateStore.saveTemplate(f)
