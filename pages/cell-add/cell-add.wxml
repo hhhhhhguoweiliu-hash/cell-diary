@@ -1,14 +1,15 @@
 <view class="container">
-  <view class="intro"><view class="eyebrow">CELL DIARY · v1.0 RC</view><view class="title">建立一皿细胞</view><view class="muted">先套模板，再补本批次和实验分组的信息。</view></view>
+  <view class="intro"><view class="eyebrow">CELL DIARY · v1.0 RC</view><view class="title">建立一皿细胞</view><view class="muted">先建立这一批细胞，后续换液、传代和观察都会沿同一条时间线继续记录。</view></view>
 
   <view class="card template-card" wx:if="{{templates.length}}"><view class="template-head"><view><view class="section-title">常用模板</view><view class="small muted">只预填培养信息，代次、日期、编号和实验分组仍由你确认。</view></view></view><view class="template-list"><view wx:for="{{templates}}" wx:key="id" class="template-chip {{activeTemplateId===item.id?'active':''}}" data-id="{{item.id}}" bindtap="applyTemplate">{{item.label}}</view></view></view>
 
   <view class="card form-card">
     <view class="field"><view class="label">细胞系 <text class="required">*</text></view><input class="input" placeholder="例如 ARPE-19 / HEK293T" value="{{form.name}}" data-key="name" bindinput="onInput" /></view>
     <view class="field"><view class="label">昵称 / 编号</view><input class="input" placeholder="例如 缺氧组#01、6孔板A" value="{{form.alias}}" data-key="alias" bindinput="onInput" /></view>
-    <view class="field"><view class="label">实验分组</view><input class="input" placeholder="例如 常氧对照、缺氧+cRGD、siVEGF组" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view>
+    <view class="field"><view class="label">实验分组</view><input class="input" placeholder="例如 正常对照、阴性对照、缺氧+cRGD" value="{{form.experimentGroup}}" data-key="experimentGroup" bindinput="onInput" /></view>
     <view class="grid2"><view class="field"><view class="label">当前代次</view><input class="input" type="number" placeholder="18" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view><view class="field"><view class="label">培养容器</view><picker mode="selector" range="{{vessels}}" bindchange="onVesselChange"><view class="picker-value {{form.vessel?'':'placeholder'}}">{{form.vessel||'请选择'}}</view></picker></view></view>
-    <view class="grid2"><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value {{form.condition?'':'placeholder'}}">{{form.condition||'请选择'}}</view></picker></view><view class="field"><view class="label">开始日期</view><picker mode="date" value="{{form.startedAt}}" bindchange="onDateChange" data-key="startedAt"><view class="picker-value">{{form.startedAt}}</view></picker></view></view>
+    <view class="grid2"><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value {{form.condition||customConditionVisible?'':'placeholder'}}">{{customConditionVisible?'其他 / 自定义':(form.condition||'请选择')}}</view></picker></view><view class="field"><view class="label">开始日期</view><picker mode="date" value="{{form.startedAt}}" bindchange="onDateChange" data-key="startedAt"><view class="picker-value">{{form.startedAt}}</view></picker></view></view>
+    <view wx:if="{{customConditionVisible}}" class="field"><view class="label">自定义培养条件</view><input class="input" placeholder="按你的实验设计填写，例如 1% O₂、药物浓度、特殊处理条件" value="{{form.condition}}" bindinput="onCustomConditionInput" /><view class="small muted">这里不限制预设选项，实验室自己的条件可以直接写。</view></view>
     <view class="field"><view class="label">培养基</view><input class="input" placeholder="按你的实验室培养体系填写" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
 
