@@ -3,35 +3,18 @@
     <view>
       <view class="eyebrow">MICRO DIARY · v1.1</view>
       <view class="title">显微日记</view>
-      <view class="subtitle">{{todayLabel}} · 今天先看需要处理的细胞</view>
+      <view class="subtitle">{{todayLabel}} · 把你的细胞养成一篇日记</view>
     </view>
     <view class="hero-badge">🔬</view>
   </view>
 
-  <view class="card vision-entry" bindtap="goVisionAI">
-    <view class="vision-top"><view><view class="section-title">🔬 AI 显微观察</view><view class="vision-title">拍一张细胞，让 AI 帮你看</view></view><view class="vision-beta">BETA</view></view>
-    <view class="small vision-copy">辅助观察汇合度、形态和分布；结果可人工修改后直接写进培养记录。</view>
-    <view class="vision-action">开始 AI 看图 →</view>
+  <view class="card">
+    <view class="section-title">从第一天一直记到传代</view>
+    <view class="small muted">建立一次细胞档案，后续换液、处理、拍照和传代都继续追加到同一条时间线。下一次记录会自动沿用基础信息，只改今天发生变化的部分。</view>
   </view>
 
-  <view class="card ai-entry" bindtap="goAI">
-    <view class="section-title">🤖 AI实验记录助手</view>
-    <view class="small muted">把碎片化描述整理成规范记录，并结合最近培养历史给出轻量提示</view>
-  </view>
-
-  <view class="card ai-observation">
-    <view class="section-title">🧠 今日AI观察</view>
-    <view class="small muted">{{aiObservation}}</view>
-  </view>
-
-  <!-- Demo experience is intentionally hidden for v1.1 Beta.
-  <view wx:if="{{hasDemo}}" class="demo-showcase card">
-    <view class="section-head"><view><view class="section-title">🧪 体验案例</view><view class="small muted">一个完整实验过程示例</view></view></view>
-    <view class="demo-title">ARPE-19 缺氧模型</view>
-    <view class="demo-flow"><view>Day 0 接种</view><text>→</text><view>Day 1 换液</view><text>→</text><view>Day 3 缺氧</view><text>→</text><view>Day 5 观察</view></view>
-    <view class="demo-note small muted">35% → 82% 汇合度变化 · 4次观察记录</view>
-  </view>
-  -->
+  <!-- AI features are intentionally disabled in the mini-program release.
+       The related code is retained for future Web/App clients. -->
 
   <view class="summary-grid">
     <view class="summary-card"><view class="summary-value">{{stats.cells}}</view><view class="summary-label">培养中</view></view>
@@ -60,11 +43,8 @@
   <view wx:if="{{cells.length===0}}" class="empty card">
     <view class="empty-icon">🔬</view>
     <view class="empty-title">先建立一皿细胞</view>
-    <view class="muted small">以后每天只需要更新状态，不必重复填写基础信息。</view>
+    <view class="muted small">以后每天只更新变化，不必反复填写同一套培养信息。</view>
     <button class="btn-primary empty-btn" bindtap="createCell">建立第一个细胞</button>
-    <!-- Demo loading entry is intentionally hidden for now.
-    <button class="btn-secondary empty-btn" bindtap="loadDemo">✨ 加载体验数据</button>
-    -->
   </view>
 
   <view wx:for="{{cells}}" wx:key="id" class="cell-card card" data-id="{{item.id}}" bindtap="openCell">
