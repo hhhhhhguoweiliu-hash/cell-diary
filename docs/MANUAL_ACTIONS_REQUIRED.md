@@ -9,6 +9,7 @@
 - 在哪里做：Mac 的 Xcode、iOS Simulator 和一台已授权测试的 iPhone。
 - 完成后 Codex 下一步做什么：根据编译错误、Swift warnings、测试日志和真机截图修复，并补记通过的 Xcode/iOS 版本。
 - 当前 fallback：Windows 端继续完成 Swift 源码、共享模型、mock 数据、网络抽象和可读性/结构检查，但不把它宣称为已在 iOS 编译通过。
+- 额外发布门槛：确认品牌 App Icon、Bundle ID、签名团队、Privacy Manifest 和相册/相机用途文案；当前工程故意不把空白 AppIcon 伪装为已完成资产。
 
 ## 2. 配置正式微信统一登录
 
@@ -21,7 +22,7 @@
 ## 3. 部署并验证 CloudBase 兼容后端
 
 - 为什么需要人工：代码提交不会自动部署云函数；登录 CloudBase 账号和选择生产环境涉及你的账户与真实用户数据。
-- 你具体要做什么：本轮后端代码通过本地审查后，在微信开发者工具或 CloudBase CLI 登录自己的账号，确认环境 ID，再部署指定云函数；部署前不要删除集合或真实数据。按届时文档运行只读探针和旧小程序回归流程。
+- 你具体要做什么：先选择非生产环境，备份相关集合，部署新增 `networkApi`（不要替换 `syncDiary` / `webDiary`），运行 `status` 和受保护 action 的只读探针。随后按 `scripts/migrations/README.md` 先执行默认 dry-run，核对计数与冲突；只有在环境 ID 二次确认后才可使用 `--apply --confirm-env=<exact-env-id>`。生产环境仍需再次单独授权。
 - 在哪里做：微信开发者工具 / 腾讯云 CloudBase 控制台或 CLI。
 - 完成后 Codex 下一步做什么：读取你提供的脱敏部署日志和探针结果，完成线上 API、旧数据兼容和小程序回归验收。
 - 当前 fallback：Web/iOS 本地使用 mock 数据；现有小程序生产数据与已部署云函数保持不动。
@@ -33,3 +34,11 @@
 - 在哪里做：Vercel/CloudBase 控制台及域名服务商。
 - 完成后 Codex 下一步做什么：执行部署、检查构建日志、页面路由、响应式、分享链接权限、API 错误和公开页访问范围。
 - 当前 fallback：本地开发服务器和 mock API 可继续完整测试，不影响代码推进。
+
+## 5. 确认 Cell / Record 的跨端写入策略
+
+- 为什么需要人工：现有小程序是本地优先、向云端备份，但没有可靠 pull/冲突合并；此时直接让 Web/iOS 写 Cell/Record 会形成 split-brain。
+- 你具体要做什么：根据首批用户场景决定下一阶段是“小程序继续唯一写端”，还是投资双向同步；若选择双向同步，需要确认冲突规则、离线队列、删除/归档语义、媒体上传成本和数据恢复责任。
+- 在哪里做：产品决策会议和一个非生产数据集；不要先在生产库试错。
+- 完成后 Codex 下一步做什么：实现版本/修订号、幂等写入、pull checkpoint、冲突可视化和跨端 E2E 测试，再开放当前明确禁用的 Cell/Record 写入口。
+- 当前 fallback：`networkApi`、Web live client 与 iOS live service 对 Cell/Record 保持只读或明确 `writeUnavailable`；Help/Protocol 知识层可独立推进。
