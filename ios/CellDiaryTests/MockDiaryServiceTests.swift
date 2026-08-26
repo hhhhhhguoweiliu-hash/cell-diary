@@ -4,7 +4,8 @@ import XCTest
 final class MockDiaryServiceTests: XCTestCase {
     func testCreatesPhotoRecordAndUpdatesCellSnapshot() async throws {
         let service = MockDiaryService()
-        let cell = try XCTUnwrap((try await service.cells()).first)
+        let initialCells = try await service.cells()
+        let cell = try XCTUnwrap(initialCells.first)
         var draft = RecordDraft.inheriting(from: cell, latest: nil)
         draft.confluence = 81
         draft.operation = "换液"
