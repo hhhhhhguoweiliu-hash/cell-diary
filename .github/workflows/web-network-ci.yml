@@ -1,0 +1,61 @@
+name: Web and Network CI
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - "cloudfunctions/networkApi/**"
+      - "shared/contracts/**"
+      - "scripts/validate-contracts.mjs"
+      - ".github/workflows/web-network-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "cloudfunctions/networkApi/**"
+      - "shared/contracts/**"
+      - "scripts/validate-contracts.mjs"
+      - ".github/workflows/web-network-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  network-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate shared domain contract
+        run: node scripts/validate-contracts.mjs
+
+      - name: Test network API compatibility
+        working-directory: cloudfunctions/networkApi
+        run: npm test
+
+      - name: Syntax-check network API
+        working-directory: cloudfunctions/networkApi
+        run: npm run check
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint, typecheck, test and build Web
+        working-directory: web
+        run: npm run check
