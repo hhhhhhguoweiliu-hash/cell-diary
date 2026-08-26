@@ -1,0 +1,53 @@
+name: iOS CI
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Static structure check
+        run: bash ios/scripts/verify_structure.sh
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build for simulator
+        working-directory: ios
+        run: >-
+          xcodebuild
+          -project CellDiary.xcodeproj
+          -scheme CellDiary
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
+
+      - name: Run unit tests
+        working-directory: ios
+        run: >-
+          xcodebuild
+          -project CellDiary.xcodeproj
+          -scheme CellDiary
+          -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest'
+          test

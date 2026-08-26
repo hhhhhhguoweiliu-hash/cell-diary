@@ -1,0 +1,5 @@
+CellDiary.xcodeproj/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.build/
