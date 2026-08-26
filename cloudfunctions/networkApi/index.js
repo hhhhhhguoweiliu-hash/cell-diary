@@ -39,6 +39,15 @@ function parseBody(event, context) {
   return {}
 }
 
+function actionInput(body) {
+  if (body && body.input && typeof body.input === 'object' && !Array.isArray(body.input)) return body.input
+  return body || {}
+}
+
+function hasForbiddenIdentity(value) {
+  return !!(value && (value.devIdentity || value.devUserId || value.authUserId || value.ownerOpenId || value.userId))
+}
+
 function isHttpInvocation(event, context) {
   return !!(event && (event.headers || event.requestContext || event.httpMethod || Object.prototype.hasOwnProperty.call(event, 'body')) || context && context.httpContext)
 }
@@ -80,9 +89,10 @@ function createNetworkHandler({ store, service, authenticate = authenticatePairS
     try {
       await ensureReady()
       const body = parseBody(event, context)
+      const input = actionInput(body)
       const action = clean(body.action, 60)
       if (!action) throw new Error('UNKNOWN_ACTION')
-      if (body.devIdentity || body.devUserId || body.authUserId || body.ownerOpenId || body.userId) {
+      if (hasForbiddenIdentity(body) || hasForbiddenIdentity(input)) {
         throw new Error('DEV_IDENTITY_FORBIDDEN')
       }
 
@@ -105,7 +115,7 @@ function createNetworkHandler({ store, service, authenticate = authenticatePairS
         if (token || !OPTIONAL_AUTH_ACTIONS.has(action)) {
           principal = await authenticate({ store, body, event, context, now: now() })
         }
-        const result = await domain.dispatch(action, body, principal)
+        const result = await domain.dispatch(action, input, principal)
         envelope = { success: true, result }
       }
     } catch (error) {
@@ -131,4 +141,5 @@ function getRuntimeHandler() {
 exports.main = async (event, context) => getRuntimeHandler()(event, context)
 exports.createNetworkHandler = createNetworkHandler
 exports.parseBody = parseBody
+exports.actionInput = actionInput
 exports.httpJson = httpJson
