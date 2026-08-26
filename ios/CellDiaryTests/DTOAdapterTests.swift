@@ -3,7 +3,8 @@ import XCTest
 
 final class DTOAdapterTests: XCTestCase {
     func testLegacyCellPayloadMapsEpochAndDefaultsToPrivate() throws {
-        let payload = #"{
+        let payload = #"""
+        {
           "id":"cell_legacy",
           "name":"ARPE-19",
           "alias":"对照",
@@ -12,7 +13,8 @@ final class DTOAdapterTests: XCTestCase {
           "lastScore":"good",
           "createdAt":1787184000000,
           "updatedAt":1787187600000
-        }"#.data(using: .utf8)!
+        }
+        """#.data(using: .utf8)!
 
         let dto = try JSONDecoder().decode(CellDTO.self, from: payload)
         let cell = dto.domain()
@@ -26,7 +28,8 @@ final class DTOAdapterTests: XCTestCase {
     }
 
     func testLegacyRecordImageMetaUsesResolvedCloudURLOnly() throws {
-        let payload = #"{
+        let payload = #"""
+        {
           "id":"rec_legacy",
           "cellId":"cell_legacy",
           "cellName":"ARPE-19",
@@ -35,7 +38,8 @@ final class DTOAdapterTests: XCTestCase {
           "imageMeta":[{"favorite":true,"note":"关键视野","cloudFileID":"cloud://image-1","cloudUploadedAt":1787187600000}],
           "createdAt":1787184000000,
           "updatedAt":1787187600000
-        }"#.data(using: .utf8)!
+        }
+        """#.data(using: .utf8)!
 
         let dto = try JSONDecoder().decode(RecordDTO.self, from: payload)
         let withoutURL = dto.domain()
@@ -48,7 +52,8 @@ final class DTOAdapterTests: XCTestCase {
     }
 
     func testNetworkDashboardShapeDoesNotInventShareGrantFromLegacyLink() throws {
-        let payload = #"{
+        let payload = #"""
+        {
           "recentCells":[{"id":"cell_1","name":"ARPE-19","createdAt":1787184000000,"updatedAt":1787184000000}],
           "recentRecords":[],
           "recentHelp":[{
@@ -62,7 +67,8 @@ final class DTOAdapterTests: XCTestCase {
           }],
           "labs":[],
           "counts":{"cells":1}
-        }"#.data(using: .utf8)!
+        }
+        """#.data(using: .utf8)!
 
         let dashboard = try JSONDecoder().decode(DashboardDTO.self, from: payload).domain()
 
@@ -73,7 +79,8 @@ final class DTOAdapterTests: XCTestCase {
     }
 
     func testCanonicalHelpAndLabIdentifiersDecode() throws {
-        let payload = #"{
+        let payload = #"""
+        {
           "recentCells":[],
           "recentRecords":[],
           "recentHelp":[{
@@ -86,7 +93,8 @@ final class DTOAdapterTests: XCTestCase {
             "createdAt":1787184000000
           }],
           "labs":[{"id":"lab_canonical","name":"视网膜组","createdAt":1787184000000}]
-        }"#.data(using: .utf8)!
+        }
+        """#.data(using: .utf8)!
 
         let dashboard = try JSONDecoder().decode(DashboardDTO.self, from: payload).domain()
 
