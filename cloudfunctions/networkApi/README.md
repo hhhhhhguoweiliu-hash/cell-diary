@@ -10,8 +10,28 @@ the production gateway by this task and does not replace `syncDiary` or
   token or `sessionToken` only.
 - A legacy `ownerOpenId` is mapped idempotently to an internal `User` and
   `AuthIdentity`; domain services receive only `principal.userId`.
-- Request-supplied `userId`, `ownerOpenId`, or dev identity values are rejected.
+- Request-supplied `userId`, `ownerOpenId`, or dev identity values are rejected,
+  including when they are placed inside a nested `input` object.
 - The pair session is a compatibility adapter, not the final login design.
+
+## Request envelope compatibility
+
+The handler accepts both request shapes during the cross-client transition:
+
+```json
+{"action":"cells.get","input":{"cellId":"cell_123"}}
+```
+
+and the existing flat CloudBase/iOS shape:
+
+```json
+{"action":"cells.get","cellId":"cell_123"}
+```
+
+The nested form is used by the new Web action client. The flat form remains
+supported for iOS and existing CloudBase callers. Both shapes are normalized
+before the domain dispatcher, and neither shape may supply its own user
+identity.
 
 ## Actions
 
