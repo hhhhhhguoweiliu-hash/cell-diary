@@ -3,4 +3,5 @@ Thumbs.db
 *.log
 node_modules/
 miniprogram_npm/
+.tools/
 project.private.config.json
