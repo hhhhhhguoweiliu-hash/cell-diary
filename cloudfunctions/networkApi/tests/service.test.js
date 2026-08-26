@@ -50,6 +50,26 @@ test('legacy-owned cells are mapped to the user but another lab member cannot re
   await assert.rejects(service.getCell(contextB, 'cell_a'), /CELL_ACCESS_DENIED/)
 })
 
+test('dashboard emits canonical ids, Help context and Record observation fields', async () => {
+  const { service } = fixture()
+  const context = await service.accessContext({ userId: 'usr_a' })
+  const dashboard = await service.dashboard(context)
+  const help = dashboard.recentHelp[0]
+  const lab = dashboard.labs[0]
+  const record = dashboard.recentRecords[0]
+
+  assert.equal(help.id, 'help_1')
+  assert.equal(Object.hasOwn(help, 'helpCaseId'), false)
+  assert.deepEqual(help.context, { cellName: '未命名细胞' })
+  assert.equal(Object.hasOwn(help, 'contextSnapshot'), false)
+  assert.equal(lab.id, 'lab_1')
+  assert.equal(Object.hasOwn(lab, 'labId'), false)
+  assert.equal(record.observedAt, record.createdAt)
+  assert.equal(record.visibility, 'private')
+  assert.deepEqual(record.allowedUserIds, [])
+  assert.deepEqual(record.allowedLabIds, [])
+})
+
 test('Help response dual-writes responder identity and outcome shadow-writes legacy fields', async () => {
   const { store, service } = fixture()
   const contextB = await service.accessContext({ userId: 'usr_b' })
