@@ -68,7 +68,7 @@ Page({
     if(!r){wx.showToast({title:'记录不存在',icon:'none'});return}
     const cell=storage.getCell(r.cellId)
     const imageItems=storage.normalizeImageMeta(r).map((item,index)=>{
-      const variantText=item.cloudVariant==='original'?'原图':(item.cloudVariant==='compressed'?'压缩图':'图片')
+      const variantText=item.cloudVariant==='direct'?'当前版本':(item.cloudVariant==='compressed'?'压缩图':'图片')
       return Object.assign({},item,{index,cloudUploaded:!!item.cloudFileID,cloudSizeText:formatBytes(item.cloudSize),cloudStatusText:item.cloudFileID?`已上传${variantText}${item.cloudSize?` · ${formatBytes(item.cloudSize)}`:''}`:'仅保存在本机'})
     })
     const aiObservations=buildAIObservations(r.ai)
@@ -95,13 +95,13 @@ Page({
     const index=Number(e.currentTarget.dataset.index),item=this.data.imageItems[index]
     if(!item||this.data.cloudImageBusy>=0)return
     wx.showActionSheet({
-      itemList:['压缩后上传（省云空间）','上传原图（保留全部细节）'],
+      itemList:['压缩后上传（省云空间）','直接上传当前图片'],
       success:res=>{
-        const variant=res.tapIndex===1?'original':'compressed'
-        const label=variant==='original'?'原图':'压缩图'
+        const variant=res.tapIndex===1?'direct':'compressed'
+        const label=variant==='direct'?'当前图片':'压缩图'
         wx.showModal({
           title:item.cloudUploaded?`重新上传${label}？`:`上传${label}到云端？`,
-          content:variant==='original'?'本机保存的原图会直接上传，不做二次压缩；细节最完整，但会占用更多云端空间。':'会从本机原图临时生成约 80% 质量的压缩图再上传；本机原图不会被替换，适合网页查看并节省云端空间。',
+          content:variant==='direct'?'不会再次压缩，会直接上传这条记录里当前保存的图片。如果选图时选择了原图，这里上传的就是原图；如果当时选择了压缩图，则保持压缩图。':'会从当前保存的图片临时生成约 80% 质量的压缩图再上传；本机图片不会被替换，适合网页查看并节省云端空间。',
           confirmText:'确认上传',
           success:confirm=>{if(confirm.confirm)this.performCloudUpload(index,item,variant)}
         })
@@ -109,23 +109,23 @@ Page({
     })
   },
   async performCloudUpload(index,item,variant){
-    this.setData({cloudImageBusy:index});wx.showLoading({title:variant==='original'?'上传原图':'正在压缩',mask:true})
+    this.setData({cloudImageBusy:index});wx.showLoading({title:variant==='direct'?'正在上传':'正在压缩',mask:true})
     try{
       await cloudSync.seed(this.data.cell?[this.data.cell]:[],this.data.record?[this.data.record]:[])
       await cloudSync.flush()
       const meta=await cloudSync.uploadRecordImage({recordId:this.data.id,index,filePath:item.src,variant})
       storage.updateImageMeta(this.data.id,index,{cloudFileID:meta.cloudFileID,cloudSize:meta.cloudSize,cloudUploadedAt:meta.cloudUploadedAt,cloudVariant:meta.cloudVariant||variant})
-      this.load();wx.showToast({title:variant==='original'?'原图已上传':'压缩图已上传',icon:'success'})
+      this.load();wx.showToast({title:variant==='direct'?'图片已上传':'压缩图已上传',icon:'success'})
     }catch(err){
       console.warn('Cloud image upload failed:',err)
       const message=String(err&&err.message||'CLOUD_IMAGE_UPLOAD_FAILED')
-      wx.showModal({title:'上传失败',content:message==='IMAGE_COMPRESSION_UNAVAILABLE'?'当前微信版本不支持图片压缩，请升级微信后重试，或选择上传原图。':message,showCancel:false})
+      wx.showModal({title:'上传失败',content:message==='IMAGE_COMPRESSION_UNAVAILABLE'?'当前微信版本不支持图片压缩，请升级微信后重试，或选择直接上传当前图片。':message,showCancel:false})
     }finally{wx.hideLoading();this.setData({cloudImageBusy:-1})}
   },
   removeImageCloud(e){
     const index=Number(e.currentTarget.dataset.index),item=this.data.imageItems[index]
     if(!item||!item.cloudUploaded||this.data.cloudImageBusy>=0)return
-    wx.showModal({title:'移除云端副本？',content:'只删除云端副本并释放云空间，本机原图不会删除。电脑网页版将不再显示这张图片。',confirmColor:'#B44A52',success:async res=>{
+    wx.showModal({title:'移除云端副本？',content:'只删除云端副本并释放云空间，本机图片不会删除。电脑网页版将不再显示这张图片。',confirmColor:'#B44A52',success:async res=>{
       if(!res.confirm)return
       this.setData({cloudImageBusy:index});wx.showLoading({title:'正在移除',mask:true})
       try{
