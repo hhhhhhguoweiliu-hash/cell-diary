@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="brand">显微日记</view>
+
+  <view wx:if="{{loading}}" class="card center">
+    <view class="spinner"></view>
+    <text class="muted">正在确认登录请求…</text>
+  </view>
+
+  <view wx:elif="{{error}}" class="card center">
+    <view class="icon error-icon">!</view>
+    <view class="title">无法登录网页版</view>
+    <view class="muted message">{{error}}</view>
+    <button class="secondary" bindtap="backHome">返回显微日记</button>
+  </view>
+
+  <view wx:elif="{{confirmed}}" class="card center">
+    <view class="icon success-icon">✓</view>
+    <view class="title">网页登录已确认</view>
+    <view class="muted message">电脑端会自动完成登录。你现在可以回到电脑继续使用显微日记。</view>
+    <button class="primary" bindtap="backHome">回到我的细胞</button>
+  </view>
+
+  <view wx:elif="{{cancelled}}" class="card center">
+    <view class="icon">×</view>
+    <view class="title">已取消登录</view>
+    <view class="muted message">这台电脑不会获得你的显微日记数据。</view>
+    <button class="secondary" bindtap="backHome">返回显微日记</button>
+  </view>
+
+  <view wx:else class="card">
+    <view class="eyebrow">WEB LOGIN</view>
+    <view class="title">确认登录显微日记网页版？</view>
+    <view class="device-card">
+      <view class="device-dot"></view>
+      <view class="device-copy">
+        <text class="device-title">{{deviceLabel}}</text>
+        <text wx:if="{{browserLabel}}" class="device-sub">{{browserLabel}}</text>
+      </view>
+    </view>
+    <view class="privacy">
+      <view class="privacy-title">确认后，这台电脑可以读取：</view>
+      <view class="privacy-item">• 你的 Cell 和培养记录</view>
+      <view class="privacy-item">• 已上传到云端的显微图片</view>
+      <view class="privacy-note">不会获得你的微信密码，也不会自动公开你的实验数据。</view>
+    </view>
+    <button class="primary" loading="{{confirming}}" disabled="{{confirming}}" bindtap="confirmLogin">确认登录</button>
+    <button class="secondary" disabled="{{confirming}}" bindtap="cancelLogin">取消</button>
+  </view>
+</view>
