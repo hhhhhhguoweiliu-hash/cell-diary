@@ -52,7 +52,7 @@ Page({
       if(c&&c.context&&c.context.cellName)wx.setNavigationBarTitle({title:`帮看 · ${c.context.cellName}`})
     }catch(err){
       const message=String(err&&err.message||'HELP_CASE_LOAD_FAILED')
-      this.setData({error:message==='HELP_ACCESS_DENIED'?'你没有权限查看这条求助，可能需要从原分享卡片进入或先加入课题组。':message})
+      this.setData({error:message==='HELP_ACCESS_DENIED'?'你没有权限查看这条求助，可能需要从原分享卡片进入或先加入课题组。':(message==='HELP_CASE_NOT_FOUND'?'这条求助已被作者撤回或不存在。':message)})
     }finally{this.setData({loading:false})}
   },
   resolvePoster(fileID){
@@ -96,5 +96,23 @@ Page({
       }catch(err){wx.showModal({title:'保存失败',content:String(err&&err.message||'HELP_RESOLVE_FAILED'),showCancel:false})}
       finally{wx.hideLoading()}
     }})
+  },
+  deleteCase(){
+    if(!this.data.caseData||!this.data.caseData.isOwner)return
+    wx.showModal({
+      title:'删除并撤回这条求助？',
+      content:'会删除这条 Help Case、所有同行回复和分享海报，原分享链接会立即失效；不会删除原 Cell / Record。此操作不可恢复。',
+      confirmText:'删除并撤回',confirmColor:'#B44A52',
+      success:async res=>{
+        if(!res.confirm)return
+        wx.showLoading({title:'正在撤回',mask:true})
+        try{
+          await cloudSync.deleteHelpCase({helpCaseId:this.data.helpCaseId})
+          wx.showToast({title:'已撤回求助',icon:'success'})
+          setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/pages/labs/labs'})}),300)
+        }catch(err){wx.showModal({title:'撤回失败',content:String(err&&err.message||'HELP_DELETE_FAILED'),showCancel:false})}
+        finally{wx.hideLoading()}
+      }
+    })
   }
 })
