@@ -1,0 +1,77 @@
+const PROFILE_CACHE_KEY='cell_diary_account_profile_v1'
+const PROFILE_LINKED_KEY='cell_diary_account_linked_v1'
+
+function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudInitialized)}
+function requirePrivacyAuthorization(){
+  if(typeof wx.requirePrivacyAuthorize!=='function')return Promise.resolve(true)
+  return new Promise((resolve,reject)=>wx.requirePrivacyAuthorize({success:()=>resolve(true),fail:reject}))
+}
+function getCachedProfile(){return wx.getStorageSync(PROFILE_CACHE_KEY)||null}
+function isLinked(){return wx.getStorageSync(PROFILE_LINKED_KEY)===true}
+function cacheProfile(profile){
+  if(profile&&profile.linked){wx.setStorageSync(PROFILE_CACHE_KEY,profile);wx.setStorageSync(PROFILE_LINKED_KEY,true)}
+  else{wx.removeStorageSync(PROFILE_CACHE_KEY);wx.removeStorageSync(PROFILE_LINKED_KEY)}
+  return profile
+}
+function clearLocalProfile(){cacheProfile(null)}
+async function accountCall(action,data={}){
+  if(!cloudReady())throw new Error('ACCOUNT_CLOUD_UNAVAILABLE')
+  await requirePrivacyAuthorization()
+  const res=await wx.cloud.callFunction({name:'accountProfile',data:Object.assign({action},data)})
+  const result=res&&res.result||{}
+  if(!result.success)throw new Error(result.error||'ACCOUNT_PROFILE_FAILED')
+  return result.result
+}
+async function checkNickname(nickname){
+  const content=String(nickname||'').trim().slice(0,80)
+  if(!content)return
+  await requirePrivacyAuthorization()
+  const res=await wx.cloud.callFunction({name:'contentCheck',data:{content,scene:1}})
+  const result=res&&res.result||{}
+  if(!result.success)throw new Error(result.error||'CONTENT_SECURITY_FAILED')
+  if(result.suggest&&result.suggest!=='pass')throw new Error('CONTENT_SECURITY_REJECTED')
+}
+function extension(filePath){
+  const match=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/)
+  const ext=match&&match[1]||'jpg'
+  return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'
+}
+async function uploadAvatar(filePath){
+  if(!filePath)return ''
+  await requirePrivacyAuthorization()
+  if(String(filePath).startsWith('cloud://'))return filePath
+  const cloudPath=`cell-diary-profiles/avatar_${Date.now()}_${Math.random().toString(36).slice(2,8)}.${extension(filePath)}`
+  const uploaded=await new Promise((resolve,reject)=>wx.cloud.uploadFile({cloudPath,filePath,success:resolve,fail:reject}))
+  if(!uploaded||!uploaded.fileID)throw new Error('ACCOUNT_AVATAR_UPLOAD_FAILED')
+  return uploaded.fileID
+}
+async function getProfile(){
+  const profile=await accountCall('getProfile')
+  if(profile&&profile.linked)cacheProfile(profile)
+  return profile||{linked:false}
+}
+async function saveProfile({nickname,avatarPath='',avatarFileID=''}){
+  const cleanNickname=String(nickname||'').trim().slice(0,40)
+  if(!cleanNickname)throw new Error('ACCOUNT_NICKNAME_REQUIRED')
+  await checkNickname(cleanNickname)
+  let newAvatarFileID=String(avatarFileID||'')
+  let uploadedHere=false
+  if(avatarPath&&avatarPath!==avatarFileID&&!String(avatarPath).startsWith('cloud://')){
+    newAvatarFileID=await uploadAvatar(avatarPath);uploadedHere=true
+  }
+  try{
+    const profile=await accountCall('saveProfile',{nickname:cleanNickname,avatarFileID:newAvatarFileID})
+    cacheProfile(profile)
+    return profile
+  }catch(err){
+    if(uploadedHere&&newAvatarFileID){try{await wx.cloud.deleteFile({fileList:[newAvatarFileID]})}catch(cleanErr){}}
+    throw err
+  }
+}
+async function deleteProfile(){
+  const result=await accountCall('deleteProfile')
+  clearLocalProfile()
+  return result
+}
+
+module.exports={PROFILE_CACHE_KEY,PROFILE_LINKED_KEY,isLinked,getCachedProfile,cacheProfile,clearLocalProfile,getProfile,saveProfile,deleteProfile,requirePrivacyAuthorization}
