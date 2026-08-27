@@ -4,9 +4,9 @@
 
   <view class="card section web-card">
     <view class="section-title">电脑网页版</view>
-    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。显微图片按原图选择并保存在本机；只有你在记录详情里手动点“上传原图”的图片，电脑端才可查看。</view>
+    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。显微图片在手机内按原图保存；需要电脑端查看时，可在记录详情中自行选择上传压缩图或原图。</view>
     <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view><view class="small muted">自动同步</view></view><view class="sync-pill on">云端同步</view></view>
-    <view class="sync-rule"><view><view class="sync-rule-title">显微原图</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动上传原图</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">显微原图</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动选择上传</view></view>
     <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">同步现有文字记录</button>
     <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
     <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制</view></view>
@@ -16,7 +16,7 @@
   <view class="card section">
     <view class="section-title">云端图片空间</view>
     <view class="usage-row"><view><view class="usage-number">{{cloudUsageText}}</view><view class="small muted">当前已使用</view></view><view class="sync-pill on">{{cloudPlanText}}</view></view>
-    <view class="small muted desc">图片只有手动上传后才占用云空间。后续这里可接入免费额度、积分兑换空间和会员扩容，不需要为所有用户默认承担图片存储成本。</view>
+    <view class="small muted desc">图片只有手动上传后才占用云空间。压缩图适合节省空间和电脑端查看；原图适合需要完整显微细节的场景。本机保存的原图不会因为选择压缩上传而被替换。</view>
   </view>
 
   <view class="card section"><view class="section-title">反馈中心</view><view class="small muted desc">遇到问题、想增加功能，或者有实验记录需求，都可以反馈给作者。</view><button class="btn-primary" bindtap="openFeedback">💡 提交反馈</button></view>
@@ -27,6 +27,6 @@
 
   <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时勾选保存的培养组合会出现在这里。</view><view wx:for="{{templates.length?templates:[]}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view></view></view>
 
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微原图仍以本地存储为默认。你主动上传的原图不再二次压缩，才会在电脑端出现。</view></view>
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微原图仍以本地存储为默认。云端图片由你逐张选择上传压缩图或原图。</view></view>
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>
