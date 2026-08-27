@@ -3,6 +3,17 @@ name: Upload WeChat Mini Program
 on:
   push:
     branches: [main]
+    paths:
+      - 'pages/**'
+      - 'utils/**'
+      - 'cloudfunctions/syncDiary/**'
+      - 'app.js'
+      - 'app.json'
+      - 'app.wxss'
+      - 'project.config.json'
+      - 'sitemap.json'
+      - 'scripts/wechat-upload.js'
+      - '.github/workflows/wechat-upload.yml'
   workflow_dispatch:
 
 permissions:
