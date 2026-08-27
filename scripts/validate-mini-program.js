@@ -22,7 +22,7 @@ function tagsOf(source){
       else if(char==='>')break
     }
     if(end<text.length){tags.push(text.slice(i,end+1));i=end}
-  })
+  }
   return tags
 }
 
