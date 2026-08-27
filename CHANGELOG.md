@@ -1,14 +1,23 @@
 # Changelog
 
-## 1.2.2-beta - 2026-08-27 · Release Integration
+## 1.2.2-beta - 2026-08-27 · Release Integration + Data / Privacy Guard
 
 - PR #14 已合并到 `main`，整合 Codex 尚未进入主线的 v1.2 小程序工作与最终显微图片质量选择流程。
+- PR #15 已合并到 `main`，完成 PR #1–#12 历史功能、旧用户数据升级与隐私边界发行审计。
 - 今日记录的显微图片选择允许用户在微信选择器中决定使用原图或压缩图，不再强制某一种质量。
 - 图片继续遵循“本地优先”：添加到 Record 后默认不自动上传 CloudBase。
 - Record 详情页手动上云时可选择“直接上传当前图片”或“压缩后上传（约 80% quality）”；二次压缩只生成云端临时副本，不替换本机图片。
 - 云端图片本地元数据记录 `cloudVariant`（`direct` / `compressed`），并兼容旧记录。
-- 新增 Mini Program CI：验证 WXML/JSON、图片质量策略、多操作兼容和小程序 JavaScript 语法。
-- 用户已完成实际体验测试，当前准备作为下一版微信小程序发行基线。
+- 恢复 JSON 备份导入、自定义模板删除、归档 Cell 恢复和导出文件分享等被后续开发覆盖的历史能力。
+- 新增 storage upgrade compatibility 自动测试：保护现有 v2 Cell / Record、v1 → v2 迁移、旧 `operation`、旧图片元数据和 additive JSON restore。
+- “清空全部本地数据”现在同时处理本机持久图片、自定义模板、本地 Help 访问历史/share token、反馈草稿与相关提示状态，并排队请求清理云端 Cell / Record。
+- 云端删除 Record / Cell / clearAll 时会清理对应手动上传的显微图片文件，避免数据库记录删除后遗留孤儿图片。
+- Help Case 新增作者“删除并撤回”：删除 Case、同行回复和分享海报，使旧分享链接失效，同时不删除原 Cell / Record。
+- 欢迎页与设置页明确本地/云端、Lab、Help、图片和 AI 数据边界；加入课题组不会自动公开成员的 Cell / Record。
+- 反馈中心明确区分“只保存在本机的反馈草稿”和微信官方 feedback 提交，避免把本机保存误写成已发送。
+- 小程序发行版继续不启用 AI 看图 UI，也不在欢迎页宣传自动 AI 分析。
+- Mini Program CI 现在验证历史页面、图片策略、备份恢复、隐私删除/撤回守卫、多操作兼容、旧用户升级兼容和 JavaScript/WXML 结构。
+- 用户已完成显微图片质量选择实际体验测试；正式发行前仍要求从旧版本真实数据做一次升级冒烟测试。
 - Web 扫码登录 PR #13 继续保持未合并、主动暂停，不进入本次小程序发行。
 
 ## 1.2.1-beta - 2026-08-27 · Original Micrograph Experiment
