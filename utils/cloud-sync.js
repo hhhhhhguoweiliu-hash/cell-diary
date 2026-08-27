@@ -56,9 +56,9 @@ function compressImage(filePath){
   if(!wx.compressImage)return Promise.reject(new Error('IMAGE_COMPRESSION_UNAVAILABLE'))
   return new Promise((resolve,reject)=>wx.compressImage({src:filePath,quality:80,success:r=>r&&r.tempFilePath?resolve(r.tempFilePath):reject(new Error('IMAGE_COMPRESSION_FAILED')),fail:reject}))
 }
-async function uploadRecordImage({recordId,index,filePath,variant='original'}){
+async function uploadRecordImage({recordId,index,filePath,variant='direct'}){
   if(!recordId||!filePath)throw new Error('IMAGE_UPLOAD_INPUT_REQUIRED')
-  const normalizedVariant=variant==='compressed'?'compressed':'original'
+  const normalizedVariant=variant==='compressed'?'compressed':'direct'
   const uploadPath=normalizedVariant==='compressed'?await compressImage(filePath):filePath
   const size=await fileSize(uploadPath)
   const quota=await call('quotaCheck',{size})
