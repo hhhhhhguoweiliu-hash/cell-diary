@@ -31,7 +31,8 @@ function normalizeImageMeta(record){
   const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
   return images.map((src,index)=>{
     const item=source[index]||{}
-    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant:item.cloudVariant==='compressed'?'compressed':(item.cloudVariant==='original'?'original':'')}
+    const cloudVariant=item.cloudVariant==='compressed'?'compressed':((item.cloudVariant==='direct'||item.cloudVariant==='original')?'direct':'')
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant}
   })
 }
 function updateImageMeta(recordId,index,patch){
@@ -41,9 +42,9 @@ function updateImageMeta(recordId,index,patch){
   if(index<0||index>=meta.length) throw new Error('IMAGE_NOT_FOUND')
   const current=meta[index]
   meta[index]=Object.assign({},current,patch||{})
-  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0),cloudVariant:x.cloudVariant==='compressed'?'compressed':(x.cloudVariant==='original'?'original':'')}))})
+  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0),cloudVariant:x.cloudVariant==='compressed'?'compressed':(x.cloudVariant==='direct'?'direct':'')}))})
 }
-function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
+function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r => r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
 
 function createCell(form) {
   const now=Date.now()
