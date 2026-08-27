@@ -11,6 +11,7 @@
     "pages/labs/labs",
     "pages/lab/lab",
     "pages/help-case/help-case",
+    "pages/web-login/web-login",
     "pages/stats/stats",
     "pages/group-compare/group-compare",
     "pages/search/search",
