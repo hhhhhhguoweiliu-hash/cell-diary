@@ -46,7 +46,7 @@
 
     <view wx:if="{{mode==='help'}}" class="card control-card">
       <view class="section-title">你想问别人什么？</view>
-      <view class="small muted">先选一句常用问题，也可以改成你自己的话。系统会把当时的 Cell 上下文一起保存，避免别人反复追问背景。</view>
+      <view class="small muted">先选一句常用问题，也可以改成你自己的话。启用云端求助后，系统才会保存这一条问题的必要上下文用于收集回复。</view>
       <view class="help-category-label">求助类型</view><view class="help-category-chips"><view wx:for="{{helpCategories}}" wx:key="key" class="help-category-chip {{helpCategory===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectHelpCategory">{{item.label}}</view></view>
       <view wx:if="{{helpCategory==='cell_resource_lead'}}" class="resource-safety-note">这里只发布资源线索和联系人需求，不在小程序内完成实体细胞交易；来源、检测、材料转移和运输仍由双方实验室按规范确认。</view>
       <view class="question-chips">
@@ -54,7 +54,7 @@
       </view>
       <textarea class="question-input" maxlength="80" value="{{question}}" bindinput="onQuestionInput" bindblur="onQuestionBlur" placeholder="例如：传代后 24 小时变成这样正常吗？" />
 
-      <view class="help-case-status {{helpCaseId?'ready':''}}">{{helpCaseStatus || '正在准备可回复的问题…'}}</view>
+      <view class="help-case-status {{helpCaseId?'ready':''}}">{{helpCaseStatus || '未启用云端求助时，仍可分享普通微信卡片；启用后可收集回复。'}}</view>
       <view class="help-actions">
         <button class="btn-ghost" bindtap="publishToLab">发布到课题组</button>
         <button wx:if="{{helpCaseId}}" class="btn-ghost" bindtap="openMyHelpCase">查看问题与回复</button>
@@ -79,9 +79,10 @@
     <view class="canvas-wrap"><canvas class="canvas" canvas-id="shareCanvas"></canvas></view>
 
     <view class="card channel-card">
-      <view class="channel-head"><view><view class="section-title">微信好友 / 实验室群</view><view class="small muted">发的是可点击的小程序卡片。{{mode==='help'?'对方点开后能直接评价和给建议；':'别人点开后可以直接看到这份分享。'}}</view></view><view class="channel-badge">回流</view></view>
+      <view class="channel-head"><view><view class="section-title">微信好友 / 实验室群</view><view class="small muted">发的是可点击的小程序卡片。{{mode==='help'?(helpCaseId?'对方点开后能直接评价和给建议。':'当前只分享这张求助卡；未启用云端时不会保存或收集回复。'):'别人点开后可以直接看到这份分享。'}}</view></view><view class="channel-badge">回流</view></view>
       <view class="cloud-status">{{cloudStatus}}</view>
-      <button class="btn-primary" open-type="share" disabled="{{mode==='help' && !helpCaseId}}">{{mode==='help'?'发到微信 · 邀请别人帮看':'发到微信'}}</button>
+      <button class="btn-primary" open-type="share">{{mode==='help'?(helpCaseId?'发到微信 · 邀请别人帮看':'发到微信 · 分享求助卡'):'发到微信'}}</button>
+      <navigator wx:if="{{mode==='help' && !helpCaseId}}" class="small muted" url="/pages/settings/settings">想让对方直接回复？请先到“数据与设置”启用云同步，再重新进入这页分享。</navigator>
     </view>
 
     <view class="card channel-card">
@@ -90,6 +91,6 @@
       <button class="btn-ghost copy" bindtap="copyText">复制配套文字</button>
     </view>
 
-    <view class="privacy-note small muted">普通成长/对比只分享当前生成卡片。使用「找人看看」时，会额外保存这次求助的结构化上下文和后续反馈，用于形成可复用案例；你的其他本地记录和未选择图片不会自动公开。</view>
+    <view class="privacy-note small muted">普通成长/对比只分享当前生成卡片。使用「找人看看」但未启用云端时，也只分享当前卡片；只有明确启用云端求助后，才会额外保存这一条求助的结构化上下文和后续反馈。你的其他本地记录和未选择图片不会自动公开。</view>
   </block>
 </view>
