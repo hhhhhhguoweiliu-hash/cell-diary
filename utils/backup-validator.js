@@ -1,12 +1,13 @@
-// 备份校验工具（Beta阶段）
-// 用于正式云备份接入前，统一检查导入数据格式
+// 备份校验工具
+// 兼容历史“细胞日记本”备份与当前“显微日记”备份。
 
 function validateBackup(payload) {
   if (!payload || typeof payload !== 'object') {
     return { ok: false, reason: 'INVALID_PAYLOAD' }
   }
 
-  if (payload.app && payload.app !== '细胞日记本') {
+  const allowedApps = ['显微日记', '细胞日记本']
+  if (payload.app && !allowedApps.includes(payload.app)) {
     return { ok: false, reason: 'APP_MISMATCH' }
   }
 
