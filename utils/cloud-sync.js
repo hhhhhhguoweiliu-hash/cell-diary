@@ -11,11 +11,17 @@ function setPending(items){wx.setStorageSync(PENDING_KEY,items.slice(-200))}
 function hasConsent(){return wx.getStorageSync(CONSENT_KEY)===true}
 function setConsent(enabled){
   wx.setStorageSync(CONSENT_KEY,!!enabled)
-  try{if(getApp&&getApp().globalData)getApp().globalData.cloudConsent=!!enabled}catch(err){}
+  try{
+    if(getApp&&getApp().globalData){
+      const data=getApp().globalData
+      data.cloudConsent=!!enabled
+      data.cloudAvailable=!!enabled&&!!data.cloudInitialized
+    }
+  }catch(err){}
   if(enabled)scheduleFlush()
   return !!enabled
 }
-function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudAvailable)}
+function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudInitialized)}
 function available(){return cloudReady()&&hasConsent()}
 function requirePrivacyAuthorization(){
   if(typeof wx.requirePrivacyAuthorize!=='function')return Promise.resolve(true)
