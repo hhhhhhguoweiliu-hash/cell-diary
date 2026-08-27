@@ -124,7 +124,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       async logoutLive() {
         const token = window.localStorage.getItem(WEB_SESSION_KEY) ?? "";
         if (token) {
-          try { await new WebAuthClient().unlink(token); } catch (error) {}
+          try { await new WebAuthClient().unlink(token); } catch {}
         }
         window.localStorage.removeItem(WEB_SESSION_KEY);
         window.location.reload();
