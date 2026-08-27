@@ -3,9 +3,17 @@ name: WeChat Mobile Preview
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'CHANGELOG.md'
+    paths:
+      - 'pages/**'
+      - 'utils/**'
+      - 'cloudfunctions/syncDiary/**'
+      - 'app.js'
+      - 'app.json'
+      - 'app.wxss'
+      - 'project.config.json'
+      - 'sitemap.json'
+      - '.github/scripts/wechat-preview.js'
+      - '.github/workflows/wechat-preview.yml'
   workflow_dispatch:
 
 permissions:
