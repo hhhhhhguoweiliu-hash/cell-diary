@@ -32,7 +32,7 @@
 
   <view class="card section" wx:if="{{imageItems.length}}">
     <view class="section-title">显微图片</view>
-    <view class="small muted image-help">选择和保存时使用原图。原图默认只保存在本机；手动上传时不再二次压缩，电脑网页版才能显示该图片。</view>
+    <view class="small muted image-help">手机内始终保存所选原图。需要在电脑网页版查看时，再手动选择上传压缩图或原图；压缩上传不会替换本机原图。</view>
     <view class="image-grid">
       <view wx:for="{{imageItems}}" wx:key="index" class="image-card">
         <view class="image-wrap"><image class="thumb {{item.favorite?'favorite-image':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewImage" /><view wx:if="{{record.isKey}}" class="record-key-mark">关键</view><view wx:if="{{item.favorite}}" class="image-star">★</view><view class="cloud-badge {{item.cloudUploaded?'on':''}}">{{item.cloudUploaded?'☁ 已上云':'本地'}}</view></view>
@@ -40,7 +40,7 @@
         <view class="image-actions"><button class="image-action {{item.favorite?'active':''}}" data-index="{{item.index}}" bindtap="toggleFavorite">{{item.favorite?'★ 已收藏':'☆ 收藏'}}</button><button class="image-action" data-index="{{item.index}}" bindtap="editImageNote">{{item.note?'改备注':'写备注'}}</button></view>
         <view class="cloud-image-box">
           <view><view class="cloud-image-status">{{item.cloudStatusText}}</view><view class="small muted">{{item.cloudUploaded?'电脑端可查看；本机原图仍保留。':'不占用云端图片空间。'}}</view></view>
-          <view class="cloud-image-actions"><button class="cloud-upload-btn" loading="{{cloudImageBusy===item.index}}" disabled="{{cloudImageBusy>=0}}" data-index="{{item.index}}" bindtap="uploadImageCloud">{{item.cloudUploaded?'重新上传原图':'上传原图'}}</button><button wx:if="{{item.cloudUploaded}}" class="cloud-remove-btn" disabled="{{cloudImageBusy>=0}}" data-index="{{item.index}}" bindtap="removeImageCloud">移除云端</button></view>
+          <view class="cloud-image-actions"><button class="cloud-upload-btn" loading="{{cloudImageBusy===item.index}}" disabled="{{cloudImageBusy>=0}}" data-index="{{item.index}}" bindtap="uploadImageCloud">{{item.cloudUploaded?'重新上传':'上传云端'}}</button><button wx:if="{{item.cloudUploaded}}" class="cloud-remove-btn" disabled="{{cloudImageBusy>=0}}" data-index="{{item.index}}" bindtap="removeImageCloud">移除云端</button></view>
         </view>
       </view>
     </view>
