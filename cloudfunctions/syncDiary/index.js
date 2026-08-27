@@ -36,6 +36,10 @@ function isCollectionExistsError(err){
   const text=String(err&&((err.code||'')+' '+(err.message||err.errMsg||''))||'').toLowerCase()
   return text.includes('already exist')||text.includes('collection exist')||text.includes('database_collection_exist')||text.includes('database_collection_already_exist')||text.includes('resourceexist')||text.includes('resource exist')||text.includes('table exist')||text.includes('table already exist')||text.includes('409')
 }
+function isFileMissingError(err){
+  const text=String(err&&((err.code||'')+' '+(err.message||err.errMsg||''))||'').toLowerCase()
+  return text.includes('not found')||text.includes('not exist')||text.includes('file_not_exist')||text.includes('resource not exist')
+}
 async function ensureCollections(){
   if(collectionsReady)return
   if(collectionsReadyPromise)return collectionsReadyPromise
@@ -60,17 +64,56 @@ function safeRecord(raw){
   }
   return x
 }
+function recordCloudFiles(record){
+  const fileIDs=[],seen=new Set();let totalBytes=0
+  ;(Array.isArray(record&&record.imageMeta)?record.imageMeta:[]).forEach(item=>{
+    const fileID=clean(item&&item.cloudFileID,1000)
+    if(fileID&&!seen.has(fileID)){seen.add(fileID);fileIDs.push(fileID);totalBytes+=Math.max(0,Number(item&&item.cloudSize||0))}
+  })
+  return {fileIDs,totalBytes}
+}
+async function deleteCloudFiles(fileIDs){
+  for(const fileID of [...new Set((fileIDs||[]).filter(Boolean))]){
+    try{await cloud.deleteFile({fileList:[fileID]})}
+    catch(err){if(!isFileMissingError(err)){console.error('[syncDiary] cloud file delete failed',fileID,err);throw new Error('CLOUD_IMAGE_DELETE_FAILED')}}
+  }
+}
+async function reduceUsage(owner,bytes){
+  const amount=Math.max(0,Number(bytes||0));if(!amount)return
+  const usage=await usageStatus(owner),uid=hash(owner),next=Math.max(0,Number(usage.usedBytes||0)-amount)
+  try{await db.collection(USAGE).doc(uid).update({data:{usedBytes:next,updatedAt:db.serverDate()}})}
+  catch(err){await db.collection(USAGE).doc(uid).set({data:{ownerOpenId:owner,usedBytes:next,createdAt:db.serverDate(),updatedAt:db.serverDate()}})}
+}
 async function setEntity(owner,entity,payload){
   const id=clean(payload&&payload.id,160);if(!id)throw new Error('LOCAL_ID_REQUIRED')
   const collection=entity==='cell'?CELLS:RECORDS
   const safe=entity==='cell'?safeCell(payload):safeRecord(payload)
   await db.collection(collection).doc(docId(owner,id)).set({data:Object.assign({},safe,{ownerOpenId:owner,localId:id,cloudUpdatedAt:db.serverDate(),clientUpdatedAt:Number(payload.updatedAt||payload.createdAt||now())})})
 }
-async function deleteRecord(owner,id){await db.collection(RECORDS).doc(docId(owner,id)).remove().catch(()=>{})}
+async function deleteRecordDocument(owner,record){
+  if(!record)return
+  const files=recordCloudFiles(record)
+  await deleteCloudFiles(files.fileIDs)
+  const id=record._id||docId(owner,clean(record.localId||record.id,160))
+  await db.collection(RECORDS).doc(id).remove()
+  await reduceUsage(owner,files.totalBytes)
+}
+async function deleteRecord(owner,id){
+  let record=null
+  try{record=(await db.collection(RECORDS).doc(docId(owner,id)).get()).data}catch(err){return}
+  await deleteRecordDocument(owner,record)
+}
 async function deleteCell(owner,id){
-  await db.collection(CELLS).doc(docId(owner,id)).remove().catch(()=>{})
   const res=await db.collection(RECORDS).where({ownerOpenId:owner,cellId:id}).limit(1000).get()
-  for(const item of res.data||[])await db.collection(RECORDS).doc(item._id).remove().catch(()=>{})
+  for(const item of res.data||[])await deleteRecordDocument(owner,item)
+  await db.collection(CELLS).doc(docId(owner,id)).remove().catch(()=>{})
+}
+async function clearOwnedCellsAndRecords(owner){
+  const records=await db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get()
+  for(const item of records.data||[])await deleteRecordDocument(owner,item)
+  const cells=await db.collection(CELLS).where({ownerOpenId:owner}).limit(1000).get()
+  for(const item of cells.data||[])await db.collection(CELLS).doc(item._id).remove().catch(()=>{})
+  return {cells:(cells.data||[]).length,records:(records.data||[]).length}
 }
 async function batchMutate(owner,mutations){
   const list=Array.isArray(mutations)?mutations.slice(0,50):[]
@@ -78,10 +121,7 @@ async function batchMutate(owner,mutations){
     const entity=m&&m.entity==='cell'?'cell':'record',op=m&&m.op||'upsert'
     if(op==='upsert')await setEntity(owner,entity,m.doc||{})
     else if(op==='delete')entity==='cell'?await deleteCell(owner,clean(m.id,160)):await deleteRecord(owner,clean(m.id,160))
-    else if(op==='clearAll'){
-      const cells=await db.collection(CELLS).where({ownerOpenId:owner}).limit(1000).get();for(const x of cells.data||[])await db.collection(CELLS).doc(x._id).remove().catch(()=>{})
-      const records=await db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get();for(const x of records.data||[])await db.collection(RECORDS).doc(x._id).remove().catch(()=>{})
-    }
+    else if(op==='clearAll')await clearOwnedCellsAndRecords(owner)
   }
   return {count:list.length}
 }
@@ -132,10 +172,10 @@ async function removeCloudImage(owner,event){
   const recordId=clean(event.recordId,160),index=Math.max(0,Number(event.index||0)),rid=docId(owner,recordId);let record
   try{record=(await db.collection(RECORDS).doc(rid).get()).data}catch(err){throw new Error('CLOUD_RECORD_NOT_FOUND')}
   const meta=Array.isArray(record.imageMeta)?record.imageMeta.slice():[],old=meta[index]||{},fileID=clean(old.cloudFileID,1000),oldSize=Math.max(0,Number(old.cloudSize||0))
-  if(fileID)await cloud.deleteFile({fileList:[fileID]}).catch(()=>{})
+  if(fileID)await deleteCloudFiles([fileID])
   if(meta[index])meta[index]=Object.assign({},old,{cloudFileID:'',cloudSize:0,cloudUploadedAt:0})
   await db.collection(RECORDS).doc(rid).update({data:{imageMeta:meta,cloudUpdatedAt:db.serverDate()}})
-  if(oldSize){const uid=hash(owner);await db.collection(USAGE).doc(uid).update({data:{usedBytes:_.inc(-oldSize),updatedAt:db.serverDate()}}).catch(()=>{})}
+  if(oldSize)await reduceUsage(owner,oldSize)
   return {removed:!!fileID,usage:await usageStatus(owner)}
 }
 
@@ -307,6 +347,17 @@ async function resolveHelpCase(owner,event){
   await db.collection(HELP_CASES).doc(helpDocId(helpCaseId)).update({data:{status:'resolved',outcome,actualAction:clean(event.actualAction,500),outcomeNote:clean(event.outcomeNote,800),followUpRecordId:clean(event.followUpRecordId,160),resolvedAt,updatedAt:db.serverDate()}})
   return {helpCaseId,status:'resolved',outcome,resolvedAt}
 }
+async function deleteHelpCase(owner,event){
+  const helpCaseId=clean(event.helpCaseId,160),caseData=await getHelpRaw(helpCaseId)
+  if(!caseData)throw new Error('HELP_CASE_NOT_FOUND')
+  if(caseData.ownerOpenId!==owner)throw new Error('HELP_OWNER_REQUIRED')
+  const posterFileID=clean(caseData.posterFileID,1000)
+  if(posterFileID)await deleteCloudFiles([posterFileID])
+  const responses=(await db.collection(HELP_RESPONSES).where({helpCaseId}).limit(200).get()).data||[]
+  for(const response of responses)await db.collection(HELP_RESPONSES).doc(response._id).remove().catch(()=>{})
+  await db.collection(HELP_CASES).doc(helpDocId(helpCaseId)).remove()
+  return {helpCaseId,deleted:true,responseCount:responses.length}
+}
 async function listLabHelp(owner,event){
   const labId=clean(event.labId,160);await requireMembership(owner,labId)
   const result=await db.collection(HELP_CASES).where({labId}).limit(200).get()
@@ -337,6 +388,7 @@ exports.main=async(event)=>{
     if(action==='getHelpCase')return {success:true,result:await getHelpCase(OPENID,event)}
     if(action==='addHelpFeedback')return {success:true,result:await addHelpFeedback(OPENID,event)}
     if(action==='resolveHelpCase')return {success:true,result:await resolveHelpCase(OPENID,event)}
+    if(action==='deleteHelpCase')return {success:true,result:await deleteHelpCase(OPENID,event)}
     if(action==='listLabHelp')return {success:true,result:await listLabHelp(OPENID,event)}
     return {success:false,error:'UNKNOWN_ACTION'}
   }catch(err){console.error('[syncDiary]',err);return {success:false,error:err&&err.message?err.message:'SYNC_FAILED'}}
