@@ -46,10 +46,19 @@ wxmlFiles.forEach(validateWxml)
 
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
 if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*\]/.test(addPage)){
-  throw new Error('pages/add/add.js: microscope image picker must request the original image')
+  throw new Error('pages/add/add.js: microscope image picker must preserve the original image locally')
 }
 if(/sizeType\s*:\s*\[\s*['"]compressed['"]\s*\]/.test(addPage)){
-  throw new Error('pages/add/add.js: compressed microscope image selection is not allowed')
+  throw new Error('pages/add/add.js: compressed microscope image selection must not replace the local original')
 }
 
-console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, original image policy`)
+const detailPage=fs.readFileSync(path.join('pages','detail','detail.js'),'utf8')
+if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/original/.test(detailPage)){
+  throw new Error('pages/detail/detail.js: cloud upload must let the user choose compressed or original')
+}
+const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
+if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)){
+  throw new Error('utils/cloud-sync.js: compressed cloud upload must use an explicit temporary compression step')
+}
+
+console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, local-original + selectable cloud image policy`)
