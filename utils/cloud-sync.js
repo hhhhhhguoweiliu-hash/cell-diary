@@ -52,16 +52,24 @@ async function createPairCode(){return call('createPairCode')}
 async function getUsage(){return call('usage')}
 function fileSize(filePath){return new Promise((resolve,reject)=>wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject}))}
 function extension(filePath){const m=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/);const ext=m&&m[1]||'jpg';return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'}
-async function uploadRecordImage({recordId,index,filePath}){
+function compressImage(filePath){
+  if(!wx.compressImage)return Promise.reject(new Error('IMAGE_COMPRESSION_UNAVAILABLE'))
+  return new Promise((resolve,reject)=>wx.compressImage({src:filePath,quality:80,success:r=>r&&r.tempFilePath?resolve(r.tempFilePath):reject(new Error('IMAGE_COMPRESSION_FAILED')),fail:reject}))
+}
+async function uploadRecordImage({recordId,index,filePath,variant='original'}){
   if(!recordId||!filePath)throw new Error('IMAGE_UPLOAD_INPUT_REQUIRED')
-  const size=await fileSize(filePath)
+  const normalizedVariant=variant==='compressed'?'compressed':'original'
+  const uploadPath=normalizedVariant==='compressed'?await compressImage(filePath):filePath
+  const size=await fileSize(uploadPath)
   const quota=await call('quotaCheck',{size})
   if(!quota.allowed)throw new Error('CLOUD_STORAGE_QUOTA_EXCEEDED')
-  const cloudPath=`cell-diary-images/${recordId}/${index}_${Date.now()}.${extension(filePath)}`
-  const uploaded=await new Promise((resolve,reject)=>wx.cloud.uploadFile({cloudPath,filePath,success:resolve,fail:reject}))
+  const cloudPath=`cell-diary-images/${recordId}/${index}_${normalizedVariant}_${Date.now()}.${extension(uploadPath)}`
+  const uploaded=await new Promise((resolve,reject)=>wx.cloud.uploadFile({cloudPath,filePath:uploadPath,success:resolve,fail:reject}))
   if(!uploaded||!uploaded.fileID)throw new Error('CLOUD_IMAGE_UPLOAD_FAILED')
-  try{return await call('registerImage',{recordId,index,fileID:uploaded.fileID,size})}
-  catch(err){try{await wx.cloud.deleteFile({fileList:[uploaded.fileID]})}catch(cleanErr){}throw err}
+  try{
+    const meta=await call('registerImage',{recordId,index,fileID:uploaded.fileID,size})
+    return Object.assign({},meta,{cloudVariant:normalizedVariant})
+  }catch(err){try{await wx.cloud.deleteFile({fileList:[uploaded.fileID]})}catch(cleanErr){}throw err}
 }
 async function removeCloudImage({recordId,index}){return call('removeCloudImage',{recordId,index})}
 async function downloadSnapshot(){return call('snapshot')}
