@@ -1,4 +1,5 @@
 const fmt=require('./format')
+const recordOperations=require('./record-operations')
 
 function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
 function avg(values){return values.length?values.reduce((sum,v)=>sum+v,0)/values.length:0}
@@ -34,7 +35,7 @@ function buildPoints(cell,records=[]){
       day,
       label:`D${day}`,
       value:clamp(Number(r.confluence),0,100),
-      operation:r.operation||'观察'
+      operation:recordOperations.operationText(r)||'观察'
     }
   })
 }

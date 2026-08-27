@@ -1,6 +1,6 @@
 <view class="container">
   <view class="head">
-    <view class="eyebrow">CELL GROWTH · v1.1</view>
+    <view class="eyebrow">CELL GROWTH · v1.2</view>
     <view class="title">细胞成长曲线</view>
     <view class="muted">把每天的汇合度记录连成一条属于你的培养轨迹。</view>
   </view>

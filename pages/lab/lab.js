@@ -1,6 +1,7 @@
 const cloudSync=require('../../utils/cloud-sync')
 
 const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
+const categoryText={image_review:'看图求助',operation_advice:'操作经验',contamination_state:'污染 / 状态判断',cell_resource_lead:'细胞资源线索'}
 
 Page({
   data:{labId:'',lab:null,cases:[],openCases:[],resolvedCases:[],loading:false,error:''},
@@ -12,7 +13,7 @@ Page({
     this.setData({loading:true,error:''})
     try{
       const [lab,cases]=await Promise.all([cloudSync.labDetail(this.data.labId),cloudSync.listLabHelp(this.data.labId)])
-      const enriched=(cases||[]).map(x=>Object.assign({},x,{outcomeText:outcomeText[x.outcome]||''}))
+      const enriched=(cases||[]).map(x=>Object.assign({},x,{outcomeText:outcomeText[x.outcome]||'',categoryText:categoryText[x.category]||categoryText.image_review}))
       this.setData({lab,cases:enriched,openCases:enriched.filter(x=>x.status!=='resolved'),resolvedCases:enriched.filter(x=>x.status==='resolved')})
       if(lab&&lab.name)wx.setNavigationBarTitle({title:lab.name})
     }catch(err){this.setData({error:String(err&&err.message||'课题组加载失败')})}

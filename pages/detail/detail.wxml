@@ -15,9 +15,16 @@
   <view class="card section"><view class="section-title">今天发生了什么</view>
     <view class="row"><text>细胞形态</text><text>{{record.morphology||'未记录'}}</text></view>
     <view class="row"><text>培养基</text><text>{{record.medium||'未记录'}}</text></view>
-    <view class="row"><text>本次操作</text><text>{{record.operation||'无操作'}}</text></view>
+    <view class="row"><text>本次操作</text><text>{{record.operationText}}</text></view>
     <view class="row"><text>疑似污染</text><text class="{{record.contamination?'danger':''}}">{{record.contamination?'是':'否'}}</text></view>
     <view class="row"><text>脱落 / 死细胞</text><text class="{{record.detachment?'danger':''}}">{{record.detachment?'是':'否'}}</text></view>
+  </view>
+  <view class="card section" wx:if="{{record.hasPlatingDetails}}"><view class="section-title">🧫 铺板信息</view>
+    <view class="row"><text>共享孔板编号</text><text>{{record.plating.plateId||'未填写'}}</text></view>
+    <view class="row"><text>孔板规格</text><text>{{record.plating.formatText||'未填写'}}</text></view>
+    <view class="row"><text>操作孔位</text><text>{{record.plating.wellsText||'未选择'}}</text></view>
+    <view class="row" wx:if="{{record.plating.seedingDensity}}"><text>接种密度</text><text>{{record.plating.seedingDensity}}</text></view>
+    <view class="row" wx:if="{{record.plating.volume}}"><text>每孔体积</text><text>{{record.plating.volume}}</text></view>
   </view>
 
   <!-- AI observation history is intentionally hidden in the mini-program release.

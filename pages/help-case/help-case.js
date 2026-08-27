@@ -3,6 +3,8 @@ const fmt=require('../../utils/format')
 
 const judgmentText={normal:'看起来正常',watch:'建议继续观察',abnormal:'我觉得有异常',unclear:'信息不足 / 无法判断'}
 const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
+const categoryText={image_review:'看图求助',operation_advice:'操作经验',contamination_state:'污染 / 状态判断',cell_resource_lead:'细胞资源线索'}
+const resourceSuggestionLabels=['有相关培养经验','可以提供来源线索','建议联系正规细胞库','需要先确认检测 / MTA']
 
 Page({
   data:{
@@ -43,7 +45,9 @@ Page({
       const result=await cloudSync.getHelpCase({helpCaseId:this.data.helpCaseId,shareToken:this.data.shareToken})
       const c=result&&result.case||null
       const responses=(result&&result.responses||[]).map(r=>Object.assign({},r,{judgmentText:judgmentText[r.judgment]||judgmentText.unclear,dateText:r.clientCreatedAt?fmt.formatDateTime(r.clientCreatedAt):''}))
-      this.setData({caseData:c,responses})
+      const patch={caseData:c?Object.assign({},c,{categoryText:categoryText[c.category]||categoryText.image_review}):null,responses}
+      if(c&&c.category==='cell_resource_lead')patch.suggestionOptions=resourceSuggestionLabels.map(label=>({label,selected:false}))
+      this.setData(patch)
       if(c&&c.posterFileID)this.resolvePoster(c.posterFileID);else this.setData({posterUrl:''})
       if(c&&c.context&&c.context.cellName)wx.setNavigationBarTitle({title:`帮看 · ${c.context.cellName}`})
     }catch(err){

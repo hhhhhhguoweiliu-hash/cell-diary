@@ -1,4 +1,5 @@
 const cloudSync = require('./cloud-sync')
+const recordOperations = require('./record-operations')
 const CELLS_KEY = 'cell_diary_cells_v2'
 const RECORDS_KEY = 'cell_diary_records_v2'
 const MIGRATION_KEY = 'cell_diary_migrated_v2'
@@ -61,11 +62,14 @@ function addObservation(cellId, form) {
   const now=Date.now()
   const images=Array.isArray(form.images)?form.images:[]
   const ai=form.ai&&typeof form.ai==='object'?JSON.parse(JSON.stringify(form.ai)):null
+  const operations=recordOperations.normalizeOperations(form)
+  const plating=recordOperations.hasOperation({operations},'铺板')?recordOperations.normalizePlating(form):null
   const record={
     id:uid('rec'), cellId, cellName:cell.name, passage:form.passage||cell.passage||'', condition:form.condition||cell.condition||'',
     experimentGroup:(form.experimentGroup||cell.experimentGroup||'').trim(), tags:cleanTags(form.tags), isKey:!!form.isKey,
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
-    operation:form.operation||'无操作', score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
+    operation:operations[0]||recordOperations.NO_OPERATION, operations, plating,
+    score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
     images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0})), note:(form.note||'').trim(), ai,
     nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now, updatedAt:now
   }
@@ -85,7 +89,7 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:2,app:'显微日记',version:'1.1.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:3,app:'显微日记',version:'1.2.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')

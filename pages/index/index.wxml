@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">MICRO DIARY · v1.1</view>
+      <view class="eyebrow">MICRO DIARY · v1.2</view>
       <view class="title">显微日记</view>
       <view class="subtitle">{{todayLabel}} · 把你的细胞养成一篇日记</view>
     </view>

@@ -22,7 +22,7 @@
   <view wx:for="{{openHelp}}" wx:key="helpCaseId" class="card help-card" data-id="{{item.helpCaseId}}" bindtap="openHelp">
     <view class="help-top"><view class="help-cell">{{item.cellName || '一批细胞'}}</view><view class="help-status open">{{item.statusText}}</view></view>
     <view class="help-question">{{item.question || '帮我看看这批细胞'}}</view>
-    <view class="help-meta"><text>{{item.labId?'课题组问题':'微信 / 私人分享'}}</text><text wx:if="{{item.feedbackCount!==undefined}}">{{item.feedbackCount}} 条建议</text><text wx:if="{{item.dateText}}">{{item.dateText}}</text></view>
+    <view class="help-meta"><text>{{item.categoryText}}</text><text>{{item.labId?'课题组问题':'微信 / 私人分享'}}</text><text wx:if="{{item.feedbackCount!==undefined}}">{{item.feedbackCount}} 条建议</text><text wx:if="{{item.dateText}}">{{item.dateText}}</text></view>
     <view class="help-enter">查看回复 / 补充后续结果 →</view>
   </view>
 
@@ -31,7 +31,7 @@
     <view class="help-top"><view class="help-cell">{{item.cellName || '一批细胞'}}</view><view class="help-status solved">已形成案例</view></view>
     <view class="help-question">{{item.question || '帮我看看这批细胞'}}</view>
     <view wx:if="{{item.outcomeText}}" class="help-outcome">结果：{{item.outcomeText}}</view>
-    <view class="help-meta"><text>{{item.labId?'课题组已沉淀':'私人求助已完成'}}</text><text wx:if="{{item.dateText}}">{{item.dateText}}</text></view>
+    <view class="help-meta"><text>{{item.categoryText}}</text><text>{{item.labId?'课题组已沉淀':'私人求助已完成'}}</text><text wx:if="{{item.dateText}}">{{item.dateText}}</text></view>
   </view>
 
   <view class="section-head lab-section-head">

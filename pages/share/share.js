@@ -1,15 +1,23 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const cloudSync=require('../../utils/cloud-sync')
+const recordOperations=require('../../utils/record-operations')
 
 const MODES={growth:'growth',help:'help',compare:'compare'}
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
+const helpCategoryQuestions={
+  image_review:['我这批细胞状态正常吗？','有没有人遇到过类似情况？','这批细胞还能继续养吗？'],
+  operation_advice:['这个操作流程有没有需要注意的地方？','传代和铺板这样安排合适吗？','有没有更稳定的操作经验？'],
+  contamination_state:['这种状态需要继续观察还是尽快处理？','有没有类似污染或脱落的经验？','我应该补充检查哪些信息？'],
+  cell_resource_lead:['课题组附近有人培养这种细胞吗？','有没有可靠的细胞资源来源线索？','想联系有这类细胞经验的同学交流。']
+}
 
 function safeDecode(value){
   try{return decodeURIComponent(String(value||''))}catch(err){return String(value||'')}
 }
 function confluenceText(record){return record?`${Number(record.confluence||0)}%`:'-'}
 function clampText(value,max=28){const s=String(value||'');return s.length>max?`${s.slice(0,max-1)}…`:s}
+function operationText(record){return recordOperations.operationText(record)}
 
 Page({
   data:{
@@ -22,7 +30,14 @@ Page({
     ],
     firstRecord:null,latestRecord:null,firstPhotoRecord:null,lastPhotoRecord:null,
     helpPreviousRecord:null,helpLatestRecord:null,
-    questionPresets:['我这批细胞状态正常吗？','有没有人遇到过类似情况？','这批细胞还能继续养吗？'],
+    helpCategories:[
+      {key:'image_review',label:'看图求助'},
+      {key:'operation_advice',label:'操作经验'},
+      {key:'contamination_state',label:'污染 / 状态判断'},
+      {key:'cell_resource_lead',label:'细胞资源线索'}
+    ],
+    helpCategory:'image_review',helpCategoryLabel:'看图求助',
+    questionPresets:helpCategoryQuestions.image_review,
     question:'我这批细胞状态正常吗？',
     compareRecords:[],compareOptions:[],compareFromIndex:0,compareToIndex:0,
     tempFile:'',shareCloudFileID:'',cloudStatus:'正在生成分享内容…',
@@ -70,7 +85,7 @@ Page({
   recordLabel(record,cell){
     if(!record)return '未选择'
     const day=cell&&cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,record.createdAt)+1)}`:fmt.shortDate(record.createdAt)
-    return `${day} · ${confluenceText(record)} · ${record.operation||'无操作'}`
+    return `${day} · ${confluenceText(record)} · ${operationText(record)}`
   },
   dayLabel(record){return this.recordLabel(record,this.data.cell).split(' · ')[0]},
   loadImage(src){
@@ -87,6 +102,12 @@ Page({
   selectQuestion(e){
     const question=e.currentTarget.dataset.value||this.data.question
     this.setData({question,tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在准备可回复的问题…'},()=>this.drawCard())
+  },
+  selectHelpCategory(e){
+    const helpCategory=e.currentTarget.dataset.key||'image_review'
+    const item=this.data.helpCategories.find(x=>x.key===helpCategory)||this.data.helpCategories[0]
+    const questionPresets=helpCategoryQuestions[item.key]||helpCategoryQuestions.image_review
+    this.setData({helpCategory:item.key,helpCategoryLabel:item.label,questionPresets,question:questionPresets[0],tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在准备可回复的问题…'},()=>this.drawCard())
   },
   onQuestionInput(e){this.setData({question:e.detail.value})},
   onQuestionBlur(){this.setData({tempFile:'',shareCloudFileID:'',cloudStatus:'正在更新求助卡…',helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在准备可回复的问题…'},()=>this.drawCard())},
@@ -144,7 +165,7 @@ Page({
     ctx.setFontSize(11);ctx.setFillStyle('#7B8A82');ctx.fillText('最近汇合',133,375)
     ctx.setFillStyle('#213028');ctx.setFontSize(21);ctx.fillText(String(records.length),230,355)
     ctx.setFontSize(11);ctx.setFillStyle('#7B8A82');ctx.fillText('累计记录',230,375)
-    const passages=records.filter(r=>r.operation==='传代').length
+    const passages=records.filter(r=>recordOperations.hasOperation(r,'传代')).length
     const photos=records.reduce((sum,r)=>sum+(Array.isArray(r.images)?r.images.length:0),0)
     ctx.setFillStyle('#5F7167');ctx.setFontSize(11);ctx.fillText(`显微图片 ${photos} 张 · 传代记录 ${passages} 次`,40,411)
 
@@ -161,7 +182,7 @@ Page({
     const latestSrc=helpLatestRecord&&helpLatestRecord.images&&helpLatestRecord.images[0]
     const [prevPath,latestPath]=await Promise.all([this.loadImage(prevSrc),this.loadImage(latestSrc)])
     const ctx=this.baseCanvas()
-    ctx.setFillStyle('#A95122');ctx.setFontSize(12);ctx.fillText('🆘 找人看看',22,112)
+    ctx.setFillStyle('#A95122');ctx.setFontSize(12);ctx.fillText(`🆘 ${this.data.helpCategoryLabel}`,22,112)
     ctx.setFillStyle('#213028');ctx.setFontSize(22);ctx.fillText(clampText(cell.alias||cell.name,18),22,139)
     ctx.setFillStyle('#718179');ctx.setFontSize(11);ctx.fillText(clampText(`${cell.name} · P${(helpLatestRecord&&helpLatestRecord.passage)||cell.passage||'-'} · ${(helpLatestRecord&&helpLatestRecord.condition)||cell.condition||'未填条件'}`,42),22,160)
 
@@ -176,7 +197,7 @@ Page({
     ctx.setFillStyle('#213028');ctx.setFontSize(15);this.drawWrapped(ctx,question||'我这批细胞状态正常吗？',38,387,260,22,2)
     if(helpLatestRecord){
       ctx.setFillStyle('#5F7167');ctx.setFontSize(10)
-      ctx.fillText(`今天：汇合 ${confluenceText(helpLatestRecord)} · ${helpLatestRecord.operation||'无操作'} · ${scoreText[helpLatestRecord.score]||'未评级'}`,38,426)
+      ctx.fillText(`今天：汇合 ${confluenceText(helpLatestRecord)} · ${operationText(helpLatestRecord)} · ${scoreText[helpLatestRecord.score]||'未评级'}`,38,426)
     }
     ctx.setFillStyle('#7A8981');ctx.setFontSize(10);ctx.fillText('回答会留在这批 Cell 上，并等待后续结果验证',22,511)
     ctx.setTextAlign('right');ctx.fillText('显微日记',318,511);ctx.setTextAlign('left')
@@ -200,10 +221,10 @@ Page({
 
     ctx.setFillStyle('#FFFFFF');ctx.fillRect(22,348,296,92)
     ctx.setFillStyle('#213028');ctx.setFontSize(23);ctx.fillText(confluenceText(from),42,383)
-    ctx.setFontSize(10);ctx.setFillStyle('#7B8A82');ctx.fillText(from?clampText(from.operation||'无操作',10):'起始',42,405)
+    ctx.setFontSize(10);ctx.setFillStyle('#7B8A82');ctx.fillText(from?clampText(operationText(from),10):'起始',42,405)
     ctx.setFillStyle('#245C45');ctx.setFontSize(18);ctx.fillText('→',157,387)
     ctx.setFillStyle('#213028');ctx.setFontSize(23);ctx.fillText(confluenceText(to),222,383)
-    ctx.setFontSize(10);ctx.setFillStyle('#7B8A82');ctx.fillText(to?clampText(to.operation||'无操作',10):'结束',222,405)
+    ctx.setFontSize(10);ctx.setFillStyle('#7B8A82');ctx.fillText(to?clampText(operationText(to),10):'结束',222,405)
     ctx.setFillStyle('#7A8981');ctx.setFontSize(10);ctx.fillText('一眼看见变化，也方便把问题发给别人讨论',22,511)
     ctx.setTextAlign('right');ctx.fillText('显微日记',318,511);ctx.setTextAlign('left')
     ctx.draw(false,()=>setTimeout(()=>this.exportCanvas(),120))
@@ -243,11 +264,11 @@ Page({
   helpPayload(posterFileID=''){
     const r=this.data.helpLatestRecord,prev=this.data.helpPreviousRecord,cell=this.data.cell
     return {
-      question:this.data.question||'我这批细胞状态正常吗？',posterFileID,
+      category:this.data.helpCategory||'image_review',question:this.data.question||'我这批细胞状态正常吗？',posterFileID,
       originCellId:cell&&cell.id||'',originRecordId:r&&r.id||'',
       context:{
         cellName:cell&&cell.name||'',passage:(r&&r.passage)||(cell&&cell.passage)||'',condition:(r&&r.condition)||(cell&&cell.condition)||'',
-        confluence:r?Number(r.confluence||0):null,operation:r&&r.operation||'',score:r&&r.score||'',morphology:r&&r.morphology||'',
+        confluence:r?Number(r.confluence||0):null,operation:r?operationText(r):'',score:r&&r.score||'',morphology:r&&r.morphology||'',
         dayLabel:r?this.dayLabel(r):'',previousDayLabel:prev?this.dayLabel(prev):'',createdAt:r&&r.createdAt||Date.now()
       }
     }
@@ -325,7 +346,7 @@ Page({
   shareSummary(){
     if(this.data.shared)return this.data.sharedMeta&&this.data.sharedMeta.summary||''
     const {mode,records,helpLatestRecord,question,compareRecords,compareFromIndex,compareToIndex}=this.data
-    if(mode===MODES.help)return `${clampText(question,28)} · ${helpLatestRecord?`汇合 ${confluenceText(helpLatestRecord)}，${helpLatestRecord.operation||'无操作'}`:'想请你帮我看看'}`
+    if(mode===MODES.help)return `${clampText(question,28)} · ${helpLatestRecord?`汇合 ${confluenceText(helpLatestRecord)}，${operationText(helpLatestRecord)}`:'想请你帮我看看'}`
     if(mode===MODES.compare){
       const from=compareRecords[compareFromIndex],to=compareRecords[compareToIndex]
       return `${from?`${this.dayLabel(from)} ${confluenceText(from)}`:'前'} → ${to?`${this.dayLabel(to)} ${confluenceText(to)}`:'后'}`
@@ -372,10 +393,10 @@ Page({
     if(!cell)return
     let text=''
     if(mode===MODES.help){
-      text=`🆘 帮我看看这批 ${cell.name}\n${cell.name} · P${(helpLatestRecord&&helpLatestRecord.passage)||cell.passage||'-'} · ${(helpLatestRecord&&helpLatestRecord.condition)||cell.condition||'-'}\n${question||'我这批细胞状态正常吗？'}\n${helpLatestRecord?`今天汇合度：${confluenceText(helpLatestRecord)}\n今天操作：${helpLatestRecord.operation||'无操作'}\n状态：${scoreText[helpLatestRecord.score]||'未评级'}`:''}\n—— 显微日记`
+      text=`🆘 ${this.data.helpCategoryLabel} · ${cell.name}\n${cell.name} · P${(helpLatestRecord&&helpLatestRecord.passage)||cell.passage||'-'} · ${(helpLatestRecord&&helpLatestRecord.condition)||cell.condition||'-'}\n${question||'我这批细胞状态正常吗？'}\n${helpLatestRecord?`今天汇合度：${confluenceText(helpLatestRecord)}\n今天操作：${operationText(helpLatestRecord)}\n状态：${scoreText[helpLatestRecord.score]||'未评级'}`:''}\n—— 显微日记`
     }else if(mode===MODES.compare){
       const from=compareRecords[compareFromIndex],to=compareRecords[compareToIndex]
-      text=`🔬 ${cell.name} · 前后对比\n${from?`${this.dayLabel(from)}：${confluenceText(from)} · ${from.operation||'无操作'}`:'前'}\n→\n${to?`${this.dayLabel(to)}：${confluenceText(to)} · ${to.operation||'无操作'}`:'后'}\n—— 显微日记`
+      text=`🔬 ${cell.name} · 前后对比\n${from?`${this.dayLabel(from)}：${confluenceText(from)} · ${operationText(from)}`:'前'}\n→\n${to?`${this.dayLabel(to)}：${confluenceText(to)} · ${operationText(to)}`:'后'}\n—— 显微日记`
     }else{
       text=records.length?`🌱 ${cell.alias||cell.name} · 我的细胞成长日记\n${cell.name} · 当前 P${cell.passage||'-'} · ${cell.condition||'-'}\n${this.dayLabel(firstRecord)} ${confluenceText(firstRecord)} → ${this.dayLabel(latestRecord)} ${confluenceText(latestRecord)}\n累计记录 ${records.length} 次，显微图片 ${records.reduce((sum,r)=>sum+(Array.isArray(r.images)?r.images.length:0),0)} 张\n—— 显微日记`:`🌱 ${cell.alias||cell.name} · 我的细胞成长日记\n这批细胞刚刚开始记录。\n—— 显微日记`
     }

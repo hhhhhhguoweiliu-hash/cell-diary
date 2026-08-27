@@ -8,8 +8,9 @@ function safeDecode(value){
 
 Page({
   data:{
-    vessels:['6孔板','12孔板','24孔板','96孔板','T25培养瓶','T75培养瓶','培养皿','共聚焦皿','其他'],
-    conditions:['常氧','缺氧','处理组','对照组','其他'],
+    vessels:['6孔板','12孔板','24孔板','48孔板','96孔板','T25培养瓶','T75培养瓶','培养皿','共聚焦皿','其他'],
+    conditions:['常氧','缺氧','低血清','无血清','其他'],
+    groupPresets:['正常对照','阴性对照','阳性对照','处理组'],
     actions:['','换液','传代','加药','观察/拍照','其他'],
     templates:[],saveAsTemplate:false,activeTemplateId:'',customConditionVisible:false,fromShare:false,
     form:{name:'',alias:'',passage:'',vessel:'',condition:'',medium:'',experimentGroup:'',startedAt:fmt.formatDate(),nextActionType:'',nextActionDate:'',note:''}
@@ -30,6 +31,7 @@ Page({
     })
   },
   onInput(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value,activeTemplateId:''})},
+  selectGroupPreset(e){this.setData({'form.experimentGroup':e.currentTarget.dataset.value||'',activeTemplateId:''})},
   onCustomConditionInput(e){this.setData({'form.condition':e.detail.value,activeTemplateId:''})},
   onVesselChange(e){this.setData({'form.vessel':this.data.vessels[e.detail.value],activeTemplateId:''})},
   onConditionChange(e){

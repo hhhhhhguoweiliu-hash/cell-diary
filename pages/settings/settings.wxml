@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">MICRO DIARY · v1.1</view><view class="title">数据与设置</view><view class="muted">文字记录可同步到云端；显微原图默认只保存在本机。</view></view>
+  <view class="head"><view class="eyebrow">MICRO DIARY · v1.2</view><view class="title">数据与设置</view><view class="muted">文字记录可同步到云端；显微原图默认只保存在本机。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section web-card">

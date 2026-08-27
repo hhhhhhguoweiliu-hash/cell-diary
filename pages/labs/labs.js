@@ -3,6 +3,7 @@ const helpHistory=require('../../utils/help-history')
 const fmt=require('../../utils/format')
 
 const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
+const categoryText={image_review:'看图求助',operation_advice:'操作经验',contamination_state:'污染 / 状态判断',cell_resource_lead:'细胞资源线索'}
 
 function prompt(title,placeholderText,content=''){
   return new Promise(resolve=>wx.showModal({title,editable:true,content,placeholderText,confirmText:'确定',success:r=>resolve(r.confirm?String(r.content||'').trim():''),fail:()=>resolve('')}))
@@ -14,7 +15,7 @@ Page({
   async load(){
     const history=helpHistory.list()
     if(!cloudSync.available()){
-      const local=history.map(x=>Object.assign({},x,{status:x.resolved?'resolved':'open',statusText:x.resolved?'已补结果':'待后续',dateText:x.createdAt?fmt.formatDate(x.createdAt):'',outcomeText:outcomeText[x.outcome]||''}))
+      const local=history.map(x=>Object.assign({},x,{status:x.resolved?'resolved':'open',statusText:x.resolved?'已补结果':'待后续',dateText:x.createdAt?fmt.formatDate(x.createdAt):'',outcomeText:outcomeText[x.outcome]||'',categoryText:categoryText[x.category]||categoryText.image_review}))
       this.setData({labs:[],myHelp:local,openHelp:local.filter(x=>x.status!=='resolved'),resolvedHelp:local.filter(x=>x.status==='resolved'),error:'课题组和求助反馈需要联网；当前先显示本机保存的求助索引。'})
       return
     }
@@ -32,12 +33,13 @@ Page({
             question:c.question||item.question||'',
             statusText:c.status==='resolved'?'已沉淀结果':'等待回复 / 后续',
             dateText:c.clientCreatedAt?fmt.formatDate(c.clientCreatedAt):(item.createdAt?fmt.formatDate(item.createdAt):''),
-            outcomeText:outcomeText[c.outcome]||''
+            outcomeText:outcomeText[c.outcome]||'',
+            categoryText:categoryText[c.category]||categoryText.image_review
           })
         }catch(err){
           const message=String(err&&err.message||'')
           if(message==='HELP_CASE_NOT_FOUND'){helpHistory.remove(item.helpCaseId);return null}
-          return Object.assign({},item,{status:item.resolved?'resolved':'open',statusText:'暂时无法同步',dateText:item.createdAt?fmt.formatDate(item.createdAt):'',outcomeText:outcomeText[item.outcome]||'',syncError:true})
+          return Object.assign({},item,{status:item.resolved?'resolved':'open',statusText:'暂时无法同步',dateText:item.createdAt?fmt.formatDate(item.createdAt):'',outcomeText:outcomeText[item.outcome]||'',categoryText:categoryText[item.category]||categoryText.image_review,syncError:true})
         }
       }))
       const [labs,myHelpRaw]=await Promise.all([labsPromise,helpPromise])

@@ -76,7 +76,7 @@ async function publishHelpCase(payload){
   if(result&&result.helpCaseId){
     helpHistory.add({
       helpCaseId:result.helpCaseId,shareToken:result.shareToken||'',question:input.question||'',
-      cellName:input.context&&input.context.cellName||'',labId:result.labId||'',createdAt:Date.now()
+      category:input.category||'image_review',cellName:input.context&&input.context.cellName||'',labId:result.labId||'',createdAt:Date.now()
     })
   }
   return result
@@ -88,7 +88,7 @@ async function assignHelpCaseToLab({helpCaseId,labId}){
 }
 async function updateHelpCase(payload){
   const input=payload||{},result=await call('updateHelpCase',input)
-  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{question:input.question||'',cellName:input.context&&input.context.cellName||''})
+  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{category:input.category||'image_review',question:input.question||'',cellName:input.context&&input.context.cellName||''})
   return result
 }
 async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}

@@ -1,5 +1,6 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const recordOperations=require('../../utils/record-operations')
 
 function uniq(items){return [...new Set(items.filter(Boolean))]}
 function groupKey(value){return value?value:'__ungrouped__'}
@@ -45,7 +46,7 @@ Page({
     const tags={};const operations={};let images=0,favorites=0
     list.forEach(r=>{
       ;(Array.isArray(r.tags)?r.tags:[]).forEach(t=>{tags[t]=(tags[t]||0)+1})
-      const op=r.operation||'无操作';operations[op]=(operations[op]||0)+1
+      recordOperations.normalizeOperations(r).forEach(op=>{operations[op]=(operations[op]||0)+1})
       images+=(r.images||[]).length
       const meta=Array.isArray(r.imageMeta)?r.imageMeta:[]
       favorites+=meta.filter(x=>x&&x.favorite).length
@@ -60,7 +61,7 @@ Page({
       key,label:option.label,cells:Object.keys(cellIds).length,records:list.length,keyCount:list.filter(r=>r.isKey).length,
       images,favorites,alerts:list.filter(r=>r.score!=='good'||r.contamination||r.detachment).length,
       avgConfluence,lastDate:list[0]?fmt.formatDate(list[0].createdAt):'暂无记录',tags:rank(tags),operations:rank(operations),
-      photos:photos.slice(0,6),recent:list.slice(0,6).map(r=>Object.assign({},r,{dateText:fmt.shortDate(r.createdAt),imageCount:(r.images||[]).length}))
+      photos:photos.slice(0,6),recent:list.slice(0,6).map(r=>Object.assign({},r,{dateText:fmt.shortDate(r.createdAt),imageCount:(r.images||[]).length,operationText:recordOperations.operationText(r)}))
     }
   },
   sync(){

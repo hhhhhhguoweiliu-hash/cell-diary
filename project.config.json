@@ -1,5 +1,5 @@
 {
-  "description": "显微日记 v1.1 Beta - AI 显微观察与细胞培养记录微信小程序",
+  "description": "显微日记 v1.2 Beta - 多操作与结构化铺板细胞培养记录微信小程序",
   "cloudfunctionRoot": "cloudfunctions/",
   "packOptions": {
     "ignore": []

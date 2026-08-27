@@ -1,12 +1,13 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const recordOperations=require('../../utils/record-operations')
 Page({
   data:{cellId:'',cell:null,records:[],labels:[],leftIndex:0,rightIndex:0,left:null,right:null,delta:0,deltaText:'0'},
   onLoad(options){this.setData({cellId:options.cellId||''});this.load()},
   load(){
     const cell=storage.getCell(this.data.cellId)
-    const records=storage.getRecords(this.data.cellId).filter(r=>r.images&&r.images.length).sort((a,b)=>a.createdAt-b.createdAt).map(r=>Object.assign({},r,{dateText:fmt.formatDateTime(r.createdAt)}))
-    const labels=records.map(r=>`${fmt.shortDate(r.createdAt)} · ${r.confluence}% · ${r.operation||'观察'}`)
+    const records=storage.getRecords(this.data.cellId).filter(r=>r.images&&r.images.length).sort((a,b)=>a.createdAt-b.createdAt).map(r=>Object.assign({},r,{dateText:fmt.formatDateTime(r.createdAt),operationText:recordOperations.operationText(r)}))
+    const labels=records.map(r=>`${fmt.shortDate(r.createdAt)} · ${r.confluence}% · ${r.operationText}`)
     const rightIndex=Math.max(0,records.length-1)
     this.setData({cell,records,labels,leftIndex:0,rightIndex},()=>this.sync())
   },

@@ -1,6 +1,7 @@
 const storage=require('../../utils/storage')
 const cloudSync=require('../../utils/cloud-sync')
 const fmt=require('../../utils/format')
+const recordOperations=require('../../utils/record-operations')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 
 function validNumber(value){
@@ -68,7 +69,9 @@ Page({
     const cell=storage.getCell(r.cellId)
     const imageItems=storage.normalizeImageMeta(r).map((item,index)=>Object.assign({},item,{index,cloudUploaded:!!item.cloudFileID,cloudSizeText:formatBytes(item.cloudSize),cloudStatusText:item.cloudFileID?`已上传云端${item.cloudSize?` · ${formatBytes(item.cloudSize)}`:''}`:'仅保存在本机'}))
     const aiObservations=buildAIObservations(r.ai)
-    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级'}),cell,imageItems,aiObservations})
+    const plating=recordOperations.normalizePlating(r)
+    const hasPlatingDetails=!!(plating.plateId||plating.plateFormat||plating.wells.length||plating.seedingDensity||plating.volume)
+    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails}),cell,imageItems,aiObservations})
   },
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.imageItems.map(x=>x.src)})},
   toggleFavorite(e){

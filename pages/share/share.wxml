@@ -47,6 +47,8 @@
     <view wx:if="{{mode==='help'}}" class="card control-card">
       <view class="section-title">你想问别人什么？</view>
       <view class="small muted">先选一句常用问题，也可以改成你自己的话。系统会把当时的 Cell 上下文一起保存，避免别人反复追问背景。</view>
+      <view class="help-category-label">求助类型</view><view class="help-category-chips"><view wx:for="{{helpCategories}}" wx:key="key" class="help-category-chip {{helpCategory===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectHelpCategory">{{item.label}}</view></view>
+      <view wx:if="{{helpCategory==='cell_resource_lead'}}" class="resource-safety-note">这里只发布资源线索和联系人需求，不在小程序内完成实体细胞交易；来源、检测、材料转移和运输仍由双方实验室按规范确认。</view>
       <view class="question-chips">
         <view wx:for="{{questionPresets}}" wx:key="*this" class="question-chip {{question===item?'active':''}}" data-value="{{item}}" bindtap="selectQuestion">{{item}}</view>
       </view>

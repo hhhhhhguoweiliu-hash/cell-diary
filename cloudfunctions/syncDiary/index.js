@@ -53,6 +53,11 @@ function safeCell(raw){
 function safeRecord(raw){
   const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images
   if(Array.isArray(x.imageMeta))x.imageMeta=x.imageMeta.map(item=>({favorite:!!(item&&item.favorite),note:clean(item&&item.note,300),cloudFileID:clean(item&&item.cloudFileID,1000),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))
+  if(Array.isArray(x.operations))x.operations=cleanArray(x.operations,12,80)
+  if(x.plating&&typeof x.plating==='object')x.plating={
+    plateId:clean(x.plating.plateId,80),plateFormat:clean(x.plating.plateFormat,40),customPlateFormat:clean(x.plating.customPlateFormat,40),
+    wells:cleanArray(x.plating.wells,96,12),seedingDensity:clean(x.plating.seedingDensity,80),volume:clean(x.plating.volume,80)
+  }
   return x
 }
 async function setEntity(owner,entity,payload){
@@ -212,9 +217,11 @@ async function publishHelpCase(owner,event){
   if(labId)member=await requireMembership(owner,labId)
   const question=clean(event.question,300);if(!question)throw new Error('HELP_QUESTION_REQUIRED')
   const context=safeHelpContext(event),posterFileID=clean(event.posterFileID,1000)
+  const allowedCategories=['image_review','operation_advice','contamination_state','cell_resource_lead']
+  const category=allowedCategories.includes(event.category)?event.category:'image_review'
   const helpCaseId=`help_${now()}_${randomToken(5)}`,shareToken=randomToken(18)
   const data={
-    helpCaseId,ownerOpenId:owner,labId,visibility:labId?'lab':'link',status:'open',question,context,
+    helpCaseId,ownerOpenId:owner,labId,visibility:labId?'lab':'link',status:'open',category,question,context,
     authorDisplayName:clean(event.displayName,40)||(member&&member.displayName)||'一位同学',
     posterFileID,originCellId:clean(event.originCellId,160),originRecordId:clean(event.originRecordId,160),
     feedbackCount:0,shareTokenHash:hash(shareToken),clientCreatedAt:now(),createdAt:db.serverDate(),updatedAt:db.serverDate()
@@ -237,6 +244,7 @@ async function updateHelpCase(owner,event){
   if(caseData.status==='resolved')throw new Error('HELP_CASE_RESOLVED')
   const patch={updatedAt:db.serverDate()}
   if(event.question!==undefined){const q=clean(event.question,300);if(q)patch.question=q}
+  if(event.category!==undefined){const allowed=['image_review','operation_advice','contamination_state','cell_resource_lead'];if(allowed.includes(event.category))patch.category=event.category}
   if(event.context)patch.context=safeHelpContext(event)
   if(event.posterFileID!==undefined)patch.posterFileID=clean(event.posterFileID,1000)
   await db.collection(HELP_CASES).doc(helpDocId(helpCaseId)).update({data:patch})
@@ -261,7 +269,7 @@ async function canAccessHelp(owner,caseData,token){
 function safeCase(caseData,isOwner=false){
   return {
     helpCaseId:caseData.helpCaseId,labId:caseData.labId||'',visibility:caseData.visibility||'link',status:caseData.status||'open',
-    question:caseData.question||'',context:caseData.context||{},authorDisplayName:caseData.authorDisplayName||'一位同学',posterFileID:caseData.posterFileID||'',
+    category:caseData.category||'image_review',question:caseData.question||'',context:caseData.context||{},authorDisplayName:caseData.authorDisplayName||'一位同学',posterFileID:caseData.posterFileID||'',
     feedbackCount:Number(caseData.feedbackCount||0),clientCreatedAt:Number(caseData.clientCreatedAt||0),isOwner,
     outcome:caseData.outcome||'',actualAction:caseData.actualAction||'',outcomeNote:caseData.outcomeNote||'',followUpRecordId:caseData.followUpRecordId||'',resolvedAt:Number(caseData.resolvedAt||0)
   }
