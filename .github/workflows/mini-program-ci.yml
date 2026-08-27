@@ -6,6 +6,7 @@ on:
       - "pages/**"
       - "utils/**"
       - "cloudfunctions/syncDiary/**"
+      - "cloudfunctions/accountProfile/**"
       - "app.js"
       - "app.json"
       - "project.config.json"
@@ -21,6 +22,7 @@ on:
       - "pages/**"
       - "utils/**"
       - "cloudfunctions/syncDiary/**"
+      - "cloudfunctions/accountProfile/**"
       - "app.js"
       - "app.json"
       - "project.config.json"
@@ -65,3 +67,4 @@ jobs:
             node --check "$file"
           done < <(find pages utils -name '*.js' -print0)
           node --check cloudfunctions/syncDiary/index.js
+          node --check cloudfunctions/accountProfile/index.js
