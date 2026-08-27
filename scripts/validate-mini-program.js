@@ -54,6 +54,10 @@ const requiredHistoricPages=[
 ]
 requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic release page missing: ${page}`)})
 
+const appJs=fs.readFileSync('app.js','utf8')
+if(!appJs.includes('cloudInitialized:false'))throw new Error('app.js: CloudBase initialization state must be separate from user consent')
+if(!appJs.includes("cell_diary_cloud_consent_v1")||!/cloudAvailable\s*=\s*wx\.getStorageSync/.test(appJs))throw new Error('app.js: direct cloud use must remain disabled until explicit consent')
+
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
 if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage)){
   throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
@@ -64,10 +68,11 @@ if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct
   throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
 }
 const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
-for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED']){
+for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED','cloudInitialized']){
   if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: explicit cloud consent guard missing ${required}`)
 }
 if(!/if\(hasConsent\(\)\)scheduleFlush\(\)/.test(cloudSync))throw new Error('utils/cloud-sync.js: local mutations must not auto-flush before consent')
+if(!/data\.cloudAvailable=!!enabled&&!!data\.cloudInitialized/.test(cloudSync))throw new Error('utils/cloud-sync.js: enabling/disabling consent must gate direct cloud availability')
 if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync)){
   throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
 }
@@ -94,6 +99,13 @@ for(const required of ['数据与隐私边界','版本更新与数据保护','�
   if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary text missing ${required}`)
 }
 
+const shareView=fs.readFileSync(path.join('pages','share','share.wxml'),'utf8')
+if(!/open-type="share"/.test(shareView))throw new Error('pages/share/share.wxml: WeChat card sharing must remain available')
+if(/disabled="\{\{mode==='help'\s*&&\s*!helpCaseId\}\}"/.test(shareView))throw new Error('pages/share/share.wxml: help sharing must not be hard-disabled when cloud consent is off')
+for(const required of ['未启用云端时不会保存或收集回复','启用云同步','只有明确启用云端求助后']){
+  if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: privacy-correct degraded share copy missing ${required}`)
+}
+
 const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
 if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
 if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
@@ -116,4 +128,4 @@ const staleBranding=[
 ]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, WeChat share fallback, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
