@@ -47,6 +47,7 @@ wxmlFiles.forEach(validateWxml)
 const app=JSON.parse(fs.readFileSync('app.json','utf8'))
 if(app.pages.includes('pages/web-login/web-login'))throw new Error('app.json: release main must not reference paused PR #13 web-login page')
 if(app.lazyCodeLoading!=='requiredComponents')throw new Error('app.json: release must enable requiredComponents lazyCodeLoading')
+if(app.__usePrivacyCheck__!==true)throw new Error('app.json: release must enable WeChat privacy checking')
 const requiredHistoricPages=[
   'pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback',
   'pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case'
@@ -63,17 +64,33 @@ if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct
   throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
 }
 const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
+for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED']){
+  if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: explicit cloud consent guard missing ${required}`)
+}
+if(!/if\(hasConsent\(\)\)scheduleFlush\(\)/.test(cloudSync))throw new Error('utils/cloud-sync.js: local mutations must not auto-flush before consent')
 if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync)){
   throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
 }
-if(!/deleteHelpCase/.test(cloudSync))throw new Error('utils/cloud-sync.js: Help Case owner withdrawal client is required')
+for(const required of ['deleteHelpCase','checkText','contentCheck']){
+  if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: Help/UGC release guard missing ${required}`)
+}
+
+for(const file of ['index.js','config.json','package.json']){
+  const target=path.join('cloudfunctions','contentCheck',file)
+  if(!fs.existsSync(target))throw new Error(`cloudfunctions/contentCheck: missing ${file}`)
+}
+const contentCheck=fs.readFileSync(path.join('cloudfunctions','contentCheck','index.js'),'utf8')
+if(!contentCheck.includes('cloud.openapi.security.msgSecCheck'))throw new Error('cloudfunctions/contentCheck: msgSecCheck is required for user-published text')
+const contentConfig=JSON.parse(fs.readFileSync(path.join('cloudfunctions','contentCheck','config.json'),'utf8'))
+const openapi=contentConfig.permissions&&contentConfig.permissions.openapi||[]
+if(!openapi.includes('security.msgSecCheck'))throw new Error('cloudfunctions/contentCheck/config.json: security.msgSecCheck permission is required')
 
 const settingsPage=fs.readFileSync(path.join('pages','settings','settings.js'),'utf8')
-for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile']){
-  if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data protection missing ${required}`)
+for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync']){
+  if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/privacy protection missing ${required}`)
 }
 const settingsView=fs.readFileSync(path.join('pages','settings','settings.wxml'),'utf8')
-for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复']){
+for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用']){
   if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary text missing ${required}`)
 }
 
@@ -91,4 +108,12 @@ for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles'
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, historic pages, image policy, backup recovery, privacy boundaries, Help withdrawal`)
+const staleBranding=[
+  ['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],
+  ['pages/search/search.wxml','CELL DIARY · v1.0 RC'],
+  ['sitemap.json','细胞日记本 sitemap'],
+  ['utils/demo.js','这是细胞日记本体验数据']
+]
+staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
+
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
