@@ -57,6 +57,7 @@ requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Erro
 const appJs=fs.readFileSync('app.js','utf8')
 if(!appJs.includes('cloudInitialized:false'))throw new Error('app.js: CloudBase initialization state must be separate from user consent')
 if(!appJs.includes("cell_diary_cloud_consent_v1")||!/cloudAvailable\s*=\s*wx\.getStorageSync/.test(appJs))throw new Error('app.js: direct cloud use must remain disabled until explicit consent')
+if(!appJs.includes("require('./utils/help-share-guard').install()"))throw new Error('app.js: replyable Help share guard must be installed before pages load')
 
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
 if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage)){
@@ -101,9 +102,15 @@ for(const required of ['数据与隐私边界','版本更新与数据保护','�
 
 const shareView=fs.readFileSync(path.join('pages','share','share.wxml'),'utf8')
 if(!/open-type="share"/.test(shareView))throw new Error('pages/share/share.wxml: WeChat card sharing must remain available')
-if(/disabled="\{\{mode==='help'\s*&&\s*!helpCaseId\}\}"/.test(shareView))throw new Error('pages/share/share.wxml: help sharing must not be hard-disabled when cloud consent is off')
-for(const required of ['未启用云端时不会保存或收集回复','启用云同步','只有明确启用云端求助后']){
-  if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: privacy-correct degraded share copy missing ${required}`)
+if(!/bindtap="prepareHelpShare"/.test(shareView))throw new Error('pages/share/share.wxml: Help mode must explicitly prepare a replyable Help Case before sharing')
+if(!/wx:if="\{\{mode==='help' && !helpCaseId\}\}"/.test(shareView))throw new Error('pages/share/share.wxml: Help preparation must remain visible until Help Case exists')
+if(shareView.includes('发到微信 · 分享求助卡'))throw new Error('pages/share/share.wxml: Help mode must not degrade into a non-replyable share card')
+for(const required of ['准备可回复求助','只有你明确同意后','其他 Cell','给出判断和建议']){
+  if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: replyable Help/privacy copy missing ${required}`)
+}
+const helpShareGuard=fs.readFileSync(path.join('utils','help-share-guard.js'),'utf8')
+for(const required of ['requestConsent','wx.cloud.uploadFile','ensureHelpCase','HELP_CASE_NOT_READY']){
+  if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help guard missing ${required}`)
 }
 
 const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
@@ -128,4 +135,4 @@ const staleBranding=[
 ]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, WeChat share fallback, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, replyable Help share, content safety, historic pages, image policy, backup recovery, Help withdrawal`)

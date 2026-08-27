@@ -1,3 +1,5 @@
+require('./utils/help-share-guard').install()
+
 App({
   globalData:{
     appName:'显微日记',
