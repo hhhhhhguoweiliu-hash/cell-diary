@@ -32,10 +32,8 @@ function validateWxml(file){
     const match=tag.match(/^<\s*(\/)?\s*([a-zA-Z-]+)/)
     if(!match)return
     const closing=!!match[1],name=match[2],selfClosing=/\/\s*>$/.test(tag)
-    if(closing){
-      const expected=stack.pop()
-      if(expected!==name)throw new Error(`${file}: expected </${expected}> but found </${name}>`)
-    }else if(!selfClosing)stack.push(name)
+    if(closing){const expected=stack.pop();if(expected!==name)throw new Error(`${file}: expected </${expected}> but found </${name}>`)}
+    else if(!selfClosing)stack.push(name)
   })
   if(stack.length)throw new Error(`${file}: unclosed tags ${stack.join(', ')}`)
 }
@@ -48,10 +46,7 @@ const app=JSON.parse(fs.readFileSync('app.json','utf8'))
 if(app.pages.includes('pages/web-login/web-login'))throw new Error('app.json: release main must not reference paused PR #13 web-login page')
 if(app.lazyCodeLoading!=='requiredComponents')throw new Error('app.json: release must enable requiredComponents lazyCodeLoading')
 if(app.__usePrivacyCheck__!==true)throw new Error('app.json: release must enable WeChat privacy checking')
-const requiredHistoricPages=[
-  'pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback',
-  'pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case'
-]
+const requiredHistoricPages=['pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback','pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case']
 requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic release page missing: ${page}`)})
 
 const appJs=fs.readFileSync('app.js','utf8')
@@ -60,26 +55,16 @@ if(!appJs.includes("cell_diary_cloud_consent_v1")||!/cloudAvailable\s*=\s*wx\.ge
 if(!appJs.includes("require('./utils/help-share-guard').install()"))throw new Error('app.js: replyable Help share guard must be installed before pages load')
 
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
-if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage)){
-  throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
-}
-
+if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage))throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
 const detailPage=fs.readFileSync(path.join('pages','detail','detail.js'),'utf8')
-if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct/.test(detailPage)){
-  throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
-}
+if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct/.test(detailPage))throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
+
 const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
-for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED','cloudInitialized']){
-  if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: explicit cloud consent guard missing ${required}`)
-}
+for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED','cloudInitialized'])if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: explicit cloud consent guard missing ${required}`)
 if(!/if\(hasConsent\(\)\)scheduleFlush\(\)/.test(cloudSync))throw new Error('utils/cloud-sync.js: local mutations must not auto-flush before consent')
 if(!/data\.cloudAvailable=!!enabled&&!!data\.cloudInitialized/.test(cloudSync))throw new Error('utils/cloud-sync.js: enabling/disabling consent must gate direct cloud availability')
-if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync)){
-  throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
-}
-for(const required of ['deleteHelpCase','checkText','contentCheck']){
-  if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: Help/UGC release guard missing ${required}`)
-}
+if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync))throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
+for(const required of ['deleteHelpCase','checkText','contentCheck'])if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: Help/UGC release guard missing ${required}`)
 
 for(const file of ['index.js','config.json','package.json']){
   const target=path.join('cloudfunctions','contentCheck',file)
@@ -91,48 +76,42 @@ const contentConfig=JSON.parse(fs.readFileSync(path.join('cloudfunctions','conte
 const openapi=contentConfig.permissions&&contentConfig.permissions.openapi||[]
 if(!openapi.includes('security.msgSecCheck'))throw new Error('cloudfunctions/contentCheck/config.json: security.msgSecCheck permission is required')
 
+for(const file of ['index.js','config.json','package.json']){
+  const target=path.join('cloudfunctions','accountProfile',file)
+  if(!fs.existsSync(target))throw new Error(`cloudfunctions/accountProfile: missing ${file}`)
+}
+const accountCloud=fs.readFileSync(path.join('cloudfunctions','accountProfile','index.js'),'utf8')
+for(const required of ['cell_diary_user_profiles','getWXContext().OPENID','randomUserId','getProfile','saveProfile','deleteProfile'])if(!accountCloud.includes(required))throw new Error(`cloudfunctions/accountProfile: account identity guard missing ${required}`)
+if(/return\s+.*OPENID/.test(accountCloud))throw new Error('cloudfunctions/accountProfile: raw OPENID must never be returned to client')
+const accountClient=fs.readFileSync(path.join('utils','account-profile.js'),'utf8')
+for(const required of ['PROFILE_CACHE_KEY','PROFILE_LINKED_KEY','requirePrivacyAuthorization','accountProfile','contentCheck','deleteProfile'])if(!accountClient.includes(required))throw new Error(`utils/account-profile.js: account profile flow missing ${required}`)
+if(accountClient.includes("require('./cloud-sync')")||accountClient.includes('CONSENT_KEY'))throw new Error('utils/account-profile.js: account login must remain independent from Cell/Record cloud-sync consent')
+
 const settingsPage=fs.readFileSync(path.join('pages','settings','settings.js'),'utf8')
-for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync']){
-  if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/privacy protection missing ${required}`)
-}
+for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync','startWechatLogin','onChooseAvatar','saveWechatProfile','deleteWechatProfile'])if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/account/privacy protection missing ${required}`)
 const settingsView=fs.readFileSync(path.join('pages','settings','settings.wxml'),'utf8')
-for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用']){
-  if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary text missing ${required}`)
-}
+for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用','微信账号','open-type="chooseAvatar"','type="nickname"','已登录不等于已启用 Cell / Record 云同步'])if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary/account text missing ${required}`)
 
 const shareView=fs.readFileSync(path.join('pages','share','share.wxml'),'utf8')
 if(!/open-type="share"/.test(shareView))throw new Error('pages/share/share.wxml: WeChat card sharing must remain available')
 if(!/bindtap="prepareHelpShare"/.test(shareView))throw new Error('pages/share/share.wxml: Help mode must explicitly prepare a replyable Help Case before sharing')
 if(!/wx:if="\{\{mode==='help' && !helpCaseId\}\}"/.test(shareView))throw new Error('pages/share/share.wxml: Help preparation must remain visible until Help Case exists')
 if(shareView.includes('发到微信 · 分享求助卡'))throw new Error('pages/share/share.wxml: Help mode must not degrade into a non-replyable share card')
-for(const required of ['准备可回复求助','只有你明确同意后','其他 Cell','给出判断和建议']){
-  if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: replyable Help/privacy copy missing ${required}`)
-}
+for(const required of ['准备可回复求助','只有你明确同意后','其他 Cell','给出判断和建议'])if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: replyable Help/privacy copy missing ${required}`)
 const helpShareGuard=fs.readFileSync(path.join('utils','help-share-guard.js'),'utf8')
-for(const required of ['requestConsent','wx.cloud.uploadFile','ensureHelpCase','HELP_CASE_NOT_READY']){
-  if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help guard missing ${required}`)
-}
+for(const required of ['requestConsent','wx.cloud.uploadFile','ensureHelpCase','HELP_CASE_NOT_READY'])if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help guard missing ${required}`)
 
 const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
 if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
 if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
-
 const helpCase=fs.readFileSync(path.join('pages','help-case','help-case.js'),'utf8')
 if(!/deleteCase/.test(helpCase)||!/deleteHelpCase/.test(helpCase))throw new Error('pages/help-case/help-case.js: owner withdrawal UI is required')
 const syncDiary=fs.readFileSync(path.join('cloudfunctions','syncDiary','index.js'),'utf8')
-for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords']){
-  if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
-}
-
+for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords'])if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
 
-const staleBranding=[
-  ['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],
-  ['pages/search/search.wxml','CELL DIARY · v1.0 RC'],
-  ['sitemap.json','细胞日记本 sitemap'],
-  ['utils/demo.js','这是细胞日记本体验数据']
-]
+const staleBranding=[['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],['pages/search/search.wxml','CELL DIARY · v1.0 RC'],['sitemap.json','细胞日记本 sitemap'],['utils/demo.js','这是细胞日记本体验数据']]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, privacy opt-in, replyable Help share, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, account/profile separation, privacy opt-in, replyable Help share, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
