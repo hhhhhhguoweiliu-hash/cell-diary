@@ -1,5 +1,6 @@
 const ENV_ID='cloud1-d7gshvnkrf026e713'
 const PENDING_KEY='cell_diary_sync_pending_v2'
+const CONSENT_KEY='cell_diary_cloud_consent_v1'
 const helpHistory=require('./help-history')
 let flushTimer=null
 let flushing=false
@@ -7,14 +8,50 @@ let flushing=false
 function clone(value){return value?JSON.parse(JSON.stringify(value)):value}
 function getPending(){return wx.getStorageSync(PENDING_KEY)||[]}
 function setPending(items){wx.setStorageSync(PENDING_KEY,items.slice(-200))}
-function available(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudAvailable)}
-function call(action,data={}){
+function hasConsent(){return wx.getStorageSync(CONSENT_KEY)===true}
+function setConsent(enabled){
+  wx.setStorageSync(CONSENT_KEY,!!enabled)
+  try{if(getApp&&getApp().globalData)getApp().globalData.cloudConsent=!!enabled}catch(err){}
+  if(enabled)scheduleFlush()
+  return !!enabled
+}
+function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudAvailable)}
+function available(){return cloudReady()&&hasConsent()}
+function requirePrivacyAuthorization(){
+  if(typeof wx.requirePrivacyAuthorize!=='function')return Promise.resolve(true)
+  return new Promise((resolve,reject)=>wx.requirePrivacyAuthorize({success:()=>resolve(true),fail:reject}))
+}
+function requestConsent(){
+  if(hasConsent())return Promise.resolve(true)
+  return requirePrivacyAuthorization().then(()=>new Promise((resolve,reject)=>{
+    wx.showModal({
+      title:'启用云端功能？',
+      content:'显微日记默认本地使用。只有你明确同意后，Cell / Record 的文字与数值才会按当前微信身份同步到云端；显微图片仍需逐张手动上传。你可以之后在“数据与设置”里停用云同步。',
+      confirmText:'同意并继续',cancelText:'仅本地使用',
+      success:r=>{if(r.confirm){setConsent(true);resolve(true)}else reject(new Error('CLOUD_CONSENT_REQUIRED'))},
+      fail:reject
+    })
+  }))
+}
+function consentGate(prompt){return hasConsent()?Promise.resolve(true):(prompt?requestConsent():Promise.reject(new Error('CLOUD_CONSENT_REQUIRED')))}
+function call(action,data={},options={}){
   if(!wx.cloud)return Promise.reject(new Error('CLOUD_UNAVAILABLE'))
-  return wx.cloud.callFunction({name:'syncDiary',data:Object.assign({action},data)}).then(res=>{
+  const prompt=options.prompt!==false
+  return consentGate(prompt).then(()=>wx.cloud.callFunction({name:'syncDiary',data:Object.assign({action},data)})).then(res=>{
     const result=res&&res.result||{}
     if(!result.success)throw new Error(result.error||'SYNC_FAILED')
     return result.result
   })
+}
+async function checkText(items,scene=2){
+  const content=(Array.isArray(items)?items:[items]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join('\n').slice(0,2400)
+  if(!content)return {skipped:true}
+  await requestConsent()
+  const res=await wx.cloud.callFunction({name:'contentCheck',data:{content,scene}})
+  const result=res&&res.result||{}
+  if(!result.success)throw new Error(result.error||'CONTENT_SECURITY_FAILED')
+  if(result.suggest&&result.suggest!=='pass')throw new Error('CONTENT_SECURITY_REJECTED')
+  return result
 }
 function sanitizeImageMeta(items){return (Array.isArray(items)?items:[]).map(item=>({favorite:!!(item&&item.favorite),note:String(item&&item.note||'').trim(),cloudFileID:String(item&&item.cloudFileID||''),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))}
 function sanitizeCell(cell){const x=clone(cell)||{};delete x.images;return x}
@@ -32,7 +69,7 @@ function queueMutation(mutation){
   if(m.op==='upsert'&&m.doc&&m.doc.id){
     const next=pending.filter(x=>!(x.op==='upsert'&&x.entity===m.entity&&x.doc&&x.doc.id===m.doc.id));next.push(m);setPending(next)
   }else{pending.push(m);setPending(pending)}
-  scheduleFlush()
+  if(hasConsent())scheduleFlush()
 }
 function scheduleFlush(){if(flushTimer)clearTimeout(flushTimer);flushTimer=setTimeout(()=>flush().catch(()=>{}),900)}
 async function flush(){
@@ -41,7 +78,7 @@ async function flush(){
   flushing=true
   const batch=pending.slice(0,40)
   try{
-    await call('batchMutate',{mutations:batch})
+    await call('batchMutate',{mutations:batch},{prompt:false})
     setPending(getPending().slice(batch.length))
     if(getPending().length)scheduleFlush()
     return {sent:batch.length,pending:getPending().length}
@@ -49,7 +86,7 @@ async function flush(){
 }
 async function seed(cells,records){return call('seed',{cells:(cells||[]).map(sanitizeCell),records:(records||[]).map(sanitizeRecord)})}
 async function createPairCode(){return call('createPairCode')}
-async function getUsage(){return call('usage')}
+async function getUsage(){return call('usage',{}, {prompt:false})}
 function fileSize(filePath){return new Promise((resolve,reject)=>wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject}))}
 function extension(filePath){const m=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/);const ext=m&&m[1]||'jpg';return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'}
 function compressImage(filePath){
@@ -58,6 +95,7 @@ function compressImage(filePath){
 }
 async function uploadRecordImage({recordId,index,filePath,variant='direct'}){
   if(!recordId||!filePath)throw new Error('IMAGE_UPLOAD_INPUT_REQUIRED')
+  await requestConsent()
   const normalizedVariant=variant==='compressed'?'compressed':'direct'
   const uploadPath=normalizedVariant==='compressed'?await compressImage(filePath):filePath
   const size=await fileSize(uploadPath)
@@ -74,13 +112,15 @@ async function uploadRecordImage({recordId,index,filePath,variant='direct'}){
 async function removeCloudImage({recordId,index}){return call('removeCloudImage',{recordId,index})}
 async function downloadSnapshot(){return call('snapshot')}
 
-async function createLab({name,displayName}){return call('createLab',{name,displayName})}
-async function joinLab({joinCode,displayName}){return call('joinLab',{joinCode,displayName})}
+async function createLab({name,displayName}){await checkText([name,displayName],3);return call('createLab',{name,displayName})}
+async function joinLab({joinCode,displayName}){await checkText(displayName,1);return call('joinLab',{joinCode,displayName})}
 async function myLabs(){return call('myLabs')}
 async function labDetail(labId){return call('labDetail',{labId})}
 async function listLabHelp(labId){return call('listLabHelp',{labId})}
 async function publishHelpCase(payload){
-  const input=payload||{},result=await call('publishHelpCase',input)
+  const input=payload||{}
+  await checkText([input.question,input.context&&input.context.note,input.context&&input.context.cellName],3)
+  const result=await call('publishHelpCase',input)
   if(result&&result.helpCaseId){
     helpHistory.add({
       helpCaseId:result.helpCaseId,shareToken:result.shareToken||'',question:input.question||'',
@@ -95,15 +135,23 @@ async function assignHelpCaseToLab({helpCaseId,labId}){
   return result
 }
 async function updateHelpCase(payload){
-  const input=payload||{},result=await call('updateHelpCase',input)
+  const input=payload||{}
+  await checkText([input.question,input.context&&input.context.note,input.context&&input.context.cellName],3)
+  const result=await call('updateHelpCase',input)
   if(input.helpCaseId)helpHistory.update(input.helpCaseId,{category:input.category||'image_review',question:input.question||'',cellName:input.context&&input.context.cellName||''})
   return result
 }
 async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}
 async function getHelpCase({helpCaseId,shareToken}){return call('getHelpCase',{helpCaseId,shareToken})}
-async function addHelpFeedback(payload){return call('addHelpFeedback',payload||{})}
+async function addHelpFeedback(payload){
+  const input=payload||{}
+  await checkText([input.note].concat(Array.isArray(input.suggestions)?input.suggestions:[]),2)
+  return call('addHelpFeedback',input)
+}
 async function resolveHelpCase(payload){
-  const input=payload||{},result=await call('resolveHelpCase',input)
+  const input=payload||{}
+  await checkText([input.outcome,input.actionTaken],2)
+  const result=await call('resolveHelpCase',input)
   if(input.helpCaseId)helpHistory.update(input.helpCaseId,{resolved:true,resolvedAt:Date.now(),outcome:input.outcome||''})
   return result
 }
@@ -114,6 +162,6 @@ async function deleteHelpCase({helpCaseId}){
 }
 
 module.exports={
-  ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
-  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase
+  ENV_ID,CONSENT_KEY,hasConsent,setConsent,requestConsent,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
+  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,checkText
 }
