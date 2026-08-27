@@ -1,12 +1,17 @@
 const storage=require('../../utils/storage')
 const templateStore=require('../../utils/templates')
 const cloudSync=require('../../utils/cloud-sync')
+const accountStore=require('../../utils/account-profile')
 const recordOperations=require('../../utils/record-operations')
 
 function escapeCsv(value){const s=String(value==null?'':value);return `"${s.replace(/"/g,'""')}"`}
 function buildCsv(records){const headers=['时间','细胞档案ID','细胞名称','实验分组','标签','关键记录','汇合度','形态','操作','孔板编号','孔板规格','孔位','接种密度','每孔体积','备注'];const rows=records.map(r=>{const p=recordOperations.normalizePlating(r);return [new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(r.tags||[]).join(' / '),r.isKey?'是':'否',r.confluence,r.morphology,recordOperations.operationText(r),p.plateId,recordOperations.effectivePlateFormat(p),p.wells.join(' / '),p.seedingDensity,p.volume,r.note]});return '\uFEFF'+[headers,...rows].map(row=>row.map(escapeCsv).join(',')).join('\n')}
 function backup(){const p=storage.buildBackup();p.templates=templateStore.getCustomTemplates();return p}
 function bytesText(bytes){const n=Number(bytes||0);if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`;if(n<1024*1024*1024)return `${(n/1024/1024).toFixed(1)} MB`;return `${(n/1024/1024/1024).toFixed(2)} GB`}
+function normalizeAccountProfile(profile){
+  if(!profile||!profile.linked)return null
+  return Object.assign({},profile,{userIdShort:profile.userId?String(profile.userId).slice(-8):''})
+}
 function removeSavedLocalImages(records){
   ;(records||[]).forEach(r=>(Array.isArray(r.images)?r.images:[]).forEach(filePath=>{
     if(String(filePath||'').indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})
@@ -23,9 +28,88 @@ function clearAuxiliaryLocalData(){
 }
 
 Page({
- data:{cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,cloudConsent:false,cloudUsageText:'未启用',cloudPlanText:'本地优先'},
+ data:{
+   cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,cloudConsent:false,cloudUsageText:'未启用',cloudPlanText:'本地优先',
+   accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:'',accountBusy:false
+ },
  onShow(){this.load();this.refreshUsage()},
- load(){const cells=storage.getCells();this.setData({cellCount:cells.filter(c=>!c.archived).length,recordCount:storage.getAllRecords().length,archived:cells.filter(c=>c.archived),templates:templateStore.getCustomTemplates(),cloudConsent:cloudSync.hasConsent()})},
+ load(){
+   const cells=storage.getCells()
+   const cached=accountStore.isLinked()?normalizeAccountProfile(accountStore.getCachedProfile()):null
+   this.setData({
+     cellCount:cells.filter(c=>!c.archived).length,recordCount:storage.getAllRecords().length,archived:cells.filter(c=>c.archived),templates:templateStore.getCustomTemplates(),cloudConsent:cloudSync.hasConsent(),
+     accountLinked:!!cached,accountProfile:cached,
+     accountNickname:this.data.accountEditing?this.data.accountNickname:(cached&&cached.nickname||''),
+     accountAvatarPath:this.data.accountEditing?this.data.accountAvatarPath:(cached&&cached.avatarFileID||''),
+     accountAvatarFileID:cached&&cached.avatarFileID||''
+   })
+ },
+ async startWechatLogin(){
+   if(this.data.accountBusy)return
+   wx.showModal({
+     title:'建立微信账号？',
+     content:'账号只用于识别你本人，以及以后显示课题组成员、Help 回复者和跨端账号关系。只有你主动保存时才会上传所选昵称和头像；不会因此自动开启 Cell / Record 云同步，也不会上传你的实验记录。',
+     confirmText:'继续',cancelText:'暂不登录',
+     success:async r=>{
+       if(!r.confirm)return
+       this.setData({accountBusy:true});wx.showLoading({title:'连接微信账号',mask:true})
+       try{
+         const profile=normalizeAccountProfile(await accountStore.getProfile())
+         if(profile){
+           this.setData({accountLinked:true,accountProfile:profile,accountNickname:profile.nickname||'',accountAvatarPath:profile.avatarFileID||'',accountAvatarFileID:profile.avatarFileID||'',accountEditing:false})
+           wx.showToast({title:'微信账号已关联',icon:'success'})
+         }else{
+           this.setData({accountEditing:true,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:''})
+           wx.showToast({title:'请选择昵称和头像',icon:'none'})
+         }
+       }catch(err){
+         wx.showModal({title:'账号连接失败',content:String(err&&err.message||'ACCOUNT_PROFILE_FAILED'),showCancel:false})
+       }finally{wx.hideLoading();this.setData({accountBusy:false})}
+     }
+   })
+ },
+ onChooseAvatar(e){this.setData({accountAvatarPath:e.detail&&e.detail.avatarUrl||''})},
+ onNicknameInput(e){this.setData({accountNickname:e.detail.value||''})},
+ editWechatProfile(){
+   const profile=this.data.accountProfile||{}
+   this.setData({accountEditing:true,accountNickname:profile.nickname||'',accountAvatarPath:profile.avatarFileID||'',accountAvatarFileID:profile.avatarFileID||''})
+ },
+ cancelAccountEdit(){
+   const profile=this.data.accountProfile||{}
+   this.setData({accountEditing:false,accountNickname:profile.nickname||'',accountAvatarPath:profile.avatarFileID||'',accountAvatarFileID:profile.avatarFileID||''})
+ },
+ async saveWechatProfile(){
+   if(this.data.accountBusy)return
+   const nickname=String(this.data.accountNickname||'').trim()
+   if(!nickname){wx.showToast({title:'请填写昵称',icon:'none'});return}
+   this.setData({accountBusy:true});wx.showLoading({title:'保存账号资料',mask:true})
+   try{
+     const profile=normalizeAccountProfile(await accountStore.saveProfile({nickname,avatarPath:this.data.accountAvatarPath,avatarFileID:this.data.accountAvatarFileID}))
+     this.setData({accountLinked:true,accountProfile:profile,accountEditing:false,accountNickname:profile.nickname||'',accountAvatarPath:profile.avatarFileID||'',accountAvatarFileID:profile.avatarFileID||''})
+     wx.showToast({title:'账号资料已保存',icon:'success'})
+   }catch(err){
+     const message=String(err&&err.message||'ACCOUNT_PROFILE_FAILED')
+     wx.showModal({title:'保存失败',content:message==='CONTENT_SECURITY_REJECTED'?'昵称未通过内容安全检查，请修改后重试。':message,showCancel:false})
+   }finally{wx.hideLoading();this.setData({accountBusy:false})}
+ },
+ deleteWechatProfile(){
+   if(this.data.accountBusy)return
+   wx.showModal({
+     title:'删除微信账号资料？',
+     content:'会删除显微日记云端保存的昵称和头像，并解除本机账号资料显示。不会删除你的 Cell / Record、备份、Help Case 或课题组数据；这些数据仍按各自的删除规则管理。',
+     confirmText:'删除资料',confirmColor:'#B44A52',
+     success:async r=>{
+       if(!r.confirm)return
+       this.setData({accountBusy:true});wx.showLoading({title:'删除账号资料',mask:true})
+       try{
+         await accountStore.deleteProfile()
+         this.setData({accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:''})
+         wx.showToast({title:'账号资料已删除',icon:'success'})
+       }catch(err){wx.showModal({title:'删除失败',content:String(err&&err.message||'ACCOUNT_PROFILE_FAILED'),showCancel:false})}
+       finally{wx.hideLoading();this.setData({accountBusy:false})}
+     }
+   })
+ },
  async refreshUsage(){
    if(!cloudSync.hasConsent()){this.setData({cloudUsageText:'未启用',cloudPlanText:'本地优先',cloudConsent:false});return}
    try{const usage=await cloudSync.getUsage();this.setData({cloudUsageText:bytesText(usage.usedBytes),cloudPlanText:usage.plan==='beta-manual-upload'?'Beta · 图片手动上传':'云端空间',cloudConsent:true})}catch(err){this.setData({cloudUsageText:'暂不可用',cloudPlanText:'云同步已启用',cloudConsent:true})}
@@ -113,7 +197,7 @@ Page({
    const cloudEnabled=cloudSync.hasConsent()
    wx.showModal({
      title:'清空全部本地数据？',
-     content:`会删除本机 Cell、Record、持久化显微图片、自定义模板、求助访问历史和本地反馈草稿。${cloudEnabled?'当前已启用云同步，还会请求删除你的云端 Cell/Record 与其手动上传的记录图片。':'当前未启用云同步，本次操作不会访问或删除历史云端副本。'} 已主动发布的 Help Case / 课题组案例属于独立共享对象，不会在这里静默删除；如需撤回，请在对应求助页单独删除。建议先导出 JSON 备份。`,
+     content:`会删除本机 Cell、Record、持久化显微图片、自定义模板、求助访问历史和本地反馈草稿。${cloudEnabled?'当前已启用云同步，还会请求删除你的云端 Cell/Record 与其手动上传的记录图片。':'当前未启用云同步，本次操作不会访问或删除历史云端副本。'} 已主动发布的 Help Case / 课题组案例属于独立共享对象，不会在这里静默删除；如需撤回，请在对应求助页单独删除。微信账号昵称/头像属于独立账号资料，也不会因为清空实验数据而删除。建议先导出 JSON 备份。`,
      confirmText:'确认清空',confirmColor:'#B44A52',
      success:r=>{
        if(!r.confirm)return
