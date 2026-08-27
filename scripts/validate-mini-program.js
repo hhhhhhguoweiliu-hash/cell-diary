@@ -43,4 +43,13 @@ function validateWxml(file){
 ;['project.config.json','app.json','sitemap.json'].forEach(file=>JSON.parse(fs.readFileSync(file,'utf8')))
 const wxmlFiles=walk('pages').filter(file=>file.endsWith('.wxml'))
 wxmlFiles.forEach(validateWxml)
-console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files`)
+
+const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
+if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*\]/.test(addPage)){
+  throw new Error('pages/add/add.js: microscope image picker must request the original image')
+}
+if(/sizeType\s*:\s*\[\s*['"]compressed['"]\s*\]/.test(addPage)){
+  throw new Error('pages/add/add.js: compressed microscope image selection is not allowed')
+}
+
+console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, original image policy`)

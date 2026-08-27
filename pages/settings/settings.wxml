@@ -4,9 +4,9 @@
 
   <view class="card section web-card">
     <view class="section-title">电脑网页版</view>
-    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。显微图片不会自动上传；只有你在记录详情里手动点“上传云端”的图片，电脑端才可查看。</view>
+    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。显微图片按原图选择并保存在本机；只有你在记录详情里手动点“上传原图”的图片，电脑端才可查看。</view>
     <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view><view class="small muted">自动同步</view></view><view class="sync-pill on">云端同步</view></view>
-    <view class="sync-rule"><view><view class="sync-rule-title">显微原图</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动上云</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">显微原图</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动上传原图</view></view>
     <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">同步现有文字记录</button>
     <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
     <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制</view></view>
@@ -27,6 +27,6 @@
 
   <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时勾选保存的培养组合会出现在这里。</view><view wx:for="{{templates.length?templates:[]}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view></view></view>
 
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微原图仍以本地存储为默认。你主动上传云端的图片才会在电脑端出现。</view></view>
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微原图仍以本地存储为默认。你主动上传的原图不再二次压缩，才会在电脑端出现。</view></view>
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>

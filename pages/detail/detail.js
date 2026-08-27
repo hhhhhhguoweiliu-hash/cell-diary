@@ -93,8 +93,8 @@ Page({
     if(!item||this.data.cloudImageBusy>=0)return
     wx.showModal({
       title:item.cloudUploaded?'重新上传这张图片？':'上传图片到云端？',
-      content:'图片默认只保存在本机。手动上传后会占用你的云端空间，并可在电脑网页版查看。',
-      confirmText:'上传云端',
+      content:'本次会上传已保存的原图，不会再次压缩；会占用更多云端空间，并可在电脑网页版查看。',
+      confirmText:'上传原图',
       success:async res=>{
         if(!res.confirm)return
         this.setData({cloudImageBusy:index});wx.showLoading({title:'正在上传',mask:true})
@@ -103,7 +103,7 @@ Page({
           await cloudSync.flush()
           const meta=await cloudSync.uploadRecordImage({recordId:this.data.id,index,filePath:item.src})
           storage.updateImageMeta(this.data.id,index,{cloudFileID:meta.cloudFileID,cloudSize:meta.cloudSize,cloudUploadedAt:meta.cloudUploadedAt})
-          this.load();wx.showToast({title:'已上传云端',icon:'success'})
+          this.load();wx.showToast({title:'原图已上传',icon:'success'})
         }catch(err){
           console.warn('Cloud image upload failed:',err)
           wx.showModal({title:'上传失败',content:String(err&&err.message||'CLOUD_IMAGE_UPLOAD_FAILED'),showCancel:false})
