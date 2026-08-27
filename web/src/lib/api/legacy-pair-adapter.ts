@@ -1,4 +1,4 @@
-import type { Cell, RecordEntry, RepositoryData } from "@/domain/models";
+import type { Cell, MediaAsset, RecordEntry, RepositoryData } from "@/domain/models";
 
 export class LegacyGatewayError extends Error {
   constructor(
@@ -85,10 +85,64 @@ function integer(value: unknown, fallback = 0) {
   return Number.isFinite(number) ? Math.trunc(number) : fallback;
 }
 
+function imageMeta(raw: Record<string, unknown>) {
+  return Array.isArray(raw.imageMeta) ? raw.imageMeta as Array<Record<string, unknown>> : [];
+}
+
 export function adaptLegacySnapshot(
   snapshot: LegacyPairSnapshot,
   stableUserId: string,
-): Pick<RepositoryData, "cells" | "records"> {
+): Pick<RepositoryData, "cells" | "records" | "mediaAssets"> {
+  const mediaAssets: MediaAsset[] = [];
+  const records: RecordEntry[] = snapshot.records.map((raw, index) => {
+    const legacyId = text(raw.id, `legacy-record-${index}`);
+    const observedAt = integer(raw.createdAt);
+    const operation = text(raw.operation, "观察");
+    const mediaAssetIds: string[] = [];
+
+    imageMeta(raw).forEach((item, imageIndex) => {
+      const fileID = text(item.cloudFileID);
+      const url = fileID ? text(snapshot.imageUrls?.[fileID]) : "";
+      if (!url) return;
+      const assetId = `media-${legacyId}-${imageIndex}`;
+      mediaAssetIds.push(assetId);
+      mediaAssets.push({
+        id: assetId,
+        ownerUserId: stableUserId,
+        kind: "microscope-image",
+        url,
+        alt: `${text(raw.morphology, "显微记录")} · 图 ${imageIndex + 1}`,
+        width: 1200,
+        height: 900,
+        capturedAt: observedAt,
+      });
+    });
+
+    return {
+      id: legacyId,
+      legacyId,
+      cellId: text(raw.cellId),
+      authorUserId: stableUserId,
+      kind: operation.includes("传代") ? "passage" : operation.includes("换液") ? "medium-change" : operation.includes("处理") ? "treatment" : "observation",
+      observedAt,
+      passage: text(raw.passage, ""),
+      confluence: raw.confluence == null ? undefined : integer(raw.confluence),
+      morphology: text(raw.morphology, "未记录"),
+      operation,
+      note: text(raw.note),
+      mediaAssetIds,
+      visibility: "private",
+    };
+  });
+
+  const latestAssetByCell = new Map<string, string>();
+  [...records]
+    .sort((a, b) => a.observedAt - b.observedAt)
+    .forEach((record) => {
+      const last = record.mediaAssetIds.at(-1);
+      if (last) latestAssetByCell.set(record.cellId, last);
+    });
+
   const cells: Cell[] = snapshot.cells.map((raw, index) => {
     const legacyId = text(raw.id, `legacy-cell-${index}`);
     return {
@@ -105,28 +159,11 @@ export function adaptLegacySnapshot(
       status: raw.archived ? "archived" : raw.lastScore === "bad" ? "attention" : "active",
       visibility: "private",
       latestConfluence: raw.lastConfluence == null ? undefined : integer(raw.lastConfluence),
+      coverAssetId: latestAssetByCell.get(legacyId),
       createdAt: integer(raw.createdAt),
       updatedAt: integer(raw.updatedAt, integer(raw.createdAt)),
     };
   });
-  const records: RecordEntry[] = snapshot.records.map((raw, index) => {
-    const legacyId = text(raw.id, `legacy-record-${index}`);
-    const operation = text(raw.operation, "观察");
-    return {
-      id: legacyId,
-      legacyId,
-      cellId: text(raw.cellId),
-      authorUserId: stableUserId,
-      kind: operation.includes("传代") ? "passage" : operation.includes("换液") ? "medium-change" : "observation",
-      observedAt: integer(raw.createdAt),
-      passage: text(raw.passage, ""),
-      confluence: raw.confluence == null ? undefined : integer(raw.confluence),
-      morphology: text(raw.morphology, "未记录"),
-      operation,
-      note: text(raw.note),
-      mediaAssetIds: [],
-      visibility: "private",
-    };
-  });
-  return { cells, records };
+
+  return { cells, records, mediaAssets };
 }

@@ -1,0 +1,26 @@
+.page{min-height:100vh;padding:42rpx 32rpx 70rpx;box-sizing:border-box;background:linear-gradient(180deg,#f7faf8 0%,#eef4f0 100%);color:#1f332b}
+.brand{margin:18rpx 8rpx 42rpx;font-size:34rpx;font-weight:700;letter-spacing:4rpx;color:#173f33}
+.card{padding:48rpx 40rpx;border:1rpx solid #dfe8e2;border-radius:34rpx;background:#fff;box-shadow:0 20rpx 70rpx rgba(23,63,51,.08)}
+.center{text-align:center}
+.eyebrow{font-size:20rpx;font-weight:700;letter-spacing:4rpx;color:#799384}
+.title{margin:16rpx 0 28rpx;font-size:40rpx;font-weight:700;line-height:1.35;color:#173f33}
+.muted{font-size:26rpx;line-height:1.7;color:#76847d}
+.message{margin-bottom:34rpx}
+.device-card{display:flex;align-items:center;margin:30rpx 0;padding:28rpx;border-radius:24rpx;background:#f1f6f3}
+.device-dot{width:24rpx;height:24rpx;margin-right:24rpx;border:6rpx solid #d7e7de;border-radius:50%;background:#2e6952}
+.device-copy{display:flex;flex-direction:column}
+.device-title{font-size:30rpx;font-weight:700;color:#22382f}
+.device-sub{margin-top:7rpx;font-size:22rpx;color:#819087}
+.privacy{margin:10rpx 0 34rpx;padding:28rpx;border-left:6rpx solid #8db39c;border-radius:18rpx;background:#fafcfb}
+.privacy-title{margin-bottom:14rpx;font-size:25rpx;font-weight:700;color:#40564b}
+.privacy-item{margin:8rpx 0;font-size:24rpx;color:#5e7067}
+.privacy-note{margin-top:18rpx;font-size:21rpx;line-height:1.65;color:#8a9690}
+button{margin-top:18rpx;border-radius:999rpx;font-size:28rpx;font-weight:700}
+button::after{border:0}
+.primary{color:#fff;background:#173f33}
+.secondary{color:#315947;background:#edf4ef}
+.icon{width:96rpx;height:96rpx;margin:10rpx auto 26rpx;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:48rpx;font-weight:700;color:#315947;background:#e5f0e9}
+.success-icon{color:#286047;background:#dcecdf}
+.error-icon{color:#9a4d46;background:#f7e6e3}
+.spinner{width:56rpx;height:56rpx;margin:12rpx auto 30rpx;border:7rpx solid #dce8e1;border-top-color:#2d6a52;border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
