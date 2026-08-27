@@ -22,7 +22,7 @@ function tagsOf(source){
       else if(char==='>')break
     }
     if(end<text.length){tags.push(text.slice(i,end+1));i=end}
-  }
+  })
   return tags
 }
 
@@ -45,11 +45,8 @@ const wxmlFiles=walk('pages').filter(file=>file.endsWith('.wxml'))
 wxmlFiles.forEach(validateWxml)
 
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
-if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*\]/.test(addPage)){
-  throw new Error('pages/add/add.js: microscope image picker must preserve the original image locally')
-}
-if(/sizeType\s*:\s*\[\s*['"]compressed['"]\s*\]/.test(addPage)){
-  throw new Error('pages/add/add.js: compressed microscope image selection must not replace the local original')
+if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage)){
+  throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
 }
 
 const detailPage=fs.readFileSync(path.join('pages','detail','detail.js'),'utf8')
@@ -61,4 +58,4 @@ if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)){
   throw new Error('utils/cloud-sync.js: compressed cloud upload must use an explicit temporary compression step')
 }
 
-console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, local-original + selectable cloud image policy`)
+console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, selectable local + cloud image quality`)
