@@ -15,7 +15,7 @@ function loadDemo(){
     startedAt:'2026-08-01',
     nextActionType:'实验总结',
     nextActionDate:'2026-08-08',
-    note:'这是细胞日记本体验数据，不用于科研分析。'
+    note:'这是显微日记体验数据，不用于科研分析。'
   })
 
   const cells = storage.getCells().map(c=>c.id===cell.id?Object.assign({},c,{isDemo:true}):c)
