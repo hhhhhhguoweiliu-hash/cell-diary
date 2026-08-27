@@ -50,12 +50,12 @@ if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(ad
 }
 
 const detailPage=fs.readFileSync(path.join('pages','detail','detail.js'),'utf8')
-if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/original/.test(detailPage)){
-  throw new Error('pages/detail/detail.js: cloud upload must let the user choose compressed or original')
+if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct/.test(detailPage)){
+  throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
 }
 const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
-if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)){
-  throw new Error('utils/cloud-sync.js: compressed cloud upload must use an explicit temporary compression step')
+if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync)){
+  throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
 }
 
 console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, selectable local + cloud image quality`)
