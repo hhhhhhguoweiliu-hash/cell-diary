@@ -26,8 +26,13 @@ export function WebAuthGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setDemoBypass(window.localStorage.getItem(WEB_DEMO_BYPASS_KEY) === "1");
-    setReady(true);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setDemoBypass(window.localStorage.getItem(WEB_DEMO_BYPASS_KEY) === "1");
+      setReady(true);
+    });
+    return () => { active = false; };
   }, []);
 
   const browserLabel = useMemo(() => {
@@ -56,7 +61,11 @@ export function WebAuthGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready || source === "loading" || source === "live" || demoBypass || challenge || creating || error) return;
-    void createChallenge();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void createChallenge();
+    });
+    return () => { active = false; };
   }, [challenge, createChallenge, creating, demoBypass, error, ready, source]);
 
   useEffect(() => {
