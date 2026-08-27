@@ -31,7 +31,7 @@ function normalizeImageMeta(record){
   const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
   return images.map((src,index)=>{
     const item=source[index]||{}
-    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0)}
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant:item.cloudVariant==='compressed'?'compressed':(item.cloudVariant==='original'?'original':'')}
   })
 }
 function updateImageMeta(recordId,index,patch){
@@ -41,7 +41,7 @@ function updateImageMeta(recordId,index,patch){
   if(index<0||index>=meta.length) throw new Error('IMAGE_NOT_FOUND')
   const current=meta[index]
   meta[index]=Object.assign({},current,patch||{})
-  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0)}))})
+  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0),cloudVariant:x.cloudVariant==='compressed'?'compressed':(x.cloudVariant==='original'?'original':'')}))})
 }
 function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
 
@@ -70,7 +70,7 @@ function addObservation(cellId, form) {
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
     operation:operations[0]||recordOperations.NO_OPERATION, operations, plating,
     score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0})), note:(form.note||'').trim(), ai,
+    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0,cloudVariant:''})), note:(form.note||'').trim(), ai,
     nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now, updatedAt:now
   }
   addRecord(record)
