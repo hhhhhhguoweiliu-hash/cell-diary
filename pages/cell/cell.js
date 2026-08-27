@@ -1,6 +1,7 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const experimentSummary=require('../../utils/experiment-summary')
+const recordOperations=require('../../utils/record-operations')
 
 // Mini-program release policy: AI/assistant features are disabled here.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
@@ -13,7 +14,7 @@ Page({
     if(!cell){wx.showToast({title:'细胞档案不存在',icon:'none'});return}
     const sourceRecords=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)
     const chronological=sourceRecords.slice().sort((a,b)=>a.createdAt-b.createdAt)
-    const records=sourceRecords.map((r,i)=>Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${sourceRecords.length-i}`,scoreText:scoreText[r.score]||'未评级'}))
+    const records=sourceRecords.map((r,i)=>Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,dateText:fmt.formatDateTime(r.createdAt),dayText:cell.startedAt?`Day ${Math.max(1,fmt.daysBetween(cell.startedAt,r.createdAt)+1)}`:`记录 ${sourceRecords.length-i}`,scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),platingText:recordOperations.platingText(r)}))
     const due=fmt.dateStatus(cell.nextActionDate)
     const trend=records.slice(0,6).reverse().map(r=>({id:r.id,date:fmt.shortDate(r.createdAt),value:Number(r.confluence||0),height:Math.max(10,Number(r.confluence||0))}))
     const photos=[]
@@ -31,8 +32,8 @@ Page({
       firstRecordText:firstRecord?fmt.formatDate(firstRecord.createdAt):'还没有记录',
       recordCount:sourceRecords.length,
       photoCount:photos.length,
-      passageCount:sourceRecords.filter(r=>r.operation==='传代').length,
-      keyEventCount:sourceRecords.filter(r=>r.isKey||(['传代','冻存','复苏','加药','转染'].includes(r.operation))).length,
+      passageCount:sourceRecords.filter(r=>recordOperations.hasOperation(r,'传代')).length,
+      keyEventCount:sourceRecords.filter(r=>r.isKey||['传代','冻存','复苏','加药','转染'].some(op=>recordOperations.hasOperation(r,op))).length,
       currentPassage:cell.passage||'-'
     }
     this.setData({cell:viewCell,records,trend,due,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary,lifecycle})

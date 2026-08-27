@@ -1,12 +1,12 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">MICRO DIARY · v1.1</view><view class="title">数据与设置</view><view class="muted">文字记录可同步到云端；显微原图默认只保存在本机。</view></view>
+  <view class="head"><view class="eyebrow">MICRO DIARY · v1.2</view><view class="title">数据与设置</view><view class="muted">文字记录可同步到云端；显微图片默认只保存在本机。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section web-card">
     <view class="section-title">电脑网页版</view>
-    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。显微图片不会自动上传；只有你在记录详情里手动点“上传云端”的图片，电脑端才可查看。</view>
+    <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。添加显微图片时可选择原图或压缩图；需要电脑端查看时，再在记录详情里选择直接上传当前图片或再次压缩后上传。</view>
     <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view><view class="small muted">自动同步</view></view><view class="sync-pill on">云端同步</view></view>
-    <view class="sync-rule"><view><view class="sync-rule-title">显微原图</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动上云</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">显微图片</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动选择上传</view></view>
     <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">同步现有文字记录</button>
     <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
     <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制</view></view>
@@ -16,17 +16,17 @@
   <view class="card section">
     <view class="section-title">云端图片空间</view>
     <view class="usage-row"><view><view class="usage-number">{{cloudUsageText}}</view><view class="small muted">当前已使用</view></view><view class="sync-pill on">{{cloudPlanText}}</view></view>
-    <view class="small muted desc">图片只有手动上传后才占用云空间。后续这里可接入免费额度、积分兑换空间和会员扩容，不需要为所有用户默认承担图片存储成本。</view>
+    <view class="small muted desc">图片只有手动上传后才占用云空间。直接上传会保留这条记录当前保存的图片质量；再次压缩上传会进一步节省云空间，而且不会替换本机图片。</view>
   </view>
 
   <view class="card section"><view class="section-title">反馈中心</view><view class="small muted desc">遇到问题、想增加功能，或者有实验记录需求，都可以反馈给作者。</view><button class="btn-primary" bindtap="openFeedback">💡 提交反馈</button></view>
 
-  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机原始图片文件不会被打包进 JSON。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button><button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button></view>
+  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机图片文件不会被打包进 JSON。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button><button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button></view>
 
   <view class="card section"><view class="section-title">体验数据</view><view class="small muted desc">测试体验用的示例实验不会影响你的真实记录。</view><button class="btn-ghost" bindtap="clearDemo">清除体验数据</button></view>
 
   <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时勾选保存的培养组合会出现在这里。</view><view wx:for="{{templates.length?templates:[]}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view></view></view>
 
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微原图仍以本地存储为默认。你主动上传云端的图片才会在电脑端出现。</view></view>
+  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微图片是否使用原图由你在添加时决定，云端副本也由你逐张手动控制。</view></view>
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>

@@ -1,5 +1,6 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const recordOperations=require('../../utils/record-operations')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 
 function normalize(value){return String(value==null?'':value).toLowerCase()}
@@ -29,6 +30,7 @@ Page({
       const c=cellMap[r.cellId]||{}
       const imageMeta=storage.normalizeImageMeta(r)
       const imageNotes=imageMeta.map(x=>x.note).filter(Boolean)
+      const operationText=recordOperations.operationText(r),platingText=recordOperations.platingText(r)
       return Object.assign({},r,{
         cellDisplay:c.alias||c.name||r.cellName||'未命名细胞',
         archived:!!c.archived,
@@ -38,7 +40,8 @@ Page({
         favoriteCount:imageMeta.filter(x=>x.favorite).length,
         dateText:fmt.formatDateTime(r.createdAt),
         scoreText:scoreText[r.score]||'未评级',
-        searchParts:[c.name,c.alias,c.experimentGroup,c.condition,c.medium,c.note,r.cellName,r.experimentGroup,r.tags,r.operation,r.morphology,r.medium,r.condition,r.note,imageNotes]
+        operationText,platingText,
+        searchParts:[c.name,c.alias,c.experimentGroup,c.condition,c.medium,c.note,r.cellName,r.experimentGroup,r.tags,operationText,platingText,r.morphology,r.medium,r.condition,r.note,imageNotes]
       })
     })
     const modePass=r=>mode==='key'?r.isKey:mode==='favorite'?r.favoriteCount>0:mode==='image'?(r.images||[]).length>0:true

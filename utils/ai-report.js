@@ -1,3 +1,5 @@
+const recordOperations=require('./record-operations')
+
 function validConfluence(records){
   return (Array.isArray(records)?records:[])
     .map(r=>Number(r&&r.confluence))
@@ -16,9 +18,9 @@ function buildGrowthReport(cell, records){
     records:list.length,
     averageConfluence:avg,
     highestConfluence:max,
-    latestOperation:latest.operation||'暂无',
+    latestOperation:recordOperations.operationText(latest)||'暂无',
     summary:list.length
-      ? `已有${list.length}次近期观察记录${values.length?`，平均汇合度${avg}%，最高${max}%`:''}。最近操作：${latest.operation||'观察'}。建议结合具体细胞批次、培养天数和显微图像继续判断。`
+      ? `已有${list.length}次近期观察记录${values.length?`，平均汇合度${avg}%，最高${max}%`:''}。最近操作：${recordOperations.operationText(latest)||'观察'}。建议结合具体细胞批次、培养天数和显微图像继续判断。`
       : '暂无成长数据，开始记录后将生成趋势分析。'
   }
 }

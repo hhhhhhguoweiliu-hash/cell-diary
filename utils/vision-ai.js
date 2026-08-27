@@ -1,5 +1,6 @@
 const FUNCTION_NAME='analyzeMicroscope'
 const MAX_IMAGE_BYTES=10*1024*1024
+const recordOperations=require('./record-operations')
 
 function getAccessStatus(){
   // Beta 阶段暂不限次。后续可在这里接每日额度、广告、邀请、积分和会员权益。
@@ -37,7 +38,7 @@ function compactContext(cell,form){
       experimentGroup:form&&form.experimentGroup||cell&&cell.experimentGroup||''
     },
     record:{
-      operation:form&&form.operation||'',
+      operation:form?recordOperations.operationText(form):'',
       note:form&&form.note||'',
       tags:form&&Array.isArray(form.tags)?form.tags:[]
     }

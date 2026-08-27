@@ -15,7 +15,7 @@
   <view wx:if="{{lab}}" class="section-head"><view><view class="section-title">待帮看</view><view class="small muted">真实实验中的问题，回答会继续跟随后续 Outcome。</view></view><view class="count">{{openCases.length}}</view></view>
   <view wx:if="{{lab && !openCases.length}}" class="card empty small muted">目前没有待处理问题。以后组员从 Cell 的「找人看看」发布后会出现在这里。</view>
   <view wx:for="{{openCases}}" wx:key="helpCaseId" class="card case-card" data-id="{{item.helpCaseId}}" bindtap="openCase">
-    <view class="case-top"><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="open-badge">待帮看</view></view>
+    <view class="case-top"><view><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="small muted">{{item.categoryText}}</view></view><view class="open-badge">待帮看</view></view>
     <view class="question">{{item.question}}</view>
     <view class="meta">{{item.context.dayLabel || ''}}{{item.context.passage ? ' · P'+item.context.passage : ''}}{{item.context.condition ? ' · '+item.context.condition : ''}}</view>
     <view class="case-foot"><text>{{item.authorDisplayName}}</text><text>{{item.feedbackCount}} 条建议 →</text></view>
@@ -24,7 +24,7 @@
   <view wx:if="{{lab}}" class="section-head solved-head"><view><view class="section-title">组内已解决经验</view><view class="small muted">不是人工维护 Wiki，而是从真实问题和后续结果里自然长出来。</view></view><view class="count solved">{{resolvedCases.length}}</view></view>
   <view wx:if="{{lab && !resolvedCases.length}}" class="card empty small muted">还没有已解决案例。第一批被验证的问题会从这里开始积累。</view>
   <view wx:for="{{resolvedCases}}" wx:key="helpCaseId" class="card case-card solved-card" data-id="{{item.helpCaseId}}" bindtap="openCase">
-    <view class="case-top"><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="solved-badge">已沉淀</view></view>
+    <view class="case-top"><view><view class="cell">{{item.context.cellName || '一批细胞'}}</view><view class="small muted">{{item.categoryText}}</view></view><view class="solved-badge">已沉淀</view></view>
     <view class="question">{{item.question}}</view>
     <view class="outcome">结果：{{item.outcomeText || '已结束'}}</view>
     <view class="case-foot"><text>{{item.feedbackCount}} 条同行意见</text><text>查看案例 →</text></view>

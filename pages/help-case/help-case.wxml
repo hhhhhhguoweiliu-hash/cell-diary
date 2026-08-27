@@ -6,7 +6,7 @@
     <view class="head">
       <view class="eyebrow">HELP CASE · REAL EXPERIMENT</view>
       <view class="title">{{caseData.question}}</view>
-      <view class="small muted">{{caseData.authorDisplayName}} 发起 · {{caseData.status==='resolved'?'已沉淀结果':'等待同行建议'}}</view>
+      <view class="small muted">{{caseData.categoryText}} · {{caseData.authorDisplayName}} 发起 · {{caseData.status==='resolved'?'已沉淀结果':'等待同行建议'}}</view>
     </view>
 
     <view wx:if="{{posterUrl}}" class="card poster-card"><image class="poster" src="{{posterUrl}}" mode="widthFix" /></view>
@@ -27,13 +27,13 @@
     </view>
 
     <view wx:if="{{caseData.status!=='resolved'}}" class="card feedback-card">
-      <view class="section-title">你怎么看？</view>
-      <view class="small muted">不是考试，也允许“不确定”。把你的经验留在这条真实 Cell 记录上。</view>
-      <view class="judgment-grid">
+      <view class="section-title">{{caseData.category==='cell_resource_lead'?'你能提供什么线索？':'你怎么看？'}}</view>
+      <view class="small muted">{{caseData.category==='cell_resource_lead'?'只交流培养经验、正规来源和联系人线索；实体材料交接仍由双方实验室确认。':'不是考试，也允许“不确定”。把你的经验留在这条真实 Cell 记录上。'}}</view>
+      <view wx:if="{{caseData.category!=='cell_resource_lead'}}" class="judgment-grid">
         <view wx:for="{{judgments}}" wx:key="key" class="judgment {{feedback.judgment===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectJudgment">{{item.label}}</view>
       </view>
 
-      <view class="label">你建议怎么做？</view>
+      <view class="label">{{caseData.category==='cell_resource_lead'?'可提供的帮助':'你建议怎么做？'}}</view>
       <view class="suggestions"><view wx:for="{{suggestionOptions}}" wx:key="label" class="suggestion {{item.selected?'active':''}}" data-index="{{index}}" bindtap="toggleSuggestion">{{item.label}}</view></view>
 
       <view class="field"><view class="label">补充经验</view><textarea class="textarea" maxlength="800" placeholder="例如：我之前这批也这样，传代后第二天会比较圆，可以再观察一天……" value="{{feedback.note}}" data-key="note" bindinput="onFeedbackInput" /></view>

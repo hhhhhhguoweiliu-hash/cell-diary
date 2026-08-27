@@ -6,7 +6,7 @@ function add(item){
   if(!item||!item.helpCaseId)return
   const next=list().filter(x=>x.helpCaseId!==item.helpCaseId)
   next.unshift({
-    helpCaseId:String(item.helpCaseId),shareToken:String(item.shareToken||''),question:String(item.question||''),
+    helpCaseId:String(item.helpCaseId),shareToken:String(item.shareToken||''),category:String(item.category||'image_review'),question:String(item.question||''),
     cellName:String(item.cellName||''),labId:String(item.labId||''),createdAt:Number(item.createdAt||Date.now())
   })
   save(next)

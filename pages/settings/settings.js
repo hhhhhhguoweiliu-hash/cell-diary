@@ -1,8 +1,9 @@
 const storage=require('../../utils/storage')
 const templateStore=require('../../utils/templates')
 const cloudSync=require('../../utils/cloud-sync')
+const recordOperations=require('../../utils/record-operations')
 function escapeCsv(value){const s=String(value==null?'':value);return `"${s.replace(/"/g,'""')}"`}
-function buildCsv(records){const headers=['时间','细胞档案ID','细胞名称','实验分组','标签','关键记录','汇合度','形态','操作','备注'];const rows=records.map(r=>[new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(r.tags||[]).join(' / '),r.isKey?'是':'否',r.confluence,r.morphology,r.operation,r.note]);return '\uFEFF'+[headers,...rows].map(row=>row.map(escapeCsv).join(',')).join('\n')}
+function buildCsv(records){const headers=['时间','细胞档案ID','细胞名称','实验分组','标签','关键记录','汇合度','形态','操作','孔板编号','孔板规格','孔位','接种密度','每孔体积','备注'];const rows=records.map(r=>{const p=recordOperations.normalizePlating(r);return [new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(r.tags||[]).join(' / '),r.isKey?'是':'否',r.confluence,r.morphology,recordOperations.operationText(r),p.plateId,recordOperations.effectivePlateFormat(p),p.wells.join(' / '),p.seedingDensity,p.volume,r.note]});return '\uFEFF'+[headers,...rows].map(row=>row.map(escapeCsv).join(',')).join('\n')}
 function backup(){const p=storage.buildBackup();p.templates=templateStore.getCustomTemplates();return p}
 function bytesText(bytes){const n=Number(bytes||0);if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`;if(n<1024*1024*1024)return `${(n/1024/1024).toFixed(1)} MB`;return `${(n/1024/1024/1024).toFixed(2)} GB`}
 Page({

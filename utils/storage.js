@@ -1,4 +1,5 @@
 const cloudSync = require('./cloud-sync')
+const recordOperations = require('./record-operations')
 const CELLS_KEY = 'cell_diary_cells_v2'
 const RECORDS_KEY = 'cell_diary_records_v2'
 const MIGRATION_KEY = 'cell_diary_migrated_v2'
@@ -30,7 +31,8 @@ function normalizeImageMeta(record){
   const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
   return images.map((src,index)=>{
     const item=source[index]||{}
-    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0)}
+    const cloudVariant=item.cloudVariant==='compressed'?'compressed':((item.cloudVariant==='direct'||item.cloudVariant==='original')?'direct':'')
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant}
   })
 }
 function updateImageMeta(recordId,index,patch){
@@ -40,9 +42,9 @@ function updateImageMeta(recordId,index,patch){
   if(index<0||index>=meta.length) throw new Error('IMAGE_NOT_FOUND')
   const current=meta[index]
   meta[index]=Object.assign({},current,patch||{})
-  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0)}))})
+  return updateRecord(recordId,{imageMeta:meta.map(x=>({favorite:!!x.favorite,note:String(x.note||'').trim(),cloudFileID:String(x.cloudFileID||''),cloudSize:Number(x.cloudSize||0),cloudUploadedAt:Number(x.cloudUploadedAt||0),cloudVariant:x.cloudVariant==='compressed'?'compressed':(x.cloudVariant==='direct'?'direct':'')}))})
 }
-function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r=>r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
+function removeRecord(id) { const record=getRecord(id); saveRecords(getAllRecords().filter(r => r.id!==id)); cloudSync.queueMutation({entity:'record',op:'delete',id}); if(record) refreshCellSnapshot(record.cellId) }
 
 function createCell(form) {
   const now=Date.now()
@@ -61,12 +63,15 @@ function addObservation(cellId, form) {
   const now=Date.now()
   const images=Array.isArray(form.images)?form.images:[]
   const ai=form.ai&&typeof form.ai==='object'?JSON.parse(JSON.stringify(form.ai)):null
+  const operations=recordOperations.normalizeOperations(form)
+  const plating=recordOperations.hasOperation({operations},'铺板')?recordOperations.normalizePlating(form):null
   const record={
     id:uid('rec'), cellId, cellName:cell.name, passage:form.passage||cell.passage||'', condition:form.condition||cell.condition||'',
     experimentGroup:(form.experimentGroup||cell.experimentGroup||'').trim(), tags:cleanTags(form.tags), isKey:!!form.isKey,
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
-    operation:form.operation||'无操作', score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0})), note:(form.note||'').trim(), ai,
+    operation:operations[0]||recordOperations.NO_OPERATION, operations, plating,
+    score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
+    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0,cloudVariant:''})), note:(form.note||'').trim(), ai,
     nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now, updatedAt:now
   }
   addRecord(record)
@@ -85,7 +90,7 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:2,app:'显微日记',version:'1.1.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:3,app:'显微日记',version:'1.2.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')

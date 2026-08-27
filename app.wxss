@@ -25,3 +25,28 @@ picker { display:block; width:100%; min-width:0; }
 .label { font-size: 26rpx; font-weight: 600; margin-bottom: 14rpx; }
 .placeholder { color:#A7B2AC; }
 .required { color:#B44A52; }
+
+/* Record composer: ordered multi-operation and structured plating controls. */
+.operation-summary { margin-top:14rpx; padding:12rpx 15rpx; border-radius:14rpx; background:#F1F6F3; color:#456256; font-size:21rpx; line-height:1.5; }
+.plating-card { border:2rpx solid #D9E8DF; background:#FBFDFC; }
+.plating-hint { line-height:1.65; margin:8rpx 0 22rpx; }
+.well-field { margin-top:4rpx; }
+.well-selection { margin-top:5rpx; line-height:1.45; }
+.well-actions { display:flex; gap:14rpx; flex:none; }
+.well-actions view { font-size:21rpx; color:#245C45; background:#E8F2EC; border-radius:999rpx; padding:9rpx 14rpx; }
+.well-grid { margin-top:18rpx; background:#F5F8F6; border-radius:18rpx; padding:14rpx 12rpx; overflow-x:auto; }
+.well-row { display:flex; align-items:center; gap:10rpx; margin-top:8rpx; }
+.well-row:first-child { margin-top:0; }
+.well-row-label { width:34rpx; text-align:center; font-size:20rpx; font-weight:800; color:#60736A; flex:none; }
+.well-list { display:flex; gap:8rpx; }
+.well-chip { width:52rpx; height:52rpx; line-height:52rpx; text-align:center; border-radius:50%; background:#fff; border:2rpx solid #D8E3DD; color:#60736A; font-size:18rpx; box-sizing:border-box; flex:none; }
+.well-chip.selected { background:#245C45; border-color:#245C45; color:#fff; font-weight:700; }
+.group-presets { display:flex; flex-wrap:wrap; gap:10rpx; margin-top:12rpx; }
+.group-preset { padding:10rpx 14rpx; border-radius:999rpx; background:#F3F6F4; color:#62736A; font-size:21rpx; }
+.group-preset.selected { background:#E2EFE7; color:#245C45; font-weight:700; }
+.group-hint { margin-top:10rpx; line-height:1.55; }
+.help-category-label { margin-top:20rpx; font-size:23rpx; font-weight:700; color:#40584C; }
+.help-category-chips { display:flex; flex-wrap:wrap; gap:10rpx; margin-top:12rpx; }
+.help-category-chip { font-size:21rpx; padding:10rpx 14rpx; border-radius:999rpx; background:#F1F5F2; color:#596A61; }
+.help-category-chip.active { background:#245C45; color:#fff; }
+.resource-safety-note { margin-top:14rpx; padding:14rpx 16rpx; border-radius:14rpx; background:#FFF7EA; color:#725E38; font-size:20rpx; line-height:1.65; }

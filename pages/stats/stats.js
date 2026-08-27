@@ -1,5 +1,6 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
+const recordOperations=require('../../utils/record-operations')
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 function uniq(items){return [...new Set(items.filter(Boolean))]}
 function groupKey(value){return value?value:'__ungrouped__'}
@@ -14,7 +15,7 @@ Page({
       const cell=cellMap[r.cellId]||storage.getCell(r.cellId)||{}
       const group=(r.experimentGroup||cell.experimentGroup||'').trim()
       const tags=uniq((Array.isArray(r.tags)?r.tags:[]).map(x=>String(x||'').trim()))
-      return Object.assign({},r,{experimentGroup:group,groupKey:groupKey(group),groupLabel:groupLabel(group),tags,isKey:!!r.isKey,displayCell:cell.alias||r.cellName||cell.name||'未命名细胞',imageCount:(r.images||[]).length,dateText:fmt.formatDate(r.createdAt),dateTimeText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级'})
+      return Object.assign({},r,{experimentGroup:group,groupKey:groupKey(group),groupLabel:groupLabel(group),tags,isKey:!!r.isKey,displayCell:cell.alias||r.cellName||cell.name||'未命名细胞',imageCount:(r.images||[]).length,dateText:fmt.formatDate(r.createdAt),dateTimeText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r)})
     })
     const groups=uniq(cells.map(c=>(c.experimentGroup||'').trim()).concat(records.map(r=>r.experimentGroup)))
     const hasUngrouped=cells.some(c=>!(c.experimentGroup||'').trim())||records.some(r=>!r.experimentGroup)
