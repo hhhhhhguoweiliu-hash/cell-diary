@@ -1,92 +1,144 @@
 # 显微日记自主开发状态
 
-> 最后更新：2026-08-26（多 Agent 开发已完成 review、CI 与主线合并）
+> 最后更新：2026-08-27（Web 已上线 Vercel；个人主体扫码登录 PR #13 已通过 CI，等待 CloudBase 部署/小程序版本验证后合并）
 
-## 当前目标
+## 当前产品工程状态
 
-在不破坏已供首批用户验证的微信小程序链路前提下，建立三端共享的业务模型与 API 方向，并把 Web 和 iOS 推进到可运行、可继续测试的基础版本。
+显微日记目前已形成三个客户端方向：
 
-## 当前主线状态
+- 微信小程序：当前第一版已上线；GitHub 后续版本包含 Growth / Help / Lab 等增强功能，但尚未全部发布。
+- Web：Next.js P0 已上线 Vercel，生产域名 `https://cell-diary.vercel.app`，GitHub `main` 与 Vercel 自动部署已打通。
+- iOS：SwiftUI P0 已在 GitHub macOS / Xcode 16.4 完成 Simulator Build 与 Unit Tests。
 
-- Codex 开发分支：`codex/autonomous-web-ios-foundation`
-- 起始 `main`：`9bbf5e0 docs: align README with Growth Help and Lab Knowledge V1`
-- Review PR：`#12 feat: establish unified Web and iOS foundation`
-- 已合并到 `main`：`4bea035 feat: establish unified Web and iOS foundation`
-- Review 期间额外修复：
-  - Web `{ action, input }` 与 `networkApi` flat action body 的跨端兼容；
-  - nested identity injection 拒绝；
-  - Web Vitest 在 GitHub Node 20 runner 的配置兼容；
-  - iOS DTO 多行 JSON 测试源码编译；
-  - iOS async XCTest autoclosure 编译问题；
-  - 新增 Web + Network CI。
+## 当前主线
 
-## Agent / 集成状态
+- Web/iOS foundation 已通过 PR #12 合并到 `main`：`4bea035 feat: establish unified Web and iOS foundation`。
+- 当前最新已合并状态文档 commit：`01f55617eb59de21e6105e7432a058265a6105a3`。
+- 当前待合并：PR **#13 `feat: add WeChat mini-program scan login for Web`**，分支 `feat/web-mini-scan-login`。
+- PR #13 已通过 Web / Network CI；在真实 `webAuth` CloudBase 部署和小程序扫码链路验证前暂不合并，以免 Vercel production 先调用尚未部署的登录后端。
 
-| 角色 | 状态 | 交付结果 |
-|---|---|---|
-| 主 Agent / PM / 集成 | 已完成 | 冻结契约、整合工作线、review 跨端契约与 CI、合并主线 |
-| 后端与领域架构 | 已完成交付 | 共享 schema、兼容映射、增量 `networkApi`、安全迁移脚本与测试 |
-| Web 产品 | 已完成 P0 | Next.js Web P0、知识闭环、ShareGrant 门禁、响应式与测试 |
-| iOS 原生 | 已完成 P0 | SwiftUI Mock-first 基础、原生媒体入口、API 边界、macOS Build/Test |
+## 身份架构最新决策
 
-## 已确认现状
+### 已确认现实约束
 
-- 微信小程序仍是当前真实用户使用的 Beta 基础，发行版 AI 页面未注册；本轮 Web/iOS 合并没有对既有小程序做破坏性重构。
-- `syncDiary` 仍以微信 `OPENID` 作为过渡 owner/member 标识，支持 Cell/Record 同步、Lab、Help Case、结构化回复和 Outcome。
-- `webDiary` 仍保留连接码 Session 的旧 fallback；它不是正式统一身份。
-- 旧 `site/demo/index.html` 保留为连接码只读 fallback；新增 `web/` 是独立 Next.js 知识端。
-- `networkApi` 已进入代码主线但**尚未部署到真实 CloudBase 环境**。
-- Web 当前仍是 mock-first；真实统一登录/API 尚未接通。
-- iOS 已经在 GitHub macOS runner 的 Xcode 16.4 上完成 Simulator Build 和 Unit Tests；但 Camera/Photos 权限、真机拍摄、签名与 TestFlight 仍需真实 Apple 环境验证。
-- Cell/Record 跨端 live 写入继续 fail-closed，避免在没有 revision/pull/conflict 规则时形成 split-brain。
+- 当前显微日记小程序主体为**个人**。
+- 微信开放平台开发者资质认证不可由个人主体申请，因此当前不把“网站应用 + UnionID”作为发布阻塞或正式近期方案。
+- 小程序当前 CloudBase 数据仍以微信 Mini Program `OPENID` 作为过渡 owner/member 标识。
+- 6 位连接码不再作为普通用户正式登录产品体验，只保留为隐藏开发/灾备 fallback。
 
-## 已完成
+### 当前正式桥接方案
 
-- 建立 14 个实体的 `shared/contracts/v1/domain.schema.json`，统一 Epoch milliseconds、稳定 `userId`、权限范围、Help Outcome、Protocol 执行和独立 ShareGrant。
-- 新增 CloudBase `networkApi`：复用旧 Pair Session 完成临时身份映射；Cell/Record 暂时只读；Help、ShareGrant、Protocol/Version/Execution/Outcome 提供受控写入；迁移脚本默认 dry-run、只做增量补齐。
-- `networkApi` 同时兼容：
-  - Web：`{ action, input: {...} }`
-  - iOS / legacy CloudBase：`{ action, ...fields }`
-  并对 top-level 与 nested input 的身份注入都 fail closed。
-- 新增 `web/`：Dashboard、Cell Diary、Help 闭环、Lab 经验、Protocol 入口和 `/diary/[id]` 授权只读页；Mock 数据明确标识，不伪装正式登录或生产 API。
-- 新增 `ios/`：SwiftUI iOS 17 工程、首页/Cell/记录核心流程、Photos/Camera/Preview/Share Sheet、Mock service、统一 API 读取层和 macOS CI。
-- 保留小程序、`syncDiary`、`webDiary` 与 `site/demo` 原行为；未部署、未迁移生产数据、未写入 Secret。
+```text
+cell-diary.vercel.app
+        ↓
+生成动态显微日记小程序码
+        ↓
+用户微信扫码
+        ↓
+打开显微日记小程序 web-login 页面
+        ↓
+用户显式确认“登录这台电脑”
+        ↓
+CloudBase 从小程序上下文取得 OPENID
+        ↓
+建立短期 Web Session
+        ↓
+Web 读取该 OPENID 在 CloudBase 中的 Cell / Record / 云端图片
+```
+
+这使个人主体阶段也能获得“微信扫一扫登录”的正常产品体验，不要求用户输入连接码，也不要求开放平台 UnionID。
+
+长期仍保留 provider-agnostic 内部 `userId` 方向；未来主体升级并可使用开放平台时，可把 Mini OPENID / UnionID / Apple / Google / Email 等身份映射到同一个内部用户，无需推翻业务数据模型。
+
+## PR #13 已实现
+
+### 独立 `webAuth` 云函数
+
+新增 `cloudfunctions/webAuth`，**不修改当前 `syncDiary` 生产记录链路**。
+
+能力：
+
+- `wxacode.getUnlimited` 生成带 challenge 的动态小程序码；
+- challenge 5 分钟过期；
+- 浏览器持有独立 session secret，二维码中不携带 Web session token；
+- 小程序 `inspect / confirm / cancel`；
+- 浏览器 `create / poll / sessionStatus / snapshot / unlink`；
+- 扫码确认后写入兼容的 `cell_diary_web_sessions`；
+- session 30 天，可退出撤销；
+- `snapshot` 按 Mini OPENID 读取真实 `cell_diary_cells` / `cell_diary_records`；
+- 为已手动上传 CloudBase 的显微图片生成临时 URL；
+- 不需要提交微信 AppSecret。
+
+### 小程序确认页
+
+新增：
+
+- `pages/web-login/web-login.js`
+- `pages/web-login/web-login.wxml`
+- `pages/web-login/web-login.wxss`
+- `pages/web-login/web-login.json`
+
+并注册进 `app.json`。
+
+页面展示电脑/浏览器信息，明确告知将读取哪些显微日记数据，要求用户显式点击“确认登录”或“取消”。
+
+### Web
+
+新增扫码登录 Gate：
+
+- 默认不展示连接码；
+- 显示显微日记小程序码；
+- 手机确认后自动登录；
+- 登录后 Cell / Record / 已上传云端图片来自真实小程序 CloudBase 数据；
+- 演示数据仍保留为明确标识的“先看看演示版”；
+- 退出网页版会撤销 Web Session；
+- 当前 Live 模式**不混入假的 Help/Lab/Protocol 数据**，这些统一业务对象等 `networkApi` 部署后再接入。
+
+### 当前同步边界
+
+第一阶段：
+
+```text
+小程序 = Cell / Record 主要写入端
+CloudBase = 共享数据源
+Web = 同一微信身份下的 Cell / Record 读取端
+```
+
+暂时不开放 Web/iOS 任意修改 Cell / Record，避免本地优先小程序与 Web 同时写造成 split-brain。完整双向同步仍需 revision / checkpoint / tombstone / conflict 规则。
 
 ## 验证证据
 
 | 范围 | 结果 |
 |---|---|
-| 共享契约 | `CONTRACT_VALID version=1.0.0 entities=14` |
-| `networkApi` | GitHub CI 通过；Node tests + syntax check 通过；nested Web envelope / flat iOS envelope / identity injection 均有回归测试 |
-| Web 静态质量 | GitHub CI：ESLint ✅ TypeScript ✅ Vitest ✅ |
-| Web 生产构建 | GitHub CI：Next.js production build ✅ |
-| Web P0 浏览器验收 | Codex 已完成 1440px / 390px 页面验收；当前仍为开发 Mock repository |
-| iOS 工程结构 | XcodeGen ✅，静态结构检查 ✅ |
-| iOS Simulator Build | **GitHub macOS 15 / Xcode 16.4：BUILD SUCCEEDED ✅** |
-| iOS Unit Tests | **GitHub macOS 15 / Xcode 16.4：全部通过 ✅** |
-| 旧小程序静态回归 | Codex 阶段 36 个 JS `node --check`、23 个 JSON 解析通过；本轮未修改小程序业务代码 |
+| Web foundation | ESLint ✅ TypeScript ✅ Vitest ✅ Next.js production build ✅ |
+| iOS | Xcode 16.4 Simulator Build ✅ Unit Tests ✅ |
+| PR #13 Network/scan auth | Shared contract ✅ networkApi tests ✅ `webAuth` syntax ✅ mini web-login JS syntax ✅ app.json parse ✅ |
+| PR #13 Web | 修复 React effect lint 后 Web / Network CI **全绿 ✅** |
+| Vercel | `cell-diary.vercel.app` Production Ready；GitHub main 自动部署已连接 ✅ |
+| 当前 production scan login | **尚未启用**：PR #13 未合并，`webAuth` 尚未部署，下一版小程序尚未发布 |
 
-## 下一步
+## 下一步（严格顺序）
 
-1. 在非生产 CloudBase 环境部署 `networkApi`，先做只读探针与迁移 dry-run，再回归现有小程序。
-2. 配置正式微信统一登录 / identity mapping，使 Mini、Web、未来 iOS 归一到内部稳定 `userId`。
-3. 把 Web/iOS 的 Mock repository 逐步替换为真实 session + API；Cell/Record 写入继续保持 fail-closed，直到双向同步规则完成。
-4. 在真实 iPhone 上验证 Camera / Photos / Share Sheet / 权限拒绝路径；随后确定 Bundle ID、Signing、Privacy Manifest 与 TestFlight 范围。
-5. 用户确认 Preview/Production 范围后，再做 Web 正式发布和 TestFlight。
+1. 在 CloudBase 环境部署 `cloudfunctions/webAuth`；不要替换 `syncDiary`。
+2. 给 `webAuth` 配置 HTTP 网关路径 `/webAuth`。
+3. 若先用小程序体验版联调，将 `WEB_LOGIN_MINI_ENV` 设置为 `trial`，并确保体验版包含 `pages/web-login/web-login`。
+4. 真机跑通：Web 生成小程序码 → 微信扫码 → 小程序确认 → Web 登录 → 看到该用户真实 Cell/Record/云端图片。
+5. 链路验证通过后合并 PR #13 到 `main`，由 Vercel 自动部署正式 Web 登录界面。
+6. 下一版小程序审核发布后将扫码码环境切回 `release`/默认。
+7. 后续部署 `networkApi`，接 Help / Lab / Protocol / ShareGrant 和稳定内部 userId。
 
-## 仍存在的 Blockers
+## 仍存在的人工/环境阻塞
 
-- 微信网站应用扫码登录所需主体审核、AppID/AppSecret、回调域名与账号授权仍需要用户控制。
-- `networkApi` 与迁移脚本尚未部署或运行；CI 通过不等于线上数据链路已经验证。
-- iOS 已通过模拟器 Build/Test，但真机 Camera/Photos、签名和 App Store/TestFlight 仍未验证。
-- Web 尚未连接正式账号与真实生产 API。
-- Cell/Record 多端双向同步需要明确 revision、幂等写入、pull checkpoint、删除语义和冲突策略。
-- 未经明确授权，不进行生产数据迁移、正式 Web 发布或 App Store/TestFlight 发布。
+- `webAuth` CloudBase 真实部署和 HTTP 网关配置需要用户账号环境操作。
+- 当前已上线的第一版小程序没有 `pages/web-login/web-login`，正式扫码登录必须依赖下一版小程序；体验版可先联调。
+- `networkApi` 尚未部署，因而 Web Live 模式当前首先解决 Cell/Record/云端图片，不宣称 Help/Lab/Protocol 已全量跨端同步。
+- iOS 真机 Camera/Photos、签名、TestFlight 仍未验证。
+- 多端 Cell/Record 双向写入仍需同步协议。
 
-## 如何恢复工作
+## 恢复工作指南
 
-1. 从 `main` 开始，确认最新主线包含 `4bea035` 及之后的状态文档更新。
-2. 阅读本文件与 `docs/MANUAL_ACTIONS_REQUIRED.md`。
-3. 优先处理非生产 `networkApi` 部署和统一身份，而不是重写现有 Mini。
-4. 继续保持共享 contract 为 Web / iOS / backend 的唯一业务语义基线。
-5. 不把真实 Secret、Apple signing material 或微信 AppSecret 提交到 Git。
+1. 查看 PR #13 是否仍开放及 CI 是否保持全绿。
+2. 阅读 `docs/MANUAL_ACTIONS_REQUIRED.md`。
+3. 先部署/联调 `webAuth`，不要先重写 `syncDiary`。
+4. 不把真实 AppSecret、OPENID、Apple signing material 提交到 Git。
+5. 真实扫码链路验证通过后再合并 PR #13，从而避免生产 Web 先出现失效的登录入口。
