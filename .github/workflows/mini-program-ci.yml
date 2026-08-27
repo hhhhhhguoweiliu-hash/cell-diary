@@ -6,11 +6,13 @@ on:
       - "pages/**"
       - "utils/**"
       - "cloudfunctions/syncDiary/**"
+      - "app.js"
       - "app.json"
       - "project.config.json"
       - "sitemap.json"
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
+      - "scripts/test-storage-upgrade-compatibility.js"
       - ".github/workflows/mini-program-ci.yml"
   push:
     branches: [main]
@@ -18,11 +20,13 @@ on:
       - "pages/**"
       - "utils/**"
       - "cloudfunctions/syncDiary/**"
+      - "app.js"
       - "app.json"
       - "project.config.json"
       - "sitemap.json"
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
+      - "scripts/test-storage-upgrade-compatibility.js"
       - ".github/workflows/mini-program-ci.yml"
   workflow_dispatch:
 
@@ -39,11 +43,14 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Validate mini-program structure and image policy
+      - name: Validate mini-program release structure and privacy guards
         run: node scripts/validate-mini-program.js
 
       - name: Test record operation compatibility
         run: node scripts/test-mini-record-operations.js
+
+      - name: Test storage upgrade compatibility
+        run: node scripts/test-storage-upgrade-compatibility.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash
