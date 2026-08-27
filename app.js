@@ -1,7 +1,7 @@
 App({
   globalData:{
     appName:'显微日记',
-    version:'1.1.0-beta',
+    version:'1.2.2-beta',
     cloudAvailable:false,
     cloudEnvId:'cloud1-d7gshvnkrf026e713'
   },
