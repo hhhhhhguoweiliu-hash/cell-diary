@@ -5,6 +5,9 @@ on:
     paths:
       - "web/**"
       - "cloudfunctions/networkApi/**"
+      - "cloudfunctions/webAuth/**"
+      - "pages/web-login/**"
+      - "app.json"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - ".github/workflows/web-network-ci.yml"
@@ -13,6 +16,9 @@ on:
     paths:
       - "web/**"
       - "cloudfunctions/networkApi/**"
+      - "cloudfunctions/webAuth/**"
+      - "pages/web-login/**"
+      - "app.json"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - ".github/workflows/web-network-ci.yml"
@@ -39,6 +45,15 @@ jobs:
       - name: Syntax-check network API
         working-directory: cloudfunctions/networkApi
         run: npm run check
+
+      - name: Syntax-check scan login cloud function
+        run: node --check cloudfunctions/webAuth/index.js
+
+      - name: Syntax-check mini-program login page
+        run: node --check pages/web-login/web-login.js
+
+      - name: Parse mini-program manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('app.json','utf8')); console.log('app.json ok')"
 
   web:
     runs-on: ubuntu-latest
