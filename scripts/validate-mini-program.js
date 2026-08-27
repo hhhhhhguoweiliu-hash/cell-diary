@@ -45,6 +45,8 @@ const wxmlFiles=walk('pages').filter(file=>file.endsWith('.wxml'))
 wxmlFiles.forEach(validateWxml)
 
 const app=JSON.parse(fs.readFileSync('app.json','utf8'))
+if(app.pages.includes('pages/web-login/web-login'))throw new Error('app.json: release main must not reference paused PR #13 web-login page')
+if(app.lazyCodeLoading!=='requiredComponents')throw new Error('app.json: release must enable requiredComponents lazyCodeLoading')
 const requiredHistoricPages=[
   'pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback',
   'pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case'
@@ -89,4 +91,4 @@ for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles'
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, historic pages, image policy, backup recovery, privacy boundaries, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, compile config, historic pages, image policy, backup recovery, privacy boundaries, Help withdrawal`)
