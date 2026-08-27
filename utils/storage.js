@@ -90,14 +90,14 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:3,app:'显微日记',version:'1.2.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:3,app:'显微日记',version:'1.2.2-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
   saveCells(payload.cells)
   saveRecords(payload.records)
   wx.setStorageSync(MIGRATION_KEY,true)
-  cloudSync.seed(payload.cells,payload.records).catch(err=>console.warn('Cloud seed skipped:',err&&err.message))
+  if(cloudSync.hasConsent())cloudSync.seed(payload.cells,payload.records).catch(err=>console.warn('Cloud seed skipped:',err&&err.message))
   return {cells:payload.cells.length,records:payload.records.length}
 }
 
@@ -116,7 +116,7 @@ function migrateLegacy() {
   }
   wx.setStorageSync(MIGRATION_KEY,true)
 }
-function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
+function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); if(cloudSync.hasConsent())setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
 module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
