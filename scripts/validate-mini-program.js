@@ -44,6 +44,13 @@ function validateWxml(file){
 const wxmlFiles=walk('pages').filter(file=>file.endsWith('.wxml'))
 wxmlFiles.forEach(validateWxml)
 
+const app=JSON.parse(fs.readFileSync('app.json','utf8'))
+const requiredHistoricPages=[
+  'pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback',
+  'pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case'
+]
+requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic release page missing: ${page}`)})
+
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
 if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage)){
   throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
@@ -57,5 +64,29 @@ const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
 if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync)){
   throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
 }
+if(!/deleteHelpCase/.test(cloudSync))throw new Error('utils/cloud-sync.js: Help Case owner withdrawal client is required')
 
-console.log(`[OK] mini-program structure validated: 3 JSON files, ${wxmlFiles.length} WXML files, selectable local + cloud image quality`)
+const settingsPage=fs.readFileSync(path.join('pages','settings','settings.js'),'utf8')
+for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile']){
+  if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data protection missing ${required}`)
+}
+const settingsView=fs.readFileSync(path.join('pages','settings','settings.wxml'),'utf8')
+for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复']){
+  if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary text missing ${required}`)
+}
+
+const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
+if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
+if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
+
+const helpCase=fs.readFileSync(path.join('pages','help-case','help-case.js'),'utf8')
+if(!/deleteCase/.test(helpCase)||!/deleteHelpCase/.test(helpCase))throw new Error('pages/help-case/help-case.js: owner withdrawal UI is required')
+const syncDiary=fs.readFileSync(path.join('cloudfunctions','syncDiary','index.js'),'utf8')
+for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords']){
+  if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
+}
+
+const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
+if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
+
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, historic pages, image policy, backup recovery, privacy boundaries, Help withdrawal`)
