@@ -9,6 +9,12 @@
       <view class="small muted">{{caseData.categoryText}} · {{caseData.authorDisplayName}} 发起 · {{caseData.status==='resolved'?'已沉淀结果':'等待同行建议'}}</view>
     </view>
 
+    <view class="card access-note">
+      <view class="section-title">谁能看到这一条？</view>
+      <view class="small muted">{{caseData.labId?'这条求助已发布到课题组，当前课题组成员可以查看这条 Help Case。':'这条求助通过私密分享链接访问，拿到原分享链接的人可以查看这一条 Help Case。'}}</view>
+      <view class="small muted">无论哪种方式，都不会因此开放你的其他 Cell、Record 或完整账号数据。请只把私密分享链接发给你愿意分享该实验上下文的人。</view>
+    </view>
+
     <view wx:if="{{posterUrl}}" class="card poster-card"><image class="poster" src="{{posterUrl}}" mode="widthFix" /></view>
 
     <view class="card context-card">
@@ -66,6 +72,11 @@
       <view wx:if="{{caseData.actualAction}}" class="result-block"><view class="small muted">实际采取</view><view>{{caseData.actualAction}}</view></view>
       <view wx:if="{{caseData.outcomeNote}}" class="result-block"><view class="small muted">结果补充</view><view>{{caseData.outcomeNote}}</view></view>
       <view class="knowledge-note">这条记录会继续留在课题组知识区，让下一位遇到类似问题的人不必从头再问。</view>
+    </view>
+
+    <view wx:if="{{caseData.isOwner}}" class="owner-control">
+      <button class="withdraw-btn" bindtap="deleteCase">删除并撤回这条求助</button>
+      <view class="small muted">撤回后会删除此 Help Case、同行回复和分享海报，旧分享链接立即失效；原 Cell / Record 不受影响。</view>
     </view>
   </block>
 </view>

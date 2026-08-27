@@ -5,7 +5,9 @@
     <view class="types">
       <button wx:for="{{['Bug反馈','功能建议','实验需求','其他想法']}}" wx:key="*this" data-type="{{item}}" bindtap="chooseType">{{item}}</button>
     </view>
-    <textarea placeholder="告诉作者你的想法..." value="{{content}}" bindinput="input" />
-    <button bindtap="submit">提交反馈</button>
+    <textarea placeholder="先把想法写在这里..." value="{{content}}" bindinput="input" />
+    <view class="small muted">“保存草稿”只保存在当前手机，不会自动发送给作者。需要真正提交时，请使用下面的微信官方反馈入口。</view>
+    <button bindtap="submit">保存草稿到本机</button>
+    <button class="btn-primary" open-type="feedback">通过微信官方反馈提交给作者</button>
   </view>
 </view>

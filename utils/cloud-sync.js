@@ -107,8 +107,13 @@ async function resolveHelpCase(payload){
   if(input.helpCaseId)helpHistory.update(input.helpCaseId,{resolved:true,resolvedAt:Date.now(),outcome:input.outcome||''})
   return result
 }
+async function deleteHelpCase({helpCaseId}){
+  const result=await call('deleteHelpCase',{helpCaseId})
+  if(helpCaseId)helpHistory.remove(helpCaseId)
+  return result
+}
 
 module.exports={
   ENV_ID,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
-  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase
+  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase
 }

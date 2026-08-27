@@ -1,15 +1,16 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">MICRO DIARY · v1.2</view><view class="title">数据与设置</view><view class="muted">文字记录可同步到云端；显微图片默认只保存在本机。</view></view>
+  <view class="head"><view class="eyebrow">MICRO DIARY · v1.2</view><view class="title">数据与设置</view><view class="muted">文字/数值记录可同步到云端；显微图片默认只保存在本机。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section web-card">
     <view class="section-title">电脑网页版</view>
     <view class="small muted desc">电脑端与小程序共用同一份文字/数值记录。添加显微图片时可选择原图或压缩图；需要电脑端查看时，再在记录详情里选择直接上传当前图片或再次压缩后上传。</view>
-    <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view><view class="small muted">自动同步</view></view><view class="sync-pill on">云端同步</view></view>
-    <view class="sync-rule"><view><view class="sync-rule-title">显微图片</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">手动选择上传</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view><view class="small muted">按当前微信身份同步</view></view><view class="sync-pill on">云端同步</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">显微图片</view><view class="small muted">默认本地存储</view></view><view class="sync-pill">逐张手动上传</view></view>
     <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">同步现有文字记录</button>
     <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
-    <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制</view></view>
+    <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制 · 请勿转发给他人</view></view>
+    <view class="small muted desc">连接码目前只作为 Beta / 开发兼容入口，不是长期正式账号体系。</view>
     <view class="small muted env-line">CloudBase：{{envId}}</view>
   </view>
 
@@ -19,14 +20,22 @@
     <view class="small muted desc">图片只有手动上传后才占用云空间。直接上传会保留这条记录当前保存的图片质量；再次压缩上传会进一步节省云空间，而且不会替换本机图片。</view>
   </view>
 
-  <view class="card section"><view class="section-title">反馈中心</view><view class="small muted desc">遇到问题、想增加功能，或者有实验记录需求，都可以反馈给作者。</view><button class="btn-primary" bindtap="openFeedback">💡 提交反馈</button></view>
+  <view class="card section">
+    <view class="section-title">数据与隐私边界</view>
+    <view class="small muted desc">① Cell / Record 的文字与数值在云开发可用时按当前微信身份同步；② 显微图片默认本机保存，只有你逐张主动选择才上传；③ 加入课题组不会自动公开你的 Cell / Record；④ 只有你主动发布的 Help Case 才共享该问题所需上下文，持有私密分享链接的人可查看这一条 Case；⑤ 小程序发行版不启用 AI 看图，不会自动把图片送去 AI；⑥ 已发布 Help Case 可由作者在求助页删除并使旧分享链接失效。</view>
+  </view>
 
-  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机图片文件不会被打包进 JSON。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button><button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button></view>
+  <view class="card section"><view class="section-title">反馈中心</view><view class="small muted desc">本地草稿不会自动发送给作者；真正提交请使用微信官方反馈入口。</view><button class="btn-primary" bindtap="openFeedback">💡 打开反馈中心</button></view>
+
+  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机显微图片的二进制文件不会打包进 JSON，因此跨设备恢复不能还原只存在本机的图片。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button><button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button></view>
 
   <view class="card section"><view class="section-title">体验数据</view><view class="small muted desc">测试体验用的示例实验不会影响你的真实记录。</view><button class="btn-ghost" bindtap="clearDemo">清除体验数据</button></view>
 
-  <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时勾选保存的培养组合会出现在这里。</view><view wx:for="{{templates.length?templates:[]}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view></view></view>
+  <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档培养批次</view><view class="small muted desc">归档只从首页隐藏，不删除历史。需要时可以恢复为培养中。</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias || item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage || '-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
 
-  <view class="card section"><view class="section-title">当前版本的数据边界</view><view class="small muted desc">细胞档案、实验记录、标签、关键标记和 AI 观察结果会同步；显微图片是否使用原图由你在添加时决定，云端副本也由你逐张手动控制。</view></view>
+  <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">在“建立细胞”时保存的培养组合会出现在这里。删除模板不会影响已经建立的 Cell。</view><view wx:for="{{templates}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view><button class="restore delete-template" data-id="{{item.id}}" bindtap="removeTemplate">删除</button></view></view>
+
+  <view class="card section"><view class="section-title">版本更新与数据保护</view><view class="small muted desc">正常的小程序版本更新继续使用现有 `cell_diary_cells_v2` / `cell_diary_records_v2` 本机数据，不会主动清空旧记录；更早的 v1 单表记录仍保留迁移逻辑。卸载小程序、清理微信数据或更换设备不属于普通版本更新，操作前请导出 JSON 备份。</view></view>
+
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>

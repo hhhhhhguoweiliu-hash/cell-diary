@@ -2,10 +2,26 @@ const storage=require('../../utils/storage')
 const templateStore=require('../../utils/templates')
 const cloudSync=require('../../utils/cloud-sync')
 const recordOperations=require('../../utils/record-operations')
+
 function escapeCsv(value){const s=String(value==null?'':value);return `"${s.replace(/"/g,'""')}"`}
 function buildCsv(records){const headers=['时间','细胞档案ID','细胞名称','实验分组','标签','关键记录','汇合度','形态','操作','孔板编号','孔板规格','孔位','接种密度','每孔体积','备注'];const rows=records.map(r=>{const p=recordOperations.normalizePlating(r);return [new Date(r.createdAt).toLocaleString(),r.cellId,r.cellName,r.experimentGroup||'',(r.tags||[]).join(' / '),r.isKey?'是':'否',r.confluence,r.morphology,recordOperations.operationText(r),p.plateId,recordOperations.effectivePlateFormat(p),p.wells.join(' / '),p.seedingDensity,p.volume,r.note]});return '\uFEFF'+[headers,...rows].map(row=>row.map(escapeCsv).join(',')).join('\n')}
 function backup(){const p=storage.buildBackup();p.templates=templateStore.getCustomTemplates();return p}
 function bytesText(bytes){const n=Number(bytes||0);if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`;if(n<1024*1024*1024)return `${(n/1024/1024).toFixed(1)} MB`;return `${(n/1024/1024/1024).toFixed(2)} GB`}
+function removeSavedLocalImages(records){
+  ;(records||[]).forEach(r=>(Array.isArray(r.images)?r.images:[]).forEach(filePath=>{
+    if(String(filePath||'').indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})
+  }))
+}
+function clearAuxiliaryLocalData(){
+  templateStore.clearCustomTemplates()
+  wx.removeStorageSync('cell_diary_help_history_v1')
+  wx.removeStorageSync('cell_diary_feedback')
+  try{
+    const keys=(wx.getStorageInfoSync().keys||[]).filter(key=>String(key).indexOf('cell_diary_share_prompt_v1_')===0)
+    keys.forEach(key=>wx.removeStorageSync(key))
+  }catch(err){}
+}
+
 Page({
  data:{cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,cloudUsageText:'0 B',cloudPlanText:'Beta · 手动上传'},
  onShow(){this.load();this.refreshUsage()},
@@ -33,10 +49,58 @@ Page({
  },
  copyPairCode(){if(this.data.pairCode)wx.setClipboardData({data:this.data.pairCode})},
  openFeedback(){wx.navigateTo({url:'/pages/feedback/feedback'})},
- writeAndShare(fileName,data){const path=`${wx.env.USER_DATA_PATH}/${fileName}`;wx.getFileSystemManager().writeFile({filePath:path,data,encoding:'utf8',success:()=>wx.showToast({title:'文件已生成',icon:'success'})})},
+ writeAndShare(fileName,data){
+   const path=`${wx.env.USER_DATA_PATH}/${fileName}`
+   wx.getFileSystemManager().writeFile({filePath:path,data,encoding:'utf8',success:()=>{
+     if(typeof wx.shareFileMessage==='function')wx.shareFileMessage({filePath:path,fileName,fail:()=>wx.showToast({title:'文件已生成',icon:'none'})})
+     else wx.showToast({title:'文件已生成',icon:'success'})
+   },fail:()=>wx.showToast({title:'导出失败',icon:'none'})})
+ },
  exportCsv(){const r=storage.getAllRecords();if(!r.length)return wx.showToast({title:'暂无记录',icon:'none'});this.writeAndShare(`显微日记_${Date.now()}.csv`,buildCsv(r))},
  exportBackup(){this.writeAndShare(`显微日记备份_${Date.now()}.json`,JSON.stringify(backup(),null,2))},
- importBackup(){wx.showToast({title:'备份恢复功能保留中',icon:'none'})},
+ importBackup(){
+   wx.chooseMessageFile({count:1,type:'file',extension:['json'],success:res=>{
+     const file=res.tempFiles&&res.tempFiles[0];if(!file)return
+     wx.getFileSystemManager().readFile({filePath:file.path,encoding:'utf8',success:r=>{
+       try{
+         const payload=JSON.parse(r.data)
+         if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records))throw new Error('INVALID_BACKUP')
+         wx.showModal({
+           title:'恢复这份备份？',
+           content:`会覆盖当前本机的 Cell / Record / 自定义模板。备份包含 ${payload.cells.length} 个细胞档案、${payload.records.length} 条记录。JSON 不包含显微图片二进制文件，跨设备恢复不能还原只存在本机的图片。`,
+           confirmText:'确认恢复',confirmColor:'#245C45',
+           success:m=>{
+             if(!m.confirm)return
+             storage.restoreBackup(payload)
+             templateStore.importCustomTemplates(payload.templates||[])
+             this.load()
+             wx.showToast({title:'恢复完成',icon:'success'})
+           }
+         })
+       }catch(err){wx.showToast({title:'备份文件无效',icon:'none'})}
+     },fail:()=>wx.showToast({title:'读取文件失败',icon:'none'})})
+   }})
+ },
+ removeTemplate(e){
+   const id=e.currentTarget.dataset.id;if(!id)return
+   wx.showModal({title:'删除这个模板？',content:'只删除常用模板，不会删除已经建立的 Cell 或历史记录。',success:r=>{if(r.confirm){templateStore.removeTemplate(id);this.load()}}})
+ },
+ restoreCell(e){storage.archiveCell(e.currentTarget.dataset.id,false);this.load();wx.showToast({title:'已恢复培养批次',icon:'success'})},
  clearDemo(){wx.showModal({title:'清除体验数据',content:'只删除示例数据，不影响你的真实记录。',success:r=>{if(r.confirm){storage.getCells().filter(c=>c.isDemo).forEach(c=>storage.removeCell(c.id));this.load()}}})},
- clearAll(){wx.showModal({title:'清空全部数据',content:'建议先导出备份。此操作也会同步删除云端文字记录；已上传的云端图片请先在对应记录里移除。',success:r=>{if(r.confirm){storage.clearAll();this.load()}}})}
+ clearAll(){
+   wx.showModal({
+     title:'清空全部本地数据？',
+     content:'会删除本机 Cell、Record、持久化显微图片、自定义模板、求助访问历史和本地反馈草稿，并同步请求删除你的云端 Cell/Record 与其手动上传的记录图片。已主动发布的 Help Case / 课题组案例属于独立共享对象，不会在这里静默删除；如需撤回，请在对应求助页单独删除。建议先导出 JSON 备份。',
+     confirmText:'确认清空',confirmColor:'#B44A52',
+     success:r=>{
+       if(!r.confirm)return
+       removeSavedLocalImages(storage.getAllRecords())
+       storage.clearAll()
+       clearAuxiliaryLocalData()
+       cloudSync.flush().catch(()=>{})
+       this.load()
+       wx.showToast({title:'本机数据已清空',icon:'success'})
+     }
+   })
+ }
 })
