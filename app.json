@@ -2,6 +2,7 @@
   "pages": [
     "pages/welcome/welcome",
     "pages/index/index",
+    "pages/me/me",
     "pages/cell-add/cell-add",
     "pages/cell/cell",
     "pages/add/add",
@@ -33,7 +34,7 @@
     "list": [
       {"pagePath": "pages/index/index", "text": "日记"},
       {"pagePath": "pages/labs/labs", "text": "课题组"},
-      {"pagePath": "pages/settings/settings", "text": "我的"}
+      {"pagePath": "pages/me/me", "text": "我的"}
     ]
   },
   "cloud": true,
