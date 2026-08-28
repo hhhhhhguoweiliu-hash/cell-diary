@@ -2,6 +2,7 @@
   "pages": [
     "pages/welcome/welcome",
     "pages/index/index",
+    "pages/me/me",
     "pages/cell-add/cell-add",
     "pages/cell/cell",
     "pages/add/add",
@@ -24,6 +25,17 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F4F7F5",
     "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#7D8D84",
+    "selectedColor": "#245C45",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {"pagePath": "pages/index/index", "text": "日记"},
+      {"pagePath": "pages/labs/labs", "text": "课题组"},
+      {"pagePath": "pages/me/me", "text": "我的"}
+    ]
   },
   "cloud": true,
   "__usePrivacyCheck__": true,

@@ -45,6 +45,6 @@ Page({
   quickRecord(e){wx.navigateTo({url:`/pages/add/add?cellId=${e.currentTarget.dataset.id}`})},
   goSearch(){wx.navigateTo({url:'/pages/search/search'})},
   goStats(){wx.navigateTo({url:'/pages/stats/stats'})},
-  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
-  goLabs(){wx.navigateTo({url:'/pages/labs/labs'})}
+  goSettings(){wx.switchTab({url:'/pages/me/me'})},
+  goLabs(){wx.switchTab({url:'/pages/labs/labs'})}
 })

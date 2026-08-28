@@ -2,25 +2,27 @@ const sharedCloud=require('./shared-cloud')
 
 let installed=false
 
+function rawError(err){return String(err&&(err.errMsg||err.message||err.code||err.errCode)||'HELP_SHARE_PREPARE_FAILED')}
 function uploadPoster(page,filePath){
   if(!filePath||!wx.cloud)return Promise.resolve('')
   const cloudPath=`cell-diary-shares/${page.data.cellId}/${Date.now()}_help.png`
   return new Promise((resolve,reject)=>{
-    wx.cloud.uploadFile({cloudPath,filePath,success:res=>resolve(res&&res.fileID||''),fail:reject})
+    wx.cloud.uploadFile({cloudPath,filePath,success:res=>resolve(res&&res.fileID||''),fail:err=>reject(new Error(`HELP_POSTER_UPLOAD_FAILED:${rawError(err)}`))})
   })
 }
 
 function friendlyError(err){
-  const code=String(err&&err.message||'HELP_SHARE_PREPARE_FAILED')
-  const map={
-    SHARED_ACTION_CANCELLED:'你取消了这次云端操作，本机记录没有因此上传。',
-    CLOUD_RUNTIME_UNAVAILABLE:'当前云开发连接不可用，请检查网络或云函数部署后重试。',
-    CONTENT_SECURITY_REJECTED:'文字未通过内容安全检查，请修改后再试。',
-    CONTENT_SECURITY_UNAVAILABLE:'内容安全服务暂时不可用，请稍后重试。',
-    HELP_POSTER_UPLOAD_FAILED:'求助图片上传失败，请检查网络后重试。',
-    HELP_CASE_NOT_READY:'求助没有成功建立，请稍后重试。'
-  }
-  return map[code]||code
+  const code=rawError(err)
+  if(code==='SHARED_ACTION_CANCELLED')return '你取消了这次云端操作，本机记录没有因此上传。'
+  if(code==='CLOUD_RUNTIME_UNAVAILABLE')return '当前云开发连接不可用，请检查网络或云函数部署后重试。'
+  if(code==='CONTENT_SECURITY_REJECTED')return '文字未通过内容安全检查，请修改后再试。'
+  if(code==='CONTENT_SECURITY_UNAVAILABLE')return '内容安全服务暂时不可用，请稍后重试。'
+  if(code==='HELP_CASE_NOT_READY')return '求助没有成功建立，请稍后重试。'
+  if(code.startsWith('PRIVACY_AUTH_FAILED:'))return `微信隐私授权失败：${code.slice('PRIVACY_AUTH_FAILED:'.length)}。请确认小程序后台已经配置并发布《用户隐私保护指引》。`
+  if(code.startsWith('HELP_POSTER_UPLOAD_FAILED:'))return `求助图片上传失败：${code.slice('HELP_POSTER_UPLOAD_FAILED:'.length)}`
+  if(code.startsWith('CONTENT_CHECK_CALL_FAILED:'))return `内容安全云函数调用失败：${code.slice('CONTENT_CHECK_CALL_FAILED:'.length)}。请确认 contentCheck 已部署。`
+  if(code.startsWith('SYNC_DIARY_CALL_FAILED:'))return `求助云函数调用失败：${code.slice('SYNC_DIARY_CALL_FAILED:'.length)}。请确认 syncDiary 已部署。`
+  return code
 }
 
 function install(){
@@ -75,15 +77,8 @@ function install(){
         this.setData({helpPreparing:true,helpCaseStatus:'正在准备可回复求助…'})
         try{
           await sharedCloud.requestHelpShareNotice()
-          let posterFileID=''
-          try{
-            posterFileID=await uploadPoster(this,this.data.tempFile)
-            if(posterFileID)this.setData({shareCloudFileID:posterFileID,cloudStatus:'本次求助图片已上传'})
-          }catch(uploadErr){
-            console.warn('Help poster upload failed:',uploadErr)
-            this.setData({shareCloudFileID:'',cloudStatus:'图片上传失败，未创建可回复求助'})
-            throw new Error('HELP_POSTER_UPLOAD_FAILED')
-          }
+          const posterFileID=await uploadPoster(this,this.data.tempFile)
+          if(posterFileID)this.setData({shareCloudFileID:posterFileID,cloudStatus:'本次求助图片已上传'})
           const result=await sharedCloud.publishHelpCase(this.helpPayload(posterFileID))
           const helpCaseId=result&&result.helpCaseId||''
           const helpShareToken=result&&result.shareToken||''
@@ -92,9 +87,9 @@ function install(){
           wx.showToast({title:'可以发到微信了',icon:'success'})
         }catch(err){
           const message=friendlyError(err)
-          if(String(err&&err.message)==='SHARED_ACTION_CANCELLED')this.setData({helpCaseStatus:message})
+          if(rawError(err)==='SHARED_ACTION_CANCELLED')this.setData({helpCaseStatus:message})
           else{
-            this.setData({helpCaseStatus:'可回复求助准备失败，请重试。'})
+            this.setData({helpCaseStatus:`准备失败：${message}`})
             wx.showModal({title:'准备失败',content:message,showCancel:false})
           }
         }finally{this.setData({helpPreparing:false})}
@@ -109,7 +104,7 @@ function install(){
           const labs=await sharedCloud.myLabs()||[]
           wx.hideLoading()
           if(!labs.length){
-            wx.showModal({title:'还没有课题组',content:'先创建或加入课题组，再把这条真实问题沉淀到组内。',confirmText:'去课题组',success:r=>{if(r.confirm)wx.navigateTo({url:'/pages/labs/labs'})}})
+            wx.showModal({title:'还没有课题组',content:'先创建或加入课题组，再把这条真实问题沉淀到组内。',confirmText:'去课题组',success:r=>{if(r.confirm)wx.switchTab({url:'/pages/labs/labs'})}})
             return
           }
           const assign=async lab=>{
@@ -132,4 +127,4 @@ function install(){
   globalThis.Page=wrappedPage
 }
 
-module.exports={install}
+module.exports={install,friendlyError}

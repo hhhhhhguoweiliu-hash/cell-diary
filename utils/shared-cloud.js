@@ -2,10 +2,17 @@ const helpHistory=require('./help-history')
 
 const NOTICE_PREFIX='cell_diary_shared_notice_v1_'
 
+function errorText(err,fallback='SHARED_CLOUD_FAILED'){
+  const raw=err&&(err.errMsg||err.message||err.code||err.errCode||err.errorCode)
+  return String(raw||fallback)
+}
 function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudInitialized)}
 function requirePrivacyAuthorization(){
   if(typeof wx.requirePrivacyAuthorize!=='function')return Promise.resolve(true)
-  return new Promise((resolve,reject)=>wx.requirePrivacyAuthorize({success:()=>resolve(true),fail:reject}))
+  return new Promise((resolve,reject)=>wx.requirePrivacyAuthorize({
+    success:()=>resolve(true),
+    fail:err=>reject(new Error(`PRIVACY_AUTH_FAILED:${errorText(err,'微信隐私授权失败')}`))
+  }))
 }
 function showPurposeNotice(key,title,content){
   if(wx.getStorageSync(`${NOTICE_PREFIX}${key}`)===true)return Promise.resolve(true)
@@ -13,13 +20,15 @@ function showPurposeNotice(key,title,content){
     wx.showModal({
       title,content,confirmText:'同意并继续',cancelText:'取消',
       success:r=>{if(r.confirm){wx.setStorageSync(`${NOTICE_PREFIX}${key}`,true);resolve(true)}else reject(new Error('SHARED_ACTION_CANCELLED'))},
-      fail:reject
+      fail:err=>reject(new Error(`PURPOSE_NOTICE_FAILED:${errorText(err)}`))
     })
   }))
 }
 function rawCall(action,data={}){
   if(!cloudReady())return Promise.reject(new Error('CLOUD_RUNTIME_UNAVAILABLE'))
-  return wx.cloud.callFunction({name:'syncDiary',data:Object.assign({action},data)}).then(res=>{
+  return wx.cloud.callFunction({name:'syncDiary',data:Object.assign({action},data)}).catch(err=>{
+    throw new Error(`SYNC_DIARY_CALL_FAILED:${errorText(err)}`)
+  }).then(res=>{
     const result=res&&res.result||{}
     if(!result.success)throw new Error(result.error||'SHARED_CLOUD_FAILED')
     return result.result
@@ -30,7 +39,9 @@ async function checkText(items,scene=2){
   if(!content)return {skipped:true}
   await requirePrivacyAuthorization()
   if(!cloudReady())throw new Error('CLOUD_RUNTIME_UNAVAILABLE')
-  const res=await wx.cloud.callFunction({name:'contentCheck',data:{content,scene}})
+  let res
+  try{res=await wx.cloud.callFunction({name:'contentCheck',data:{content,scene}})}
+  catch(err){throw new Error(`CONTENT_CHECK_CALL_FAILED:${errorText(err)}`)}
   const result=res&&res.result||{}
   if(!result.success)throw new Error(result.error||'CONTENT_SECURITY_FAILED')
   if(result.suggest&&result.suggest!=='pass')throw new Error('CONTENT_SECURITY_REJECTED')
@@ -88,4 +99,4 @@ async function labDetail(labId){return rawCall('labDetail',{labId})}
 async function listLabHelp(labId){return rawCall('listLabHelp',{labId})}
 async function assignHelpCaseToLab({helpCaseId,labId}){await requestLabNotice();const result=await rawCall('assignHelpCaseToLab',{helpCaseId,labId});helpHistory.update(helpCaseId,{labId:labId||''});return result}
 
-module.exports={cloudReady,requirePrivacyAuthorization,requestHelpShareNotice,requestHelpReplyNotice,requestLabNotice,checkText,rawCall,publishHelpCase,updateHelpCase,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,createLab,joinLab,myLabs,labDetail,listLabHelp,assignHelpCaseToLab}
+module.exports={cloudReady,requirePrivacyAuthorization,requestHelpShareNotice,requestHelpReplyNotice,requestLabNotice,checkText,rawCall,publishHelpCase,updateHelpCase,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,createLab,joinLab,myLabs,labDetail,listLabHelp,assignHelpCaseToLab,errorText}

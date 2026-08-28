@@ -44,8 +44,12 @@ const app=JSON.parse(fs.readFileSync('app.json','utf8'))
 if(app.pages.includes('pages/web-login/web-login'))throw new Error('app.json: release main must not reference paused PR #13 web-login page')
 if(app.lazyCodeLoading!=='requiredComponents')throw new Error('app.json: release must enable requiredComponents lazyCodeLoading')
 if(app.__usePrivacyCheck__!==true)throw new Error('app.json: release must enable WeChat privacy checking')
-const requiredHistoricPages=['pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback','pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case']
-requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic release page missing: ${page}`)})
+const requiredHistoricPages=['pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback','pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case','pages/me/me']
+requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic/release page missing: ${page}`)})
+const tabs=app.tabBar&&Array.isArray(app.tabBar.list)?app.tabBar.list:[]
+const tabPaths=tabs.map(x=>x.pagePath)
+for(const page of ['pages/index/index','pages/labs/labs','pages/me/me'])if(!tabPaths.includes(page))throw new Error(`app.json: persistent bottom tab missing ${page}`)
+if(tabs.length!==3)throw new Error('app.json: release tab bar should remain focused on Diary / Lab / Me')
 
 const appJs=fs.readFileSync('app.js','utf8')
 if(!appJs.includes('cloudInitialized:false'))throw new Error('app.js: CloudBase initialization state must be separate from user consent')
@@ -64,7 +68,7 @@ if(!/data\.cloudAvailable=!!enabled&&!!data\.cloudInitialized/.test(cloudSync))t
 if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync))throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
 
 const sharedCloud=fs.readFileSync(path.join('utils','shared-cloud.js'),'utf8')
-for(const required of ['cloudReady','requestHelpShareNotice','requestHelpReplyNotice','requestLabNotice','rawCall','getHelpCase','addHelpFeedback','createLab','joinLab'])if(!sharedCloud.includes(required))throw new Error(`utils/shared-cloud.js: shared-object access layer missing ${required}`)
+for(const required of ['cloudReady','requestHelpShareNotice','requestHelpReplyNotice','requestLabNotice','rawCall','getHelpCase','addHelpFeedback','createLab','joinLab','PRIVACY_AUTH_FAILED','errMsg'])if(!sharedCloud.includes(required))throw new Error(`utils/shared-cloud.js: shared-object/error layer missing ${required}`)
 if(sharedCloud.includes("require('./cloud-sync')")||sharedCloud.includes('CONSENT_KEY')||sharedCloud.includes('setConsent('))throw new Error('utils/shared-cloud.js: Help/Lab access must not enable Cell/Record cloud-sync consent')
 
 for(const file of ['index.js','config.json','package.json']){
@@ -82,11 +86,19 @@ for(const file of ['index.js','config.json','package.json']){
   if(!fs.existsSync(target))throw new Error(`cloudfunctions/accountProfile: missing ${file}`)
 }
 const accountCloud=fs.readFileSync(path.join('cloudfunctions','accountProfile','index.js'),'utf8')
-for(const required of ['cell_diary_user_profiles','getWXContext().OPENID','randomUserId','getProfile','saveProfile','deleteProfile'])if(!accountCloud.includes(required))throw new Error(`cloudfunctions/accountProfile: account identity guard missing ${required}`)
+for(const required of ['cell_diary_user_profiles','getWXContext().OPENID','randomUserId','getProfile','bindPhone','saveProfile','deleteProfile','cloud.openapi.phonenumber.getPhoneNumber'])if(!accountCloud.includes(required))throw new Error(`cloudfunctions/accountProfile: account identity/phone guard missing ${required}`)
 if(/return\s+.*OPENID/.test(accountCloud))throw new Error('cloudfunctions/accountProfile: raw OPENID must never be returned to client')
+const accountConfig=JSON.parse(fs.readFileSync(path.join('cloudfunctions','accountProfile','config.json'),'utf8'))
+const accountOpenapi=accountConfig.permissions&&accountConfig.permissions.openapi||[]
+if(!accountOpenapi.includes('phonenumber.getPhoneNumber'))throw new Error('cloudfunctions/accountProfile/config.json: phone authorization openapi permission is required')
 const accountClient=fs.readFileSync(path.join('utils','account-profile.js'),'utf8')
-for(const required of ['PROFILE_CACHE_KEY','PROFILE_LINKED_KEY','requirePrivacyAuthorization','accountProfile','contentCheck','deleteProfile'])if(!accountClient.includes(required))throw new Error(`utils/account-profile.js: account profile flow missing ${required}`)
+for(const required of ['PROFILE_CACHE_KEY','PROFILE_LINKED_KEY','requirePrivacyAuthorization','accountProfile','bindPhone','contentCheck','deleteProfile'])if(!accountClient.includes(required))throw new Error(`utils/account-profile.js: account profile flow missing ${required}`)
 if(accountClient.includes("require('./cloud-sync')")||accountClient.includes('CONSENT_KEY'))throw new Error('utils/account-profile.js: account login must remain independent from Cell/Record cloud-sync consent')
+
+const meView=fs.readFileSync(path.join('pages','me','me.wxml'),'utf8')
+const mePage=fs.readFileSync(path.join('pages','me','me.js'),'utf8')
+for(const required of ['open-type="getPhoneNumber"','bindgetphonenumber="onGetPhoneNumber"','隐私保护指引','不会因此上传 Cell / Record'])if(!meView.includes(required))throw new Error(`pages/me/me.wxml: phone login/privacy UI missing ${required}`)
+for(const required of ['accountStore.bindPhone','wx.switchTab','no permission'])if(!mePage.includes(required))throw new Error(`pages/me/me.js: phone login/fallback behavior missing ${required}`)
 
 const settingsPage=fs.readFileSync(path.join('pages','settings','settings.js'),'utf8')
 for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync','startWechatLogin','onChooseAvatar','saveWechatProfile','deleteWechatProfile'])if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/account/privacy protection missing ${required}`)
@@ -100,7 +112,7 @@ if(!/wx:if="\{\{mode==='help' && !helpCaseId\}\}"/.test(shareView))throw new Err
 if(shareView.includes('发到微信 · 分享求助卡'))throw new Error('pages/share/share.wxml: Help mode must not degrade into a non-replyable share card')
 for(const required of ['准备可回复求助','只有你明确同意后','其他 Cell','给出判断和建议'])if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: replyable Help/privacy copy missing ${required}`)
 const helpShareGuard=fs.readFileSync(path.join('utils','help-share-guard.js'),'utf8')
-for(const required of ['sharedCloud.requestHelpShareNotice','wx.cloud.uploadFile','sharedCloud.publishHelpCase','sharedCloud.assignHelpCaseToLab','HELP_CASE_NOT_READY'])if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help/shared-object guard missing ${required}`)
+for(const required of ['sharedCloud.requestHelpShareNotice','wx.cloud.uploadFile','sharedCloud.publishHelpCase','sharedCloud.assignHelpCaseToLab','HELP_CASE_NOT_READY','PRIVACY_AUTH_FAILED','errMsg'])if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help/error guard missing ${required}`)
 if(helpShareGuard.includes('cloudSync.requestConsent'))throw new Error('utils/help-share-guard.js: Help sharing must not silently enable Cell/Record sync')
 
 const helpCase=fs.readFileSync(path.join('pages','help-case','help-case.js'),'utf8')
@@ -117,9 +129,10 @@ const syncDiary=fs.readFileSync(path.join('cloudfunctions','syncDiary','index.js
 for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords'])if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
-for(const required of ['微信账号与设置','登录/昵称头像','账号与设置'])if(!indexView.includes(required))throw new Error(`pages/index/index.wxml: visible account/settings entry missing ${required}`)
+const indexPage=fs.readFileSync(path.join('pages','index','index.js'),'utf8')
+if(!indexPage.includes("wx.switchTab({url:'/pages/me/me'})")||!indexPage.includes("wx.switchTab({url:'/pages/labs/labs'})"))throw new Error('pages/index/index.js: tab destinations must use switchTab')
 
 const staleBranding=[['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],['pages/search/search.wxml','CELL DIARY · v1.0 RC'],['sitemap.json','细胞日记本 sitemap'],['utils/demo.js','这是细胞日记本体验数据']]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, account/profile separation, shared Help/Lab access separation, privacy opt-in, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, bottom tabs, phone account separation, shared Help/Lab access, privacy opt-in, detailed Help errors, historic pages, image policy, backup recovery`)
