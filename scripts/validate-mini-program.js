@@ -9,7 +9,6 @@ function walk(dir,result=[]){
   })
   return result
 }
-
 function tagsOf(source){
   const text=source.replace(/<!--[\s\S]*?-->/g,''),tags=[]
   for(let i=0;i<text.length;i++){
@@ -25,7 +24,6 @@ function tagsOf(source){
   }
   return tags
 }
-
 function validateWxml(file){
   const stack=[]
   tagsOf(fs.readFileSync(file,'utf8')).forEach(tag=>{
@@ -51,7 +49,7 @@ requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Erro
 
 const appJs=fs.readFileSync('app.js','utf8')
 if(!appJs.includes('cloudInitialized:false'))throw new Error('app.js: CloudBase initialization state must be separate from user consent')
-if(!appJs.includes("cell_diary_cloud_consent_v1")||!/cloudAvailable\s*=\s*wx\.getStorageSync/.test(appJs))throw new Error('app.js: direct cloud use must remain disabled until explicit consent')
+if(!appJs.includes("cell_diary_cloud_consent_v1")||!/cloudAvailable\s*=\s*wx\.getStorageSync/.test(appJs))throw new Error('app.js: Cell/Record sync must remain disabled until explicit consent')
 if(!appJs.includes("require('./utils/help-share-guard').install()"))throw new Error('app.js: replyable Help share guard must be installed before pages load')
 
 const addPage=fs.readFileSync(path.join('pages','add','add.js'),'utf8')
@@ -62,9 +60,12 @@ if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct
 const cloudSync=fs.readFileSync(path.join('utils','cloud-sync.js'),'utf8')
 for(const required of ['CONSENT_KEY','hasConsent','requestConsent','CLOUD_CONSENT_REQUIRED','cloudInitialized'])if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: explicit cloud consent guard missing ${required}`)
 if(!/if\(hasConsent\(\)\)scheduleFlush\(\)/.test(cloudSync))throw new Error('utils/cloud-sync.js: local mutations must not auto-flush before consent')
-if(!/data\.cloudAvailable=!!enabled&&!!data\.cloudInitialized/.test(cloudSync))throw new Error('utils/cloud-sync.js: enabling/disabling consent must gate direct cloud availability')
+if(!/data\.cloudAvailable=!!enabled&&!!data\.cloudInitialized/.test(cloudSync))throw new Error('utils/cloud-sync.js: enabling/disabling consent must gate direct Cell/Record cloud sync')
 if(!/compressImage/.test(cloudSync)||!/quality\s*:\s*80/.test(cloudSync)||!/variant='direct'/.test(cloudSync))throw new Error('utils/cloud-sync.js: cloud image upload must preserve direct upload and explicit temporary compression')
-for(const required of ['deleteHelpCase','checkText','contentCheck'])if(!cloudSync.includes(required))throw new Error(`utils/cloud-sync.js: Help/UGC release guard missing ${required}`)
+
+const sharedCloud=fs.readFileSync(path.join('utils','shared-cloud.js'),'utf8')
+for(const required of ['cloudReady','requestHelpShareNotice','requestHelpReplyNotice','requestLabNotice','rawCall','getHelpCase','addHelpFeedback','createLab','joinLab'])if(!sharedCloud.includes(required))throw new Error(`utils/shared-cloud.js: shared-object access layer missing ${required}`)
+if(sharedCloud.includes("require('./cloud-sync')")||sharedCloud.includes('CONSENT_KEY')||sharedCloud.includes('setConsent('))throw new Error('utils/shared-cloud.js: Help/Lab access must not enable Cell/Record cloud-sync consent')
 
 for(const file of ['index.js','config.json','package.json']){
   const target=path.join('cloudfunctions','contentCheck',file)
@@ -99,19 +100,26 @@ if(!/wx:if="\{\{mode==='help' && !helpCaseId\}\}"/.test(shareView))throw new Err
 if(shareView.includes('发到微信 · 分享求助卡'))throw new Error('pages/share/share.wxml: Help mode must not degrade into a non-replyable share card')
 for(const required of ['准备可回复求助','只有你明确同意后','其他 Cell','给出判断和建议'])if(!shareView.includes(required))throw new Error(`pages/share/share.wxml: replyable Help/privacy copy missing ${required}`)
 const helpShareGuard=fs.readFileSync(path.join('utils','help-share-guard.js'),'utf8')
-for(const required of ['requestConsent','wx.cloud.uploadFile','ensureHelpCase','HELP_CASE_NOT_READY'])if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help guard missing ${required}`)
+for(const required of ['sharedCloud.requestHelpShareNotice','wx.cloud.uploadFile','sharedCloud.publishHelpCase','sharedCloud.assignHelpCaseToLab','HELP_CASE_NOT_READY'])if(!helpShareGuard.includes(required))throw new Error(`utils/help-share-guard.js: replyable Help/shared-object guard missing ${required}`)
+if(helpShareGuard.includes('cloudSync.requestConsent'))throw new Error('utils/help-share-guard.js: Help sharing must not silently enable Cell/Record sync')
+
+const helpCase=fs.readFileSync(path.join('pages','help-case','help-case.js'),'utf8')
+if(!helpCase.includes("require('../../utils/shared-cloud')")||helpCase.includes('cloudSync.available()'))throw new Error('pages/help-case/help-case.js: shared Help must load without Cell/Record sync consent')
+if(!/deleteCase/.test(helpCase)||!/deleteHelpCase/.test(helpCase))throw new Error('pages/help-case/help-case.js: owner withdrawal UI is required')
+const labsPage=fs.readFileSync(path.join('pages','labs','labs.js'),'utf8')
+const labPage=fs.readFileSync(path.join('pages','lab','lab.js'),'utf8')
+if(!labsPage.includes("require('../../utils/shared-cloud')")||!labPage.includes("require('../../utils/shared-cloud')"))throw new Error('Lab pages must use shared-object cloud access instead of Cell/Record sync consent')
 
 const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
 if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
 if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
-const helpCase=fs.readFileSync(path.join('pages','help-case','help-case.js'),'utf8')
-if(!/deleteCase/.test(helpCase)||!/deleteHelpCase/.test(helpCase))throw new Error('pages/help-case/help-case.js: owner withdrawal UI is required')
 const syncDiary=fs.readFileSync(path.join('cloudfunctions','syncDiary','index.js'),'utf8')
 for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords'])if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
+for(const required of ['微信账号与设置','登录/昵称头像','账号与设置'])if(!indexView.includes(required))throw new Error(`pages/index/index.wxml: visible account/settings entry missing ${required}`)
 
 const staleBranding=[['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],['pages/search/search.wxml','CELL DIARY · v1.0 RC'],['sitemap.json','细胞日记本 sitemap'],['utils/demo.js','这是细胞日记本体验数据']]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, account/profile separation, privacy opt-in, replyable Help share, content safety, historic pages, image policy, backup recovery, Help withdrawal`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, account/profile separation, shared Help/Lab access separation, privacy opt-in, content safety, historic pages, image policy, backup recovery, Help withdrawal`)

@@ -8,6 +8,11 @@
     <view class="hero-badge">🔬</view>
   </view>
 
+  <view class="account-entry" bindtap="goSettings">
+    <view><view class="account-entry-title">👤 微信账号与设置</view><view class="small muted">登录/昵称头像 · 云同步 · 数据备份 · 隐私</view></view>
+    <view class="account-entry-arrow">→</view>
+  </view>
+
   <view class="card">
     <view class="section-title">从第一天一直记到传代</view>
     <view class="small muted">建立一次细胞档案，后续换液、处理、拍照和传代都继续追加到同一条时间线。下一次记录会自动沿用基础信息，只改今天发生变化的部分。</view>
@@ -40,7 +45,7 @@
     <button class="tool-btn" bindtap="createCell">＋ 新建细胞</button>
     <button class="tool-btn search-tool" bindtap="goSearch">全局搜索</button>
     <button class="tool-btn" bindtap="goStats">实验汇总</button>
-    <button class="tool-btn data-tool" bindtap="goSettings">数据备份</button>
+    <button class="tool-btn data-tool" bindtap="goSettings">账号与设置</button>
     <button class="tool-btn feedback-tool" open-type="feedback">💬 反馈与建议</button>
   </view>
 
