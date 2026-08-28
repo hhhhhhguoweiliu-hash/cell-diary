@@ -125,6 +125,9 @@ if(!labsPage.includes("require('../../utils/shared-cloud')")||!labPage.includes(
 const welcome=fs.readFileSync(path.join('pages','welcome','welcome.wxml'),'utf8')
 if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
 if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
+const welcomePage=fs.readFileSync(path.join('pages','welcome','welcome.js'),'utf8')
+if(!welcomePage.includes("wx.switchTab({url:'/pages/index/index'})"))throw new Error('pages/welcome/welcome.js: welcome must enter tabbed home with switchTab')
+if(/wx\.(?:navigateTo|redirectTo)\(\{url:\s*['"]\/pages\/(?:index\/index|labs\/labs|me\/me)/.test(welcomePage))throw new Error('pages/welcome/welcome.js: tab pages must not use navigateTo/redirectTo')
 const syncDiary=fs.readFileSync(path.join('cloudfunctions','syncDiary','index.js'),'utf8')
 for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords'])if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
 const indexView=fs.readFileSync(path.join('pages','index','index.wxml'),'utf8')
@@ -135,4 +138,4 @@ if(!indexPage.includes("wx.switchTab({url:'/pages/me/me'})")||!indexPage.include
 const staleBranding=[['pages/cell-add/cell-add.wxml','CELL DIARY · v1.0 RC'],['pages/search/search.wxml','CELL DIARY · v1.0 RC'],['sitemap.json','细胞日记本 sitemap'],['utils/demo.js','这是细胞日记本体验数据']]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, bottom tabs, phone account separation, shared Help/Lab access, privacy opt-in, detailed Help errors, historic pages, image policy, backup recovery`)
+console.log(`[OK] mini-program release guard validated: ${wxmlFiles.length} WXML files, bottom tabs, welcome tab navigation, phone account separation, shared Help/Lab access, privacy opt-in, detailed Help errors, historic pages, image policy, backup recovery`)
