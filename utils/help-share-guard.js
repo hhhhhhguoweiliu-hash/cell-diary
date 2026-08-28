@@ -41,11 +41,11 @@ function install(){
     if(isSharePage){
       const originalUploadSharePoster=definition.uploadSharePoster
 
-      definition.ensureHelpCase=async function(posterFileID=''){
+      definition.ensureHelpCase=async function(posterFileID='',mediaChecked=false){
         if(this.data.mode!=='help'||!this.data.cell||!sharedCloud.cloudReady())return
         this.setData({helpCaseStatus:this.data.helpCaseId?'正在更新同一条问题…':'正在建立可回复的问题…'})
         try{
-          if(posterFileID)await sharedCloud.checkMedia(posterFileID,2)
+          if(posterFileID&&!mediaChecked)await sharedCloud.checkMedia(posterFileID,2)
           if(this.data.helpCaseId){
             await sharedCloud.updateHelpCase(Object.assign({helpCaseId:this.data.helpCaseId},this.helpPayload(posterFileID)))
             this.setData({helpCaseStatus:'问题已更新 · 对方点击原分享也会看到最新内容'})
@@ -75,7 +75,7 @@ function install(){
           try{
             await sharedCloud.checkMedia(fileID,2)
             this.setData({shareCloudFileID:fileID||'',cloudStatus:fileID?'求助卡已通过图片安全检查并更新':'图片已更新'})
-            await this.ensureHelpCase(fileID||'')
+            await this.ensureHelpCase(fileID||'',true)
           }catch(err){
             await deletePoster(fileID)
             console.warn('Help poster refresh rejected:',err)
