@@ -47,6 +47,19 @@ async function checkText(items,scene=2){
   if(result.suggest&&result.suggest!=='pass')throw new Error('CONTENT_SECURITY_REJECTED')
   return result
 }
+async function checkMedia(fileID,scene=2){
+  const cleanFileID=String(fileID||'').trim()
+  if(!cleanFileID)return {skipped:true}
+  await requirePrivacyAuthorization()
+  if(!cloudReady())throw new Error('CLOUD_RUNTIME_UNAVAILABLE')
+  let res
+  try{res=await wx.cloud.callFunction({name:'contentCheck',data:{action:'media',fileID:cleanFileID,scene}})}
+  catch(err){throw new Error(`MEDIA_CHECK_CALL_FAILED:${errorText(err)}`)}
+  const result=res&&res.result||{}
+  if(!result.success)throw new Error(result.error||'MEDIA_SECURITY_FAILED')
+  if(result.suggest&&result.suggest!=='pass')throw new Error('MEDIA_SECURITY_REJECTED')
+  return result
+}
 function requestHelpShareNotice(){
   return showPurposeNotice('help_share','准备可回复求助？','这一步只会把你当前这条求助所需的卡片、问题和必要培养上下文上传云端，用于让收到分享的人查看并回复。不会因此开启全部 Cell / Record 云同步，也不会上传其他记录或未选择图片。')
 }
@@ -99,4 +112,4 @@ async function labDetail(labId){return rawCall('labDetail',{labId})}
 async function listLabHelp(labId){return rawCall('listLabHelp',{labId})}
 async function assignHelpCaseToLab({helpCaseId,labId}){await requestLabNotice();const result=await rawCall('assignHelpCaseToLab',{helpCaseId,labId});helpHistory.update(helpCaseId,{labId:labId||''});return result}
 
-module.exports={cloudReady,requirePrivacyAuthorization,requestHelpShareNotice,requestHelpReplyNotice,requestLabNotice,checkText,rawCall,publishHelpCase,updateHelpCase,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,createLab,joinLab,myLabs,labDetail,listLabHelp,assignHelpCaseToLab,errorText}
+module.exports={cloudReady,requirePrivacyAuthorization,requestHelpShareNotice,requestHelpReplyNotice,requestLabNotice,checkText,checkMedia,rawCall,publishHelpCase,updateHelpCase,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,createLab,joinLab,myLabs,labDetail,listLabHelp,assignHelpCaseToLab,errorText}
