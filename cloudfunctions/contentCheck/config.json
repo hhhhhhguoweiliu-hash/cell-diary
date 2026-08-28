@@ -1,7 +1,9 @@
 {
   "permissions": {
     "openapi": [
-      "security.msgSecCheck"
+      "security.msgSecCheck",
+      "security.imgSecCheck",
+      "security.mediaCheckAsync"
     ]
   }
 }
