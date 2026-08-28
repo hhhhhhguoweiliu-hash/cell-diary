@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>情绪向主视觉海报 · 显微日记</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #e8e8e8; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .poster {
+    width: 1080px; height: 1440px;
+    position: relative; overflow: hidden;
+    margin: 20px auto;
+    background: #0f241b;
+  }
+  .hero {
+    position: absolute; inset: 0;
+    background: url("../images/lab-researcher.png") center/cover no-repeat;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(15,36,27,0) 35%, rgba(15,36,27,.88) 78%, rgba(15,36,27,.97));
+  }
+  .content {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 0 90px 96px; text-align: center;
+  }
+  .quote {
+    color: #F4F7F5; font-size: 64px; font-weight: 700;
+    line-height: 1.5; letter-spacing: 3px;
+    text-shadow: 0 2px 20px rgba(0,0,0,.4);
+  }
+  .quote .em { color: #9fd4b8; }
+  .sub {
+    margin-top: 40px; color: rgba(244,247,245,.75);
+    font-size: 30px; letter-spacing: 6px; line-height: 1.7;
+  }
+  .brandline {
+    margin-top: 56px; display: flex; align-items: center; justify-content: center; gap: 24px;
+  }
+  .brandline .line { height: 1px; width: 90px; background: rgba(244,247,245,.4); }
+  .brandline .name { color: #F4F7F5; font-size: 34px; font-weight: 700; letter-spacing: 12px; }
+  .cta {
+    margin-top: 36px; color: rgba(244,247,245,.85);
+    font-size: 28px; letter-spacing: 4px;
+  }
+</style>
+</head>
+<body>
+  <div class="poster">
+    <div class="hero"></div>
+    <div class="content">
+      <div class="quote">每天看，没什么变化<br><span class="em">回头看，全是变化</span></div>
+      <div class="sub">给养细胞的人做的记录工具<br>拍照 · 汇合度 · 一句操作，攒成成长时间线</div>
+      <div class="brandline">
+        <div class="line"></div>
+        <div class="name">显微日记</div>
+        <div class="line"></div>
+      </div>
+      <div class="cta">微信搜「显微日记」 · 免下载 · 打开就用</div>
+    </div>
+  </div>
+  <script>
+  if (location.hash === '#shot') {
+    document.body.style.margin = '0';
+    document.body.style.background = 'none';
+    var p = document.querySelector('.poster');
+    if (p) p.style.margin = '0';
+  }
+  </script>
+</body>
+</html>

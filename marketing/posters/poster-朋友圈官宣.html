@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>朋友圈官宣海报 · 显微日记</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #e8e8e8; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .poster {
+    width: 1080px; height: 1440px;
+    position: relative; overflow: hidden;
+    margin: 20px auto;
+    background: #245C45;
+  }
+  .hero {
+    width: 100%; height: 820px;
+    background: url("../images/main-visual-cells.png") center/cover no-repeat;
+    position: relative;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(36,92,69,.05) 60%, rgba(36,92,69,.55));
+  }
+  .hero .brand {
+    position: absolute; top: 56px; left: 56px;
+    color: #F4F7F5; font-size: 40px; font-weight: 700; letter-spacing: 10px;
+    text-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  .body { padding: 72px 80px 0; text-align: center; }
+  .title {
+    font-size: 76px; font-weight: 800; color: #F4F7F5;
+    line-height: 1.3; letter-spacing: 3px;
+  }
+  .features {
+    margin-top: 56px; display: flex; justify-content: space-between; gap: 24px;
+  }
+  .feature {
+    flex: 1; background: rgba(244,247,245,0.10);
+    border: 1px solid rgba(244,247,245,0.25);
+    border-radius: 18px; padding: 34px 12px 30px;
+    color: #F4F7F5;
+  }
+  .feature .icon { font-size: 52px; }
+  .feature .name { margin-top: 16px; font-size: 32px; font-weight: 700; letter-spacing: 2px; }
+  .feature .desc { margin-top: 12px; font-size: 24px; opacity: .8; line-height: 1.5; }
+  .cta {
+    margin-top: 60px; text-align: center;
+    color: #F4F7F5;
+  }
+  .cta .main {
+    display: inline-block; background: #F4F7F5; color: #245C45;
+    font-size: 46px; font-weight: 800; letter-spacing: 5px;
+    padding: 28px 64px; border-radius: 16px;
+  }
+  .cta .sub { margin-top: 26px; font-size: 26px; letter-spacing: 4px; opacity: .75; }
+</style>
+</head>
+<body>
+  <div class="poster">
+    <div class="hero"><div class="brand">显微日记</div></div>
+    <div class="body">
+      <div class="title">细胞是养出来的<br>也是记出来的</div>
+      <div class="features">
+        <div class="feature">
+          <div class="icon">📋</div>
+          <div class="name">批次档案</div>
+          <div class="desc">每批细胞<br>一本日记</div>
+        </div>
+        <div class="feature">
+          <div class="icon">📈</div>
+          <div class="name">成长时间线</div>
+          <div class="desc">Day1 到传代<br>一目了然</div>
+        </div>
+        <div class="feature">
+          <div class="icon">🆘</div>
+          <div class="name">求助卡片</div>
+          <div class="desc">背景打包<br>不用被追问</div>
+        </div>
+      </div>
+      <div class="cta">
+        <div class="main">微信搜「显微日记」</div>
+        <div class="sub">免下载 · 数据本地优先 · 课题组可用</div>
+      </div>
+    </div>
+  </div>
+  <script>
+  if (location.hash === '#shot') {
+    document.body.style.margin = '0';
+    document.body.style.background = 'none';
+    var p = document.querySelector('.poster');
+    if (p) p.style.margin = '0';
+  }
+  </script>
+</body>
+</html>
