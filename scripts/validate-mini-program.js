@@ -92,16 +92,16 @@ const accountConfig=JSON.parse(fs.readFileSync(path.join('cloudfunctions','accou
 const accountOpenapi=accountConfig.permissions&&accountConfig.permissions.openapi||[]
 if(!accountOpenapi.includes('phonenumber.getPhoneNumber'))throw new Error('cloudfunctions/accountProfile/config.json: phone authorization openapi permission is required')
 const accountClient=fs.readFileSync(path.join('utils','account-profile.js'),'utf8')
-for(const required of ['PROFILE_CACHE_KEY','PROFILE_LINKED_KEY','requirePrivacyAuthorization','accountProfile','bindPhone','contentCheck','deleteProfile'])if(!accountClient.includes(required))throw new Error(`utils/account-profile.js: account profile flow missing ${required}`)
+for(const required of ['PROFILE_CACHE_KEY','PROFILE_LINKED_KEY','requirePrivacyAuthorization','accountProfile','contentCheck','deleteProfile'])if(!accountClient.includes(required))throw new Error(`utils/account-profile.js: account profile flow missing ${required}`)
 if(accountClient.includes("require('./cloud-sync')")||accountClient.includes('CONSENT_KEY'))throw new Error('utils/account-profile.js: account login must remain independent from Cell/Record cloud-sync consent')
 
 const meView=fs.readFileSync(path.join('pages','me','me.wxml'),'utf8')
 const mePage=fs.readFileSync(path.join('pages','me','me.js'),'utf8')
-for(const required of ['open-type="getPhoneNumber"','bindgetphonenumber="onGetPhoneNumber"','隐私保护指引','不会因此上传 Cell / Record'])if(!meView.includes(required))throw new Error(`pages/me/me.wxml: phone login/privacy UI missing ${required}`)
-for(const required of ['accountStore.bindPhone','wx.switchTab','no permission'])if(!mePage.includes(required))throw new Error(`pages/me/me.js: phone login/fallback behavior missing ${required}`)
+for(const required of ['建立微信账号','去设置页建立账号','不会因此上传 Cell / Record','隐私保护指引'])if(!meView.includes(required))throw new Error(`pages/me/me.wxml: account guide/privacy UI missing ${required}`)
+for(const required of ['accountStore.isLinked','editProfile','wx.switchTab'])if(!mePage.includes(required))throw new Error(`pages/me/me.js: account guide/fallback behavior missing ${required}`)
 
 const settingsPage=fs.readFileSync(path.join('pages','settings','settings.js'),'utf8')
-for(const required of ['chooseMessageFile','shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync','startWechatLogin','onChooseAvatar','saveWechatProfile','deleteWechatProfile'])if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/account/privacy protection missing ${required}`)
+for(const required of ['shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync','startWechatLogin','onChooseAvatar','saveWechatProfile','deleteWechatProfile','importFromTextarea'])if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/account/privacy protection missing ${required}`)
 const settingsView=fs.readFileSync(path.join('pages','settings','settings.wxml'),'utf8')
 for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用','微信账号','open-type="chooseAvatar"','type="nickname"','已登录不等于已启用 Cell / Record 云同步'])if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary/account text missing ${required}`)
 

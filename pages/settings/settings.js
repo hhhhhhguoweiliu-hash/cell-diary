@@ -30,7 +30,8 @@ function clearAuxiliaryLocalData(){
 Page({
  data:{
    cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,cloudConsent:false,cloudUsageText:'未启用',cloudPlanText:'本地优先',
-   accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:'',accountBusy:false
+   accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:'',accountBusy:false,
+   importText:'',showImportPanel:false
  },
  onShow(){this.load();this.refreshUsage()},
  load(){
@@ -164,28 +165,28 @@ Page({
  },
  exportCsv(){const r=storage.getAllRecords();if(!r.length)return wx.showToast({title:'暂无记录',icon:'none'});this.writeAndShare(`显微日记_${Date.now()}.csv`,buildCsv(r))},
  exportBackup(){this.writeAndShare(`显微日记备份_${Date.now()}.json`,JSON.stringify(backup(),null,2))},
- importBackup(){
-   wx.chooseMessageFile({count:1,type:'file',extension:['json'],success:res=>{
-     const file=res.tempFiles&&res.tempFiles[0];if(!file)return
-     wx.getFileSystemManager().readFile({filePath:file.path,encoding:'utf8',success:r=>{
-       try{
-         const payload=JSON.parse(r.data)
-         if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records))throw new Error('INVALID_BACKUP')
-         wx.showModal({
-           title:'恢复这份备份？',
-           content:`会覆盖当前本机的 Cell / Record / 自定义模板。备份包含 ${payload.cells.length} 个细胞档案、${payload.records.length} 条记录。JSON 不包含显微图片二进制文件，跨设备恢复不能还原只存在本机的图片。恢复本身不会自动启用云同步。`,
-           confirmText:'确认恢复',confirmColor:'#245C45',
-           success:m=>{
-             if(!m.confirm)return
-             storage.restoreBackup(payload)
-             templateStore.importCustomTemplates(payload.templates||[])
-             this.load()
-             wx.showToast({title:'恢复完成',icon:'success'})
-           }
-         })
-       }catch(err){wx.showToast({title:'备份文件无效',icon:'none'})}
-     },fail:()=>wx.showToast({title:'读取文件失败',icon:'none'})})
-   }})
+ openImportPanel(){this.setData({showImportPanel:true,importText:''})},
+ closeImportPanel(){this.setData({showImportPanel:false,importText:''})},
+ onImportInput(e){this.setData({importText:e.detail.value||''})},
+ importFromTextarea(){
+   const text=String(this.data.importText||'').trim()
+   if(!text){wx.showToast({title:'请粘贴备份 JSON 内容',icon:'none'});return}
+   let payload=null
+   try{payload=JSON.parse(text)}catch(err){wx.showToast({title:'JSON 格式无效',icon:'none'});return}
+   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)){wx.showToast({title:'备份内容不完整',icon:'none'});return}
+   wx.showModal({
+     title:'恢复这份备份？',
+     content:`会覆盖当前本机的 Cell / Record / 自定义模板。备份包含 ${payload.cells.length} 个细胞档案、${payload.records.length} 条记录。JSON 不包含显微图片二进制文件，跨设备恢复不能还原只存在本机的图片。恢复本身不会自动启用云同步。`,
+     confirmText:'确认恢复',confirmColor:'#245C45',
+     success:m=>{
+       if(!m.confirm)return
+       storage.restoreBackup(payload)
+       templateStore.importCustomTemplates(payload.templates||[])
+       this.setData({showImportPanel:false,importText:''})
+       this.load()
+       wx.showToast({title:'恢复完成',icon:'success'})
+     }
+   })
  },
  removeTemplate(e){
    const id=e.currentTarget.dataset.id;if(!id)return

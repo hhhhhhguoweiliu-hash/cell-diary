@@ -65,7 +65,15 @@
 
   <view class="card section"><view class="section-title">反馈中心</view><view class="small muted desc">本地草稿不会自动发送给作者；真正提交请使用微信官方反馈入口。</view><button class="btn-primary" bindtap="openFeedback">💡 打开反馈中心</button></view>
 
-  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机显微图片的二进制文件不会打包进 JSON，因此跨设备恢复不能还原只存在本机的图片。微信账号昵称/头像不打包进实验数据备份。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button><button class="btn-ghost" bindtap="importBackup">从 JSON 恢复</button></view>
+  <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">CSV 适合 Excel/WPS；JSON 会保存细胞档案、观察记录、自定义模板、实验分组/标签，以及单张显微图片的收藏状态、图片备注和云端上传状态。本机显微图片的二进制文件不会打包进 JSON，因此跨设备恢复不能还原只存在本机的图片。微信账号昵称/头像不打包进实验数据备份。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button>
+    <view wx:if="{{!showImportPanel}}"><button class="btn-ghost" bindtap="openImportPanel">从 JSON 恢复</button></view>
+    <view wx:if="{{showImportPanel}}" class="import-panel">
+      <view class="small muted desc">请将此前导出的 JSON 备份全文粘贴到下方文本框，然后点击确认恢复。</view>
+      <textarea class="import-textarea" value="{{importText}}" bindinput="onImportInput" placeholder="{&quot;schemaVersion&quot;:3,&quot;app&quot;:&quot;显微日记&quot;,...}" maxlength="-1" auto-height/>
+      <button class="btn-primary" bindtap="importFromTextarea">确认恢复</button>
+      <button class="btn-ghost" bindtap="closeImportPanel">取消</button>
+    </view>
+  </view>
 
   <view class="card section"><view class="section-title">体验数据</view><view class="small muted desc">测试体验用的示例实验不会影响你的真实记录。</view><button class="btn-ghost" bindtap="clearDemo">清除体验数据</button></view>
 

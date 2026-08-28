@@ -1,6 +1,6 @@
 <view class="container">
   <view class="head">
-    <view class="eyebrow">GROUP COMPARE · v1.0 RC</view>
+    <view class="eyebrow">GROUP COMPARE</view>
     <view class="title">双实验组对比</view>
     <view class="muted">并排回顾两个实验组的培养过程。这里用于整理和复盘，不替代正式统计分析。</view>
   </view>

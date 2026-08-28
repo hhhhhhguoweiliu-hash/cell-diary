@@ -386,7 +386,7 @@ Page({
   shareImage(){
     if(!this.data.tempFile){wx.showToast({title:'分享内容生成中',icon:'none'});return}
     if(typeof wx.showShareImageMenu==='function')wx.showShareImageMenu({path:this.data.tempFile})
-    else wx.saveImageToPhotosAlbum({filePath:this.data.tempFile,success:()=>wx.showToast({title:'已保存到相册',icon:'success'})})
+    else wx.showToast({title:'请使用右上角转发分享',icon:'none'})
   },
   copyText(){
     const {cell,mode,records,firstRecord,latestRecord,helpLatestRecord,question,compareRecords,compareFromIndex,compareToIndex}=this.data

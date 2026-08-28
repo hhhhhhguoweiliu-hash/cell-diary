@@ -27,13 +27,6 @@ async function accountCall(action,data={}){
   if(!result.success)throw new Error(result.error||'ACCOUNT_PROFILE_FAILED')
   return result.result
 }
-async function bindPhone(code){
-  const token=String(code||'').trim()
-  if(!token)throw new Error('PHONE_AUTH_CANCELLED')
-  const profile=await accountCall('bindPhone',{code:token})
-  if(profile&&profile.linked)cacheProfile(profile)
-  return profile
-}
 async function checkNickname(nickname){
   const content=String(nickname||'').trim().slice(0,80)
   if(!content)return
@@ -61,7 +54,7 @@ async function uploadAvatar(filePath){
 async function getProfile(){
   const profile=await accountCall('getProfile')
   if(profile&&profile.linked)cacheProfile(profile)
-  return profile||{linked:false,phoneLinked:false}
+  return profile||{linked:false}
 }
 async function saveProfile({nickname,avatarPath='',avatarFileID=''}){
   const cleanNickname=String(nickname||'').trim().slice(0,40)
@@ -87,4 +80,4 @@ async function deleteProfile(){
   return result
 }
 
-module.exports={PROFILE_CACHE_KEY,PROFILE_LINKED_KEY,isLinked,getCachedProfile,cacheProfile,clearLocalProfile,getProfile,bindPhone,saveProfile,deleteProfile,requirePrivacyAuthorization,errorText}
+module.exports={PROFILE_CACHE_KEY,PROFILE_LINKED_KEY,isLinked,getCachedProfile,cacheProfile,clearLocalProfile,getProfile,saveProfile,deleteProfile,requirePrivacyAuthorization,errorText}

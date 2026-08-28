@@ -1,6 +1,6 @@
 <view class="container">
   <view class="head">
-    <view class="eyebrow">EXPERIMENT SUMMARY · v1.0 RC</view>
+    <view class="eyebrow">EXPERIMENT SUMMARY</view>
     <view class="title">实验汇总</view>
     <view class="muted">按分组、标签和关键节点快速回看。这里用于实验管理，不替代正式科研统计。</view>
   </view>

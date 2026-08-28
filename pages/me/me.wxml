@@ -5,16 +5,12 @@
     <view class="muted">账号身份、课题组关系和数据授权在这里管理。</view>
   </view>
 
-  <view wx:if="{{!phoneLinked}}" class="card login-card">
+  <view wx:if="{{!linked}}" class="card login-card">
     <view class="login-logo">🔬</view>
-    <view class="login-title">微信授权登录</view>
-    <view class="small muted login-copy">使用微信原生手机号授权建立显微日记账号。手机号只用于账号识别与管理，不会因此上传 Cell / Record，也不代表同意 AI 训练。</view>
-    <button class="login-btn" open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber" loading="{{busy}}" disabled="{{!agreement || busy}}">微信授权登录</button>
-    <view class="agreement" bindtap="toggleAgreement">
-      <view class="check {{agreement?'checked':''}}">{{agreement?'✓':''}}</view>
-      <view>我已阅读并同意 <text class="link" catchtap="openPrivacy">《隐私保护指引》</text>，并同意本次获取经微信验证的手机号用于账号登录。</view>
-    </view>
-    <view class="tiny muted">不登录也可以继续使用本地 Cell / Record 记录功能。</view>
+    <view class="login-title">建立微信账号</view>
+    <view class="small muted login-copy">账号用于在课题组、分享等场景识别你的身份。昵称和头像由你主动选择并保存后才会使用，不会因此上传 Cell / Record 实验数据。</view>
+    <button class="login-btn" bindtap="editProfile">去设置页建立账号</button>
+    <view class="tiny muted">不建立账号也可以继续使用本地 Cell / Record 记录功能。</view>
   </view>
 
   <view wx:else class="card profile-card">
@@ -23,12 +19,12 @@
       <view wx:else class="avatar placeholder">微</view>
       <view class="profile-main">
         <view class="profile-name">{{profile.nickname || '显微日记用户'}}</view>
-        <view class="small muted">{{profile.phoneMasked || '手机号已绑定'}}{{profile.userIdShort?' · ID '+profile.userIdShort:''}}</view>
+        <view class="small muted">{{profile.userIdShort?'ID '+profile.userIdShort:''}}</view>
       </view>
       <view class="status-pill">已登录</view>
     </view>
     <button class="ghost" bindtap="editProfile">完善头像与昵称</button>
-    <view class="tiny muted">微信账号、Cell/Record 云同步、图片上传、AI 数据用途仍然分别授权。</view>
+    <view class="tiny muted">微信账号、Cell/Record 云同步、图片上传等功能的数据使用范围，均分别单独授权。</view>
   </view>
 
   <view class="card menu-card">
