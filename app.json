@@ -25,6 +25,17 @@
     "backgroundColor": "#F4F7F5",
     "backgroundTextStyle": "light"
   },
+  "tabBar": {
+    "color": "#7D8D84",
+    "selectedColor": "#245C45",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {"pagePath": "pages/index/index", "text": "日记"},
+      {"pagePath": "pages/labs/labs", "text": "课题组"},
+      {"pagePath": "pages/settings/settings", "text": "我的"}
+    ]
+  },
   "cloud": true,
   "__usePrivacyCheck__": true,
   "style": "v2",
