@@ -18,7 +18,7 @@ function showPurposeNotice(key,title,content){
   if(wx.getStorageSync(`${NOTICE_PREFIX}${key}`)===true)return Promise.resolve(true)
   return requirePrivacyAuthorization().then(()=>new Promise((resolve,reject)=>{
     wx.showModal({
-      title,content,confirmText:'同意并继续',cancelText:'取消',
+      title,content,confirmText:'同意继续',cancelText:'取消',
       success:r=>{if(r.confirm){wx.setStorageSync(`${NOTICE_PREFIX}${key}`,true);resolve(true)}else reject(new Error('SHARED_ACTION_CANCELLED'))},
       fail:err=>reject(new Error(`PURPOSE_NOTICE_FAILED:${errorText(err)}`))
     })
