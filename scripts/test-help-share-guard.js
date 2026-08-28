@@ -30,6 +30,20 @@ assert.doesNotMatch(wxml,/分享求助卡/,'Help mode must not silently degrade 
 
 const sharedCloud=fs.readFileSync('utils/shared-cloud.js','utf8')
 assert.match(sharedCloud,/rawCall\('getHelpCase'/,'shared Help viewing must call cloud without Cell sync consent')
+assert.match(sharedCloud,/async function checkMedia/,'shared Help layer must expose image moderation')
+assert.match(sharedCloud,/action:'media'/,'image moderation must call contentCheck media action')
 assert.doesNotMatch(sharedCloud,/CONSENT_KEY|setConsent\(/,'shared-object access must not toggle Cell/Record sync consent')
 
-console.log('[OK] replyable Help share and shared-cloud separation validated')
+const helpGuard=fs.readFileSync('utils/help-share-guard.js','utf8')
+assert.match(helpGuard,/await sharedCloud\.checkMedia\(posterFileID,2\)/,'new Help poster must pass image moderation before publication')
+assert.match(helpGuard,/deletePoster\(posterFileID\)/,'failed moderation must clean up uploaded Help poster')
+
+const contentCheck=fs.readFileSync('cloudfunctions/contentCheck/index.js','utf8')
+assert.match(contentCheck,/cloud\.openapi\.security\.msgSecCheck/,'text UGC must keep msgSecCheck')
+assert.match(contentCheck,/cloud\.openapi\.security\.imgSecCheck/,'image UGC must have a synchronous release gate')
+assert.match(contentCheck,/cloud\.openapi\.security\.mediaCheckAsync/,'image UGC must also be submitted to mediaCheckAsync')
+const config=JSON.parse(fs.readFileSync('cloudfunctions/contentCheck/config.json','utf8'))
+const permissions=config.permissions&&config.permissions.openapi||[]
+for(const api of ['security.msgSecCheck','security.imgSecCheck','security.mediaCheckAsync'])assert.ok(permissions.includes(api),`missing content safety permission ${api}`)
+
+console.log('[OK] replyable Help share, shared-cloud separation, and text/image UGC moderation validated')
