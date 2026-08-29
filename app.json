@@ -12,6 +12,8 @@
     "pages/labs/labs",
     "pages/lab/lab",
     "pages/help-case/help-case",
+    "pages/failure-diary/failure-diary",
+    "pages/failure-card/failure-card",
     "pages/stats/stats",
     "pages/group-compare/group-compare",
     "pages/search/search",

@@ -30,6 +30,7 @@
   <view class="card menu-card">
     <view class="menu-row" bindtap="openSettings"><view><view class="menu-title">数据与设置</view><view class="small muted">云同步、备份恢复、隐私、账号资料</view></view><view class="arrow">›</view></view>
     <view class="menu-row" bindtap="openLabs"><view><view class="menu-title">我的课题组</view><view class="small muted">求助、回复与 Outcome 案例</view></view><view class="arrow">›</view></view>
+    <view class="menu-row" bindtap="openFailureDiary"><view><view class="menu-title">💥 翻车日记</view><view class="small muted">把异常、同行判断、处理和最终 Outcome 串成案例</view></view><view class="arrow">›</view></view>
     <view class="menu-row" bindtap="openPrivacy"><view><view class="menu-title">隐私保护指引</view><view class="small muted">查看微信小程序隐私说明</view></view><view class="arrow">›</view></view>
   </view>
 

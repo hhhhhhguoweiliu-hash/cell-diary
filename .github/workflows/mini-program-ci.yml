@@ -16,6 +16,7 @@ on:
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-failure-diary.js"
       - ".github/workflows/mini-program-ci.yml"
   push:
     branches: [main]
@@ -33,6 +34,7 @@ on:
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-failure-diary.js"
       - ".github/workflows/mini-program-ci.yml"
   workflow_dispatch:
 
@@ -60,6 +62,9 @@ jobs:
 
       - name: Test replyable Help share flow
         run: node scripts/test-help-share-guard.js
+
+      - name: Test Failure Diary outcome semantics
+        run: node scripts/test-failure-diary.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash

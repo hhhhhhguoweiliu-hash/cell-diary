@@ -1,0 +1,61 @@
+<view class="container">
+  <view wx:if="{{loading}}" class="card state"><view class="muted">正在整理这篇翻车日记…</view></view>
+  <view wx:if="{{error}}" class="card state error">{{error}}</view>
+
+  <block wx:if="{{caseData && isResolved}}">
+    <view class="hero">
+      <view class="eyebrow">FAILURE DIARY · OUTCOME RECORDED</view>
+      <view class="title">💥 {{caseData.context.cellName || '实验案例'}} 翻车日记</view>
+      <view class="muted">失败不是结论，把“当时怎么判断”和“后来真的发生了什么”连起来才有价值。</view>
+    </view>
+
+    <view wx:if="{{posterUrl}}" class="card poster-card"><image class="poster" src="{{posterUrl}}" mode="widthFix" /></view>
+
+    <view class="story-line">
+      <view class="step card">
+        <view class="step-no">01</view><view class="step-title">发生了什么</view>
+        <view class="step-main">{{caseData.question}}</view>
+        <view class="context">{{caseData.context.dayLabel || '-'}} · P{{caseData.context.passage || '-'}} · {{caseData.context.condition || '-'}}</view>
+        <view wx:if="{{caseData.context.operation}}" class="context">当天操作：{{caseData.context.operation}}</view>
+      </view>
+
+      <view class="step card">
+        <view class="step-no">02</view><view class="step-title">大家当时怎么判断</view>
+        <view class="step-main">{{judgmentSummary}}</view>
+        <view wx:if="{{suggestionSummary}}" class="context">建议：{{suggestionSummary}}</view>
+        <view class="truth-note">同行判断不是 Ground Truth，只记录“当时大家怎么想”。</view>
+      </view>
+
+      <view class="step card">
+        <view class="step-no">03</view><view class="step-title">我后来怎么处理</view>
+        <view class="step-main">{{caseData.actualAction || '没有填写具体处理过程'}}</view>
+      </view>
+
+      <view class="step card outcome">
+        <view class="step-no">04</view><view class="step-title">后来怎么样了</view>
+        <view class="outcome-badge">{{outcomeLabel}}</view>
+        <view wx:if="{{caseData.outcomeNote}}" class="step-main">{{caseData.outcomeNote}}</view>
+        <view class="truth-note">这是这篇翻车日记里最重要的一层：用户回填的真实后续 Outcome。</view>
+      </view>
+    </view>
+
+    <view class="card share-card">
+      <view class="section-title">把翻车经验分享出去</view>
+      <view class="small muted">分享的是这一条已完成的案例。拿到分享的人可以看到这条案例和原求助上下文，但不会因此看到你的其他 Cell / Record。</view>
+      <block wx:if="{{canReshare}}">
+        <button class="btn-primary" open-type="share">发到微信</button>
+        <button class="btn-ghost" bindtap="shareImage">分享 / 保存翻车卡</button>
+        <button class="btn-ghost" bindtap="copyText">复制配套文字</button>
+      </block>
+      <view wx:else class="truth-note">当前设备没有保存这条 Help Case 的原分享凭证，因此只允许本人查看，不会生成一个别人打不开的分享链接。你仍可以保存翻车卡图片。</view>
+      <button wx:if="{{!canReshare}}" class="btn-ghost" bindtap="shareImage">保存翻车卡图片</button>
+    </view>
+
+    <view class="actions">
+      <button class="text-btn" bindtap="openOriginal">查看原始求助与回复</button>
+      <button class="text-btn" bindtap="startMyCell">我也养这个</button>
+    </view>
+  </block>
+
+  <canvas canvas-id="failureCanvas" class="share-canvas"></canvas>
+</view>

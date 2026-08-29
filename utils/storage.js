@@ -90,7 +90,7 @@ function refreshCellSnapshot(cellId) {
 }
 
 function buildBackup(){
-  return {schemaVersion:3,app:'显微日记',version:'1.2.2-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
+  return {schemaVersion:3,app:'显微日记',version:'1.3.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
 }
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
