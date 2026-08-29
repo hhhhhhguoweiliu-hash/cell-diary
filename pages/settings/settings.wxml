@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">显微日记 · v1.2</view><view class="title">数据与设置</view><view class="muted">默认本地使用；微信账号、云同步和图片上传分别授权，不会因为建立账号就自动上传实验数据。</view></view>
+  <view class="head"><view class="eyebrow">显微日记 · v1.3</view><view class="title">数据与设置</view><view class="muted">默认本地使用；微信账号、云同步和图片上传分别授权，不会因为建立账号就自动上传实验数据。</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section account-card">
