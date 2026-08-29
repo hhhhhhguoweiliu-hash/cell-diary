@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">显微日记 · v1.2</view><view class="title">全局搜索</view><view class="muted">搜细胞、分组、标签、操作、备注和图片备注。</view></view>
+  <view class="head"><view class="eyebrow">显微日记 · v1.3</view><view class="title">全局搜索</view><view class="muted">搜细胞、分组、标签、操作、备注和图片备注。</view></view>
 
   <view class="search-card card"><view class="search-row"><text class="search-icon">⌕</text><input class="search-input" value="{{query}}" placeholder="例如 ARPE-19 缺氧 cRGD 处理后" bindinput="onQuery" confirm-type="search" /><view wx:if="{{query || mode!=='all'}}" class="clear" bindtap="clearSearch">清除</view></view><view class="mode-row"><view class="mode-chip {{mode==='all'?'active':''}}" data-mode="all" bindtap="setMode">全部</view><view class="mode-chip {{mode==='key'?'active':''}}" data-mode="key" bindtap="setMode">★ 关键记录</view><view class="mode-chip {{mode==='favorite'?'active':''}}" data-mode="favorite" bindtap="setMode">收藏图片</view><view class="mode-chip {{mode==='image'?'active':''}}" data-mode="image" bindtap="setMode">有图片</view></view></view>
 
