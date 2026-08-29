@@ -96,7 +96,13 @@ async function resolveHelpCase(payload){
   const input=payload||{}
   await checkText([input.actualAction,input.outcomeNote],2)
   const result=await rawCall('resolveHelpCase',input)
-  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{resolved:true,resolvedAt:Date.now(),outcome:input.outcome||''})
+  if(input.helpCaseId)helpHistory.update(input.helpCaseId,{
+    resolved:true,
+    resolvedAt:Date.now(),
+    outcome:input.outcome||'',
+    actualAction:String(input.actualAction||'').trim().slice(0,500),
+    outcomeNote:String(input.outcomeNote||'').trim().slice(0,800)
+  })
   return result
 }
 async function deleteHelpCase(payload){
