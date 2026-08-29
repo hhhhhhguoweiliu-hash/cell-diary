@@ -42,9 +42,13 @@
     <view class="card share-card">
       <view class="section-title">把翻车经验分享出去</view>
       <view class="small muted">分享的是这一条已完成的案例。拿到分享的人可以看到这条案例和原求助上下文，但不会因此看到你的其他 Cell / Record。</view>
-      <button class="btn-primary" open-type="share">发到微信</button>
-      <button class="btn-ghost" bindtap="shareImage">分享 / 保存翻车卡</button>
-      <button class="btn-ghost" bindtap="copyText">复制配套文字</button>
+      <block wx:if="{{canReshare}}">
+        <button class="btn-primary" open-type="share">发到微信</button>
+        <button class="btn-ghost" bindtap="shareImage">分享 / 保存翻车卡</button>
+        <button class="btn-ghost" bindtap="copyText">复制配套文字</button>
+      </block>
+      <view wx:else class="truth-note">当前设备没有保存这条 Help Case 的原分享凭证，因此只允许本人查看，不会生成一个别人打不开的分享链接。你仍可以保存翻车卡图片。</view>
+      <button wx:if="{{!canReshare}}" class="btn-ghost" bindtap="shareImage">保存翻车卡图片</button>
     </view>
 
     <view class="actions">
