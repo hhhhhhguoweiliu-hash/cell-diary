@@ -1,8 +1,17 @@
 {
-  "description": "显微日记 v1.2 Beta - 多操作与结构化铺板细胞培养记录微信小程序",
+  "description": "显微日记 v1.3 - 翻车日记与细胞培养记录微信小程序",
   "cloudfunctionRoot": "cloudfunctions/",
   "packOptions": {
-    "ignore": []
+    "ignore": [
+      {"type": "folder", "value": ".github"},
+      {"type": "folder", "value": "docs"},
+      {"type": "folder", "value": "ios"},
+      {"type": "folder", "value": "marketing"},
+      {"type": "folder", "value": "scripts"},
+      {"type": "folder", "value": "shared"},
+      {"type": "folder", "value": "tools"},
+      {"type": "folder", "value": "web"}
+    ]
   },
   "setting": {
     "bundle": false,
