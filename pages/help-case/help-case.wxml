@@ -62,7 +62,7 @@
       <view class="outcomes"><view wx:for="{{outcomes}}" wx:key="key" class="outcome-option {{resolution.outcome===item.key?'active':''}}" data-key="{{item.key}}" bindtap="selectOutcome">{{item.label}}</view></view>
       <view class="field"><view class="label">你后来实际做了什么？</view><textarea class="textarea short" maxlength="500" placeholder="例如：没有额外处理，继续培养 24 h；或重新换液后观察。" value="{{resolution.actualAction}}" data-key="actualAction" bindinput="onResolutionInput" /></view>
       <view class="field"><view class="label">补充结果</view><textarea class="textarea short" maxlength="800" placeholder="例如：第二天重新铺开，漂浮减少；或情况继续恶化。" value="{{resolution.outcomeNote}}" data-key="outcomeNote" bindinput="onResolutionInput" /></view>
-      <button class="btn-primary" bindtap="resolveCase">保存后续结果 · 沉淀为案例</button>
+      <button class="btn-primary" bindtap="resolveCase">保存后续结果 · 生成翻车日记</button>
     </view>
 
     <view wx:if="{{caseData.status==='resolved'}}" class="card resolved-card">
@@ -71,7 +71,8 @@
       <view class="result-row"><text>最终结果</text><text>{{caseData.outcome==='recovered'?'恢复正常':caseData.outcome==='improved'?'有所改善':caseData.outcome==='unchanged'?'没有明显变化':caseData.outcome==='worse'?'更严重了':caseData.outcome==='contamination'?'后续确认污染':caseData.outcome==='unknown'?'仍无法判断':'其他结果'}}</text></view>
       <view wx:if="{{caseData.actualAction}}" class="result-block"><view class="small muted">实际采取</view><view>{{caseData.actualAction}}</view></view>
       <view wx:if="{{caseData.outcomeNote}}" class="result-block"><view class="small muted">结果补充</view><view>{{caseData.outcomeNote}}</view></view>
-      <view class="knowledge-note">这条记录会继续留在课题组知识区，让下一位遇到类似问题的人不必从头再问。</view>
+      <view class="knowledge-note">同行判断只是当时的经验输入；Action + Outcome 才让这条记录形成真正可复用的案例。</view>
+      <button class="btn-primary" bindtap="openFailureDiary">💥 打开翻车日记 · 分享完整故事</button>
     </view>
 
     <view wx:if="{{caseData.isOwner}}" class="owner-control">
