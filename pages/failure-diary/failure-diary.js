@@ -1,4 +1,5 @@
 const helpHistory=require('../../utils/help-history')
+const fmt=require('../../utils/format')
 
 const outcomeText={
   recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',
@@ -8,7 +9,7 @@ const outcomeText={
 function normalize(item){
   return Object.assign({},item,{
     outcomeLabel:outcomeText[item.outcome]||'已补充结果',
-    dateText:item.resolvedAt?new Date(item.resolvedAt).toLocaleDateString():''
+    dateText:item.resolvedAt?fmt.formatDate(item.resolvedAt):''
   })
 }
 
@@ -16,7 +17,7 @@ Page({
   data:{cases:[]},
   onShow(){this.load()},
   load(){
-    const cases=helpHistory.list().filter(x=>x&&x.resolved).map(normalize)
+    const cases=helpHistory.list().filter(x=>x&&x.resolved&&x.category!=='cell_resource_lead').map(normalize)
     this.setData({cases})
   },
   openCase(e){
