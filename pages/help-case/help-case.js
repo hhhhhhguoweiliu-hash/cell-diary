@@ -98,29 +98,34 @@ Page({
   onResolutionInput(e){this.setData({[`resolution.${e.currentTarget.dataset.key}`]:e.detail.value})},
   async resolveCase(){
     if(!this.data.caseData||!this.data.caseData.isOwner)return
-    wx.showModal({title:'把后续结果沉淀下来？',content:'这一步会把“后来怎么样了”与前面的同行判断连起来，成为以后可复用的真实案例。',confirmText:'保存结果',success:async res=>{
+    wx.showModal({title:'把后续结果沉淀下来？',content:'这一步会把“后来怎么样了”与前面的同行判断连起来，成为以后可复用的真实案例，并自动生成一篇翻车日记。',confirmText:'保存结果',success:async res=>{
       if(!res.confirm)return
       wx.showLoading({title:'正在保存',mask:true})
       try{
         await sharedCloud.resolveHelpCase({helpCaseId:this.data.helpCaseId,outcome:this.data.resolution.outcome,actualAction:this.data.resolution.actualAction,outcomeNote:this.data.resolution.outcomeNote})
-        wx.showToast({title:'已沉淀为案例',icon:'success'});this.load()
+        await this.load()
+        wx.showModal({title:'已形成案例',content:'Outcome 已和同行判断、实际处理连起来。现在可以把它整理成一篇可分享的翻车日记。',confirmText:'去看看',cancelText:'稍后',success:r=>{if(r.confirm)this.openFailureDiary()}})
       }catch(err){wx.showModal({title:'保存失败',content:friendlyError(err),showCancel:false})}
       finally{wx.hideLoading()}
     }})
+  },
+  openFailureDiary(){
+    if(!this.data.helpCaseId)return
+    wx.navigateTo({url:`/pages/failure-card/failure-card?id=${encodeURIComponent(this.data.helpCaseId)}&token=${encodeURIComponent(this.data.shareToken||'')}`})
   },
   deleteCase(){
     if(!this.data.caseData||!this.data.caseData.isOwner)return
     wx.showModal({
       title:'删除并撤回这条求助？',
       content:'会删除这条 Help Case、所有同行回复和分享海报，原分享链接会立即失效；不会删除原 Cell / Record。此操作不可恢复。',
-      confirmText:'删除并撤回',confirmColor:'#B44A52',
+      confirmText:'删除撤回',confirmColor:'#B44A52',
       success:async res=>{
         if(!res.confirm)return
         wx.showLoading({title:'正在撤回',mask:true})
         try{
           await sharedCloud.deleteHelpCase({helpCaseId:this.data.helpCaseId})
           wx.showToast({title:'已撤回求助',icon:'success'})
-          setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/pages/labs/labs'})}),300)
+          setTimeout(()=>wx.navigateBack({delta:1,fail:()=>wx.switchTab({url:'/pages/labs/labs'})}),300)
         }catch(err){wx.showModal({title:'撤回失败',content:friendlyError(err),showCancel:false})}
         finally{wx.hideLoading()}
       }
