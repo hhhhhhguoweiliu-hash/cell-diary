@@ -4,7 +4,7 @@
 
   <block wx:if="{{caseData && isResolved}}">
     <view class="hero">
-      <view class="eyebrow">FAILURE DIARY · OUTCOME VERIFIED</view>
+      <view class="eyebrow">FAILURE DIARY · OUTCOME RECORDED</view>
       <view class="title">💥 {{caseData.context.cellName || '实验案例'}} 翻车日记</view>
       <view class="muted">失败不是结论，把“当时怎么判断”和“后来真的发生了什么”连起来才有价值。</view>
     </view>
@@ -35,7 +35,7 @@
         <view class="step-no">04</view><view class="step-title">后来怎么样了</view>
         <view class="outcome-badge">{{outcomeLabel}}</view>
         <view wx:if="{{caseData.outcomeNote}}" class="step-main">{{caseData.outcomeNote}}</view>
-        <view class="truth-note">这是这篇翻车日记里最重要的一层：真实后续 Outcome。</view>
+        <view class="truth-note">这是这篇翻车日记里最重要的一层：用户回填的真实后续 Outcome。</view>
       </view>
     </view>
 
