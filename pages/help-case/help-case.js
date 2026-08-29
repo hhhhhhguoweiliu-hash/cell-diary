@@ -5,6 +5,7 @@ const judgmentText={normal:'看起来正常',watch:'建议继续观察',abnormal
 const outcomeText={recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',contamination:'后续确认污染',other:'其他结果',unknown:'仍无法判断'}
 const categoryText={image_review:'看图求助',operation_advice:'操作经验',contamination_state:'污染 / 状态判断',cell_resource_lead:'细胞资源线索'}
 const resourceSuggestionLabels=['有相关培养经验','可以提供来源线索','建议联系正规细胞库','需要先确认检测 / MTA']
+function failureDiaryEligible(caseData){return !!(caseData&&caseData.category!=='cell_resource_lead')}
 
 function friendlyError(err){
   const code=String(err&&err.message||'HELP_CASE_LOAD_FAILED')
@@ -58,7 +59,7 @@ Page({
       const result=await sharedCloud.getHelpCase({helpCaseId:this.data.helpCaseId,shareToken:this.data.shareToken})
       const c=result&&result.case||null
       const responses=(result&&result.responses||[]).map(r=>Object.assign({},r,{judgmentText:judgmentText[r.judgment]||judgmentText.unclear,dateText:r.clientCreatedAt?fmt.formatDateTime(r.clientCreatedAt):''}))
-      const patch={caseData:c?Object.assign({},c,{categoryText:categoryText[c.category]||categoryText.image_review}):null,responses}
+      const patch={caseData:c?Object.assign({},c,{categoryText:categoryText[c.category]||categoryText.image_review,failureDiaryEligible:failureDiaryEligible(c)}):null,responses}
       if(c&&c.category==='cell_resource_lead')patch.suggestionOptions=resourceSuggestionLabels.map(label=>({label,selected:false}))
       this.setData(patch)
       if(c&&c.posterFileID)this.resolvePoster(c.posterFileID);else this.setData({posterUrl:''})
@@ -98,19 +99,23 @@ Page({
   onResolutionInput(e){this.setData({[`resolution.${e.currentTarget.dataset.key}`]:e.detail.value})},
   async resolveCase(){
     if(!this.data.caseData||!this.data.caseData.isOwner)return
-    wx.showModal({title:'把后续结果沉淀下来？',content:'这一步会把“后来怎么样了”与前面的同行判断连起来，成为以后可复用的真实案例，并自动生成一篇翻车日记。',confirmText:'保存结果',success:async res=>{
+    const canMakeDiary=failureDiaryEligible(this.data.caseData)
+    const content=canMakeDiary?'这一步会把“后来怎么样了”与前面的同行判断连起来，成为以后可复用的真实案例，并自动生成一篇翻车日记。':'这一步会把后续结果与前面的资源线索和实际处理连起来，沉淀为可复用案例。'
+    wx.showModal({title:'把后续结果沉淀下来？',content,confirmText:'保存结果',success:async res=>{
       if(!res.confirm)return
       wx.showLoading({title:'正在保存',mask:true})
       try{
         await sharedCloud.resolveHelpCase({helpCaseId:this.data.helpCaseId,outcome:this.data.resolution.outcome,actualAction:this.data.resolution.actualAction,outcomeNote:this.data.resolution.outcomeNote})
         await this.load()
-        wx.showModal({title:'已形成案例',content:'Outcome 已和同行判断、实际处理连起来。现在可以把它整理成一篇可分享的翻车日记。',confirmText:'去看看',cancelText:'稍后',success:r=>{if(r.confirm)this.openFailureDiary()}})
+        if(canMakeDiary){
+          wx.showModal({title:'已形成案例',content:'Outcome 已和同行判断、实际处理连起来。现在可以把它整理成一篇可分享的翻车日记。',confirmText:'去看看',cancelText:'稍后',success:r=>{if(r.confirm)this.openFailureDiary()}})
+        }else wx.showToast({title:'已沉淀为案例',icon:'success'})
       }catch(err){wx.showModal({title:'保存失败',content:friendlyError(err),showCancel:false})}
       finally{wx.hideLoading()}
     }})
   },
   openFailureDiary(){
-    if(!this.data.helpCaseId)return
+    if(!this.data.helpCaseId||!failureDiaryEligible(this.data.caseData))return
     wx.navigateTo({url:`/pages/failure-card/failure-card?id=${encodeURIComponent(this.data.helpCaseId)}&token=${encodeURIComponent(this.data.shareToken||'')}`})
   },
   deleteCase(){
