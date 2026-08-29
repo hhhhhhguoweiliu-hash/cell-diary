@@ -52,8 +52,14 @@ Page({
       const c=result&&result.case||null
       const responses=result&&result.responses||[]
       if(!c)throw new Error('HELP_CASE_NOT_FOUND')
+      if(c.category==='cell_resource_lead'){
+        this.updateShareMenu(false)
+        this.setData({caseData:c,responses,isResolved:false,canReshare:false,error:'细胞资源线索属于联系与来源信息，不进入翻车日记。'})
+        return
+      }
       if(c.status!=='resolved'){
-        this.setData({caseData:c,responses,isResolved:false,error:'这条求助还没有补充 Outcome，暂时不能生成翻车日记。'})
+        this.updateShareMenu(false)
+        this.setData({caseData:c,responses,isResolved:false,canReshare:false,error:'这条求助还没有补充 Outcome，暂时不能生成翻车日记。'})
         return
       }
       const suggestions=[]
@@ -99,7 +105,7 @@ Page({
   },
   async drawShareCard(){
     const c=this.data.caseData
-    if(!c||c.status!=='resolved')return
+    if(!c||c.status!=='resolved'||c.category==='cell_resource_lead')return
     const imagePath=await this.loadImage(this.data.posterUrl)
     const ctx=wx.createCanvasContext('failureCanvas',this)
     ctx.setFillStyle('#F7F4EE');ctx.fillRect(0,0,340,620)
