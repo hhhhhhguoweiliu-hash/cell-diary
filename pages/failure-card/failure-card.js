@@ -36,7 +36,11 @@ Page({
     const helpCaseId=options&&options.id||''
     const shareToken=options&&options.token||historyToken(helpCaseId)
     this.setData({helpCaseId,shareToken,canReshare:!!shareToken})
-    if(typeof wx.showShareMenu==='function')wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})
+    this.updateShareMenu(!!shareToken)
+  },
+  updateShareMenu(enabled){
+    if(enabled&&typeof wx.showShareMenu==='function')wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})
+    else if(!enabled&&typeof wx.hideShareMenu==='function')wx.hideShareMenu()
   },
   onShow(){this.load()},
   async load(){
@@ -61,6 +65,7 @@ Page({
         judgmentSummary:aggregate(responses),
         suggestionSummary:suggestions.slice(0,4).join(' · ')
       })
+      this.updateShareMenu(!!token)
       wx.setNavigationBarTitle({title:`翻车日记 · ${c.context&&c.context.cellName||'实验案例'}`})
       if(c.posterFileID)await this.resolvePoster(c.posterFileID)
       this.drawShareCard()
