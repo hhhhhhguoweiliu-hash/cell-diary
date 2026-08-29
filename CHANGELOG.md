@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-beta - 2026-08-29 · Failure Diary / Outcome Loop
+
+- 新增 `💥 翻车日记`：只有已经补充 Outcome 的 Help Case 才能进入案例库，未解决求助不会被包装成“已验证经验”。
+- 单篇翻车日记按 `发生了什么 → 大家当时怎么判断 → 我后来怎么处理 → 后来怎么样了` 四段式展示，明确 `Peer Judgment ≠ Ground Truth`，最终 Outcome 与实际 Action 单独呈现。
+- Help Case 作者保存“后来怎么样了”后会自动形成翻车案例，并可直接打开可分享故事页；首页与“我的”新增翻车日记入口。
+- 翻车日记支持微信卡片、朋友圈/图片卡和配套文字分享，并继续复用原 Help Case 的单案例访问凭证；不会开放其他 Cell / Record。当前设备缺少原 share token 时禁止生成可能无法访问的对外链接。
+- 本机 Help 历史额外保留 `resolved / resolvedAt / outcome / actualAction / outcomeNote` 用于快速索引；完整事实来源仍是原 Help Case，不复制出第二套业务数据。
+- 新增 `docs/FAILURE_DIARY_V1.md` 与自动化测试，锁定 `Observation → Judgment → Action → Outcome` 语义，并继续明确 Help 分享授权不等于 AI 推理、评估或训练授权。
+- 小程序显示版本与 JSON 备份版本更新为 `1.3.0-beta`；本地 Cell / Record 存储键与 schema v3 均保持不变，普通版本升级不会因本功能迁移或清空旧记录。
+
 ## 1.2.2-beta - 2026-08-27 · Release Integration + Data / Privacy Guard
 
 - PR #14 已合并到 `main`，整合 Codex 尚未进入主线的 v1.2 小程序工作与最终显微图片质量选择流程。
