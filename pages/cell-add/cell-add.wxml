@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="intro"><view class="eyebrow">显微日记 · v1.2</view><view class="title">建立一皿细胞</view><view class="muted">先建立这一批细胞，后续换液、传代和观察都会沿同一条时间线继续记录。</view></view>
+  <view class="intro"><view class="eyebrow">显微日记 · v1.3</view><view class="title">建立一皿细胞</view><view class="muted">先建立这一批细胞，后续换液、传代和观察都会沿同一条时间线继续记录。</view></view>
 
   <view wx:if="{{fromShare}}" class="card"><view class="section-title">🌱 从别人的日记开始</view><view class="small muted">已经替你填好了细胞名称。这里只是借用了“养同一种细胞”这个起点；培养条件、代次和实验分组仍然由你自己确认。</view></view>
 
