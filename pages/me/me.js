@@ -22,6 +22,7 @@ Page({
   },
   editProfile(){wx.navigateTo({url:'/pages/settings/settings?account=1'})},
   openSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
+  openFailureDiary(){wx.navigateTo({url:'/pages/failure-diary/failure-diary'})},
   openPrivacy(){
     if(typeof wx.openPrivacyContract==='function')wx.openPrivacyContract({fail:()=>wx.showToast({title:'请在小程序后台配置隐私指引',icon:'none'})})
     else wx.showToast({title:'请在微信中查看隐私保护指引',icon:'none'})
