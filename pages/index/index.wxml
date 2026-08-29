@@ -1,7 +1,7 @@
 <view class="container">
   <view class="hero">
     <view>
-      <view class="eyebrow">MICRO DIARY · v1.2</view>
+      <view class="eyebrow">MICRO DIARY · v1.3</view>
       <view class="title">显微日记</view>
       <view class="subtitle">{{todayLabel}} · 把你的细胞养成一篇日记</view>
     </view>
@@ -21,6 +21,11 @@
   <view class="card lab-entry" bindtap="goLabs">
     <view class="lab-entry-top"><view><view class="section-title">🧪 课题组记忆</view><view class="lab-entry-title">回答一次，整个组以后都能用</view></view><view class="lab-entry-arrow">→</view></view>
     <view class="small muted lab-entry-copy">组员从真实 Cell 发起「帮我看看」，师兄师姐的判断、建议和后续结果会沉淀成组内可复用案例，而不是消失在微信群里。</view>
+  </view>
+
+  <view class="card failure-entry" bindtap="goFailureDiary">
+    <view class="failure-entry-top"><view><view class="section-title">💥 翻车日记</view><view class="failure-entry-title">翻过一次车，下次就不是从零开始</view></view><view class="failure-entry-arrow">→</view></view>
+    <view class="small muted failure-entry-copy">异常记录 → 同行判断 → 实际处理 → 最终 Outcome。只有补过“后来怎么样了”的真实问题，才会形成一篇翻车日记。</view>
   </view>
 
   <!-- AI features are intentionally disabled in the mini-program release.
