@@ -1,4 +1,5 @@
 const sharedCloud=require('../../utils/shared-cloud')
+const helpHistory=require('../../utils/help-history')
 
 const outcomeText={
   recovered:'恢复正常',improved:'有所改善',unchanged:'没有明显变化',worse:'更严重了',
@@ -21,14 +22,20 @@ function aggregate(responses){
   ;(responses||[]).forEach(r=>{if(counts[r.judgment]!==undefined)counts[r.judgment]++})
   return Object.keys(counts).filter(k=>counts[k]>0).map(k=>`${counts[k]} 人${judgmentText[k]}`).join(' · ')||'当时还没有同行判断'
 }
+function historyToken(helpCaseId){
+  const item=helpHistory.list().find(x=>x&&x.helpCaseId===helpCaseId)
+  return item&&item.shareToken||''
+}
 
 Page({
   data:{
     helpCaseId:'',shareToken:'',caseData:null,responses:[],posterUrl:'',tempFile:'',loading:false,error:'',
-    outcomeLabel:'',judgmentSummary:'',suggestionSummary:'',isResolved:false
+    outcomeLabel:'',judgmentSummary:'',suggestionSummary:'',isResolved:false,canReshare:false
   },
   onLoad(options){
-    this.setData({helpCaseId:options&&options.id||'',shareToken:options&&options.token||''})
+    const helpCaseId=options&&options.id||''
+    const shareToken=options&&options.token||historyToken(helpCaseId)
+    this.setData({helpCaseId,shareToken,canReshare:!!shareToken})
     if(typeof wx.showShareMenu==='function')wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})
   },
   onShow(){this.load()},
@@ -47,8 +54,9 @@ Page({
       }
       const suggestions=[]
       responses.forEach(r=>(r.suggestions||[]).forEach(x=>{if(x&&!suggestions.includes(x))suggestions.push(x)}))
+      const token=this.data.shareToken||historyToken(this.data.helpCaseId)
       this.setData({
-        caseData:c,responses,isResolved:true,
+        caseData:c,responses,isResolved:true,shareToken:token,canReshare:!!token,
         outcomeLabel:outcomeText[c.outcome]||'已补充结果',
         judgmentSummary:aggregate(responses),
         suggestionSummary:suggestions.slice(0,4).join(' · ')
@@ -137,10 +145,12 @@ Page({
   sharePath(){return `/pages/failure-card/failure-card?id=${encodeURIComponent(this.data.helpCaseId)}&token=${encodeURIComponent(this.data.shareToken)}`},
   onShareAppMessage(){
     const c=this.data.caseData||{};const cell=c.context&&c.context.cellName||'这批细胞'
+    if(!this.data.canReshare)return {title:`${cell} · 翻车日记`,path:'/pages/index/index'}
     return {title:`${cell} 后来怎么样了｜翻车日记`,path:this.sharePath(),imageUrl:this.data.tempFile||this.data.posterUrl||''}
   },
   onShareTimeline(){
     const c=this.data.caseData||{};const cell=c.context&&c.context.cellName||'这批细胞'
+    if(!this.data.canReshare)return {title:`${cell} · 翻车日记`}
     const path=this.sharePath();return {title:`${cell} 后来怎么样了｜翻车日记`,query:path.split('?')[1]||'',imageUrl:this.data.tempFile||this.data.posterUrl||''}
   }
 })
