@@ -25,6 +25,20 @@
 - 原因：当前 CloudBase 套餐/HTTP Gateway 跨域条件受限，不是源码构建故障。
 - 状态：PARKED
 
+## 工程决定
+
+### DEC-ENG-001 — 微信小程序源码根固定为 `miniprogram/`
+- 决定：微信小程序前端运行源码永久以 `miniprogram/` 为唯一源码根，`project.config.json` 保持 `"miniprogramRoot": "miniprogram/"`。
+- 不允许：把 `pages/`、`utils/`、`app.*` 重新迁回仓库根目录作为小程序主线源码；删除 `miniprogramRoot`；把 `/miniprogram` 写入小程序运行时页面路由。
+- 路由规则：仓库物理路径是 `miniprogram/pages/...`，运行时路由仍是 `/pages/...`。
+- 云函数规则：`cloudfunctions/` 继续位于仓库根目录，不迁入 `miniprogram/`。
+- DevTools 规则：微信开发者工具打开仓库根目录，让 `project.config.json` 决定源码根，不单独导入 `miniprogram/`。
+- 原因：曾发生仓库根内容被整体计入微信上传包，导致 `source size 13148KB exceed max limit 2MB`；单纯依赖 `packOptions.ignore` 不足够稳定。
+- 验证：隔离后源码约 `369743 bytes / 361.1 KiB`；2026-08-31 用户已实际完成微信预览和核心功能冒烟测试。
+- 数据影响：这是工程目录调整，不改变 AppID、Storage Key、Cell/Record schema、CloudBase、Help/Lab/Outcome 或隐私授权边界。
+- 依据：`docs/MINIPROGRAM_SOURCE_LAYOUT.md`，修复 commit `c524a01d719213a336f89ff554f27d750f4bd118`。
+- 状态：ACTIVE
+
 ## AI 协作决定
 
 ### DEC-AI-001 — GitHub 是共享长期记忆
