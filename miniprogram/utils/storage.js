@@ -95,6 +95,14 @@ function addObservation(cellId, form) {
   return record
 }
 
+function updateRecordTime(id,value){
+  const record=getRecord(id);if(!record)throw new Error('RECORD_NOT_FOUND')
+  const createdAt=resolveObservationTime(value,Date.now())
+  const updated=updateRecord(id,{createdAt})
+  refreshCellSnapshot(record.cellId)
+  return updated
+}
+
 function refreshCellSnapshot(cellId) {
   const records=getRecords(cellId).sort((a,b)=>b.createdAt-a.createdAt); const latest=records[0]
   if(!latest) return updateCell(cellId,{lastConfluence:null,lastScore:'',lastRecordAt:0})
@@ -131,4 +139,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); if(cloudSync.hasConsent())setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
