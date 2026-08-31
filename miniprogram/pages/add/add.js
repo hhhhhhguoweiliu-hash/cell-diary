@@ -14,6 +14,16 @@ function uniqueRecordDays(records){return new Set((records||[]).map(r=>fmt.forma
 function milestoneKey(cellId,type){return `cell_diary_share_prompt_v1_${cellId}_${type}`}
 function buildOperationOptions(selected){const set=new Set(selected||[]);return operationLabels.map(label=>({label,selected:set.has(label)}))}
 function wellSelectionText(wells){return wells&&wells.length?`已选 ${wells.length} 个：${wells.join('、')}`:'尚未选择孔位'}
+function pad2(value){return String(value).padStart(2,'0')}
+function inputDate(timestamp){const d=new Date(timestamp);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`}
+function inputTime(timestamp){const d=new Date(timestamp);return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
+function observationTime(date,time){
+  const dateMatch=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const timeMatch=String(time||'').match(/^(\d{2}):(\d{2})$/)
+  if(!dateMatch||!timeMatch)return NaN
+  const d=new Date(Number(dateMatch[1]),Number(dateMatch[2])-1,Number(dateMatch[3]),Number(timeMatch[1]),Number(timeMatch[2]),0,0)
+  return d.getTime()
+}
 function buildWellGrid(format,selected){
   const set=new Set(selected||[]),rows=[]
   recordOperations.buildWellLabels(format).forEach(label=>{
@@ -27,7 +37,7 @@ function buildWellGrid(format,selected){
 
 Page({
   data:{
-    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,
+    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',
     conditions:['常氧','缺氧','低血清','无血清','其他'],
     groupPresets:['正常对照','阴性对照','阳性对照','处理组'],
     morphologies:['正常','铺路石样','梭形','圆缩','极化明显','碎片增多','状态不均一','其他'],
@@ -37,7 +47,7 @@ Page({
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     recordTags:[{label:'处理前',selected:false},{label:'处理后',selected:false},{label:'对照',selected:false},{label:'复测',selected:false},{label:'关键节点',selected:false}],
-    form:{passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
+    form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
@@ -47,7 +57,9 @@ Page({
     const inheritedCondition=(latest&&latest.condition)||cell.condition||''
     const customConditionVisible=inheritedCondition==='其他'||(inheritedCondition&&!this.data.conditions.includes(inheritedCondition))
     const inheritedPlateFormat=plateFormats.includes(cell.vessel)?cell.vessel:''
+    const now=Date.now()
     const inherited={
+      recordDate:inputDate(now),recordTime:inputTime(now),
       passage:(latest&&latest.passage)||cell.passage||'',
       condition:inheritedCondition==='其他'?'':inheritedCondition,
       experimentGroup:(latest&&latest.experimentGroup)||cell.experimentGroup||'',
@@ -60,7 +72,7 @@ Page({
       operations:['无操作'],operation:'无操作',
       plating:{plateId:'',plateFormat:inheritedPlateFormat,customPlateFormat:'',wells:[],seedingDensity:'',volume:''}
     }
-    this.setData({cellId:cell.id,cell,latestRecord,customConditionVisible,customPlateFormatVisible:inheritedPlateFormat==='其他',wellGrid:buildWellGrid(inheritedPlateFormat,[]),form:Object.assign({},this.data.form,inherited)})
+    this.setData({cellId:cell.id,cell,latestRecord,today:inputDate(now),customConditionVisible,customPlateFormatVisible:inheritedPlateFormat==='其他',wellGrid:buildWellGrid(inheritedPlateFormat,[]),form:Object.assign({},this.data.form,inherited)})
   },
   onInput(e){
     const key=e.currentTarget.dataset.key,patch={[`form.${key}`]:e.detail.value}
@@ -68,6 +80,9 @@ Page({
     this.setData(patch)
   },
   onSwitch(e){this.setData({[`form.${e.currentTarget.dataset.key}`]:e.detail.value})},
+  onRecordDateChange(e){this.setData({'form.recordDate':e.detail.value})},
+  onRecordTimeChange(e){this.setData({'form.recordTime':e.detail.value})},
+  setRecordTimeNow(){const now=Date.now();this.setData({today:inputDate(now),'form.recordDate':inputDate(now),'form.recordTime':inputTime(now)});wx.showToast({title:'已设为现在',icon:'none'})},
   onCustomConditionInput(e){this.setData({'form.condition':e.detail.value})},
   onConditionChange(e){
     const selected=this.data.conditions[e.detail.value]
@@ -166,7 +181,7 @@ Page({
     const dayCount=uniqueRecordDays(records)
     let prompt=null
     if(form.score==='bad'||form.contamination||form.detachment){
-      prompt={mode:'help',title:'要不要找人看看？',content:'这条记录里有异常或需要关注的状态。可以自动带上前后显微图和今天的操作，发给同门或实验室群一起看看。'}
+      prompt={mode:'help',title:'要不要找人看看？',content:'这条记录里有异常或需要关注的状态。可以自动带上前后显微图和这次的操作，发给同门或实验室群一起看看。'}
     }else if(recordOperations.hasOperation(form,'传代')){
       prompt={mode:'growth',title:'这一代告一段落了',content:'传代是一个很自然的阶段节点。要不要把这一阶段整理成成长日记，留档或分享给别人？'}
     }else if(dayCount>=7&&!wx.getStorageSync(milestoneKey(this.data.cellId,'day7'))){
@@ -191,6 +206,10 @@ Page({
   save(){
     try{
       const form=clone(this.data.form)
+      const recordedAt=observationTime(form.recordDate,form.recordTime)
+      if(!Number.isFinite(recordedAt)){wx.showToast({title:'请选择有效记录时间',icon:'none'});return}
+      if(recordedAt>Date.now()){wx.showToast({title:'记录时间不能晚于现在',icon:'none'});return}
+      form.recordedAt=recordedAt
       form.ai=null
       form.operations=recordOperations.normalizeOperations(form)
       form.operation=form.operations[0]
@@ -198,8 +217,11 @@ Page({
       if(recordOperations.hasOperation(form,'铺板')&&!String(form.plating&&form.plating.plateFormat||'').trim()){wx.showToast({title:'请选择孔板规格',icon:'none'});return}
       if(recordOperations.hasOperation(form,'铺板')&&form.plating.plateFormat==='其他'&&!String(form.plating.customPlateFormat||'').trim()){wx.showToast({title:'请填写孔板规格',icon:'none'});return}
       storage.addObservation(this.data.cellId,form)
-      wx.showToast({title:'今日状态已记录',icon:'success'})
+      wx.showToast({title:'记录已保存',icon:'success'})
       setTimeout(()=>this.finishAfterSave(form),320)
-    }catch(err){wx.showToast({title:'保存失败',icon:'none'})}
+    }catch(err){
+      const message=String(err&&err.message||'')
+      wx.showToast({title:message==='RECORD_TIME_IN_FUTURE'?'记录时间不能晚于现在':'保存失败',icon:'none'})
+    }
   }
 })
