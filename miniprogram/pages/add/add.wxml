@@ -1,13 +1,18 @@
 <view class="container" wx:if="{{cell}}">
-  <view class="head"><view class="eyebrow">QUICK LOG · v1.2</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 今天只记录发生变化的部分</view></view>
+  <view class="head"><view class="eyebrow">QUICK LOG · v1.3</view><view class="title">{{cell.alias || cell.name}}</view><view class="muted">{{cell.name}} · P{{form.passage || '-'}} · 只记录这次发生变化的部分</view></view>
 
   <view wx:if="{{latestRecord}}" class="last-card card"><view class="last-copy"><view class="small muted">已自动沿用上次基础信息 · {{latestRecord.dateText}}</view><view class="last-summary">上次：汇合 {{latestRecord.confluence}}% · {{latestRecord.morphology||'未记形态'}} · {{latestRecord.scoreText}}</view></view><button class="reuse-btn" bindtap="reuseLast">重新沿用</button></view>
+
+  <view class="card form-card">
+    <view class="label-row"><view><view class="section-title">记录时间</view><view class="small muted">默认现在；补录历史观察时可以改成真实发生的日期和时间。</view></view><view class="clear-reminder" bindtap="setRecordTimeNow">设为现在</view></view>
+    <view class="grid2 next-grid"><view class="field"><picker mode="date" value="{{form.recordDate}}" end="{{today}}" bindchange="onRecordDateChange"><view class="picker-value">{{form.recordDate||'选择日期'}}</view></picker></view><view class="field"><picker mode="time" value="{{form.recordTime}}" bindchange="onRecordTimeChange"><view class="picker-value">{{form.recordTime||'选择时间'}}</view></picker></view></view>
+  </view>
 
   <view class="card form-card">
     <view class="grid2 grid-basic"><view class="field"><view class="label">代次</view><input class="input" type="number" value="{{form.passage}}" data-key="passage" bindinput="onInput" /></view><view class="field"><view class="label">培养条件</view><picker mode="selector" range="{{conditions}}" bindchange="onConditionChange"><view class="picker-value">{{customConditionVisible?'其他 / 自定义':(form.condition || '请选择')}}</view></picker></view></view>
     <view wx:if="{{customConditionVisible}}" class="field"><view class="label">自定义培养条件</view><input class="input" placeholder="直接输入你的条件，例如 1% O₂、低血清、特定药物处理" value="{{form.condition}}" bindinput="onCustomConditionInput" /></view>
     <view class="field"><view class="label-row"><view class="label">汇合度</view><view class="confluence">{{form.confluence}}%</view></view><slider min="0" max="100" step="5" value="{{form.confluence}}" activeColor="#245C45" block-color="#245C45" bindchange="onConfluenceChange" /></view>
-    <view class="field operation-field"><view class="label-row"><view class="label">今天做了什么</view><view class="small muted">可多选 · 按发生顺序点击</view></view><view class="operation-chips"><view wx:for="{{operationOptions}}" wx:key="label" class="op-chip {{item.selected?'selected':''}}" data-value="{{item.label}}" bindtap="selectOperation">{{item.label}}</view></view><view class="operation-summary">已选顺序：{{operationSummary}}</view></view>
+    <view class="field operation-field"><view class="label-row"><view class="label">这次做了什么</view><view class="small muted">可多选 · 按发生顺序点击</view></view><view class="operation-chips"><view wx:for="{{operationOptions}}" wx:key="label" class="op-chip {{item.selected?'selected':''}}" data-value="{{item.label}}" bindtap="selectOperation">{{item.label}}</view></view><view class="operation-summary">已选顺序：{{operationSummary}}</view></view>
     <view class="field"><view class="label">细胞形态</view><picker mode="selector" range="{{morphologies}}" bindchange="onMorphologyChange"><view class="picker-value {{form.morphology?'':'placeholder'}}">{{form.morphology||'请选择'}}</view></picker></view>
     <view class="field"><view class="label">培养基</view><input class="input" placeholder="例如 DMEM/F12 + 10% FBS" value="{{form.medium}}" data-key="medium" bindinput="onInput" /></view>
   </view>
@@ -32,9 +37,9 @@
   <view class="card form-card">
     <view class="label-row"><view><view class="label">显微图片</view><view class="small muted">最多 4 张 · 选择图片时可决定是否使用原图；原图细节更完整，压缩图更省本机空间</view></view></view>
     <view class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="image-wrap"><image class="thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"/><view class="remove" data-index="{{index}}" catchtap="removeImage">×</view></view><view wx:if="{{form.images.length<4}}" class="add-image" bindtap="chooseImage"><view class="plus">＋</view><view>拍照/相册</view></view></view>
-    <view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写今天值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
+    <view class="field note-field"><view class="label">备注</view><textarea class="textarea" maxlength="500" placeholder="只写这次值得记住的变化……" value="{{form.note}}" data-key="note" bindinput="onInput" /></view>
   </view>
 
   <view class="card form-card reminder-card"><view class="label-row"><view class="section-title">安排下一步</view><view class="clear-reminder" bindtap="clearReminder">清除</view></view><view class="small muted reminder-hint">先选事项，再点一个常用日期；也可以精确设置。</view><view class="operation-chips next-action-chips"><view wx:for="{{quickNextActions}}" wx:key="*this" class="op-chip {{form.nextActionType===item?'selected':''}}" data-value="{{item}}" bindtap="selectNextAction">{{item}}</view></view><view class="quick-days"><view wx:for="{{quickDays}}" wx:key="days" class="day-chip" data-days="{{item.days}}" bindtap="setQuickDate">{{item.label}}</view></view><view class="grid2 next-grid"><view class="field"><picker mode="selector" range="{{nextActions}}" bindchange="onNextActionChange"><view class="picker-value {{form.nextActionType?'':'placeholder'}}">{{form.nextActionType||'不设置事项'}}</view></picker></view><view class="field"><picker mode="date" value="{{form.nextActionDate}}" bindchange="onDateChange"><view class="picker-value {{form.nextActionDate?'':'placeholder'}}">{{form.nextActionDate||'选择日期'}}</view></picker></view></view><view wx:if="{{form.nextActionType || form.nextActionDate}}" class="reminder-preview">下一步：{{form.nextActionType||'未选事项'}} · {{form.nextActionDate||'未选日期'}}</view></view>
-  <button class="btn-primary save-btn" bindtap="save">保存今天，继续这批细胞的一生</button><view class="save-hint small muted">下一次打开时会自动沿用基础信息，只需要改发生变化的部分。</view>
+  <button class="btn-primary save-btn" bindtap="save">保存这条记录</button><view class="save-hint small muted">下一次打开时会自动沿用基础信息；如果是补录历史观察，先把上面的记录时间改准确。</view>
 </view>
