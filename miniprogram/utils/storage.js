@@ -58,9 +58,18 @@ function createCell(form) {
   return addCell(cell)
 }
 
+function resolveObservationTime(value,now){
+  if(value===undefined||value===null||value==='')return now
+  const timestamp=Number(value)
+  if(!Number.isFinite(timestamp)||timestamp<=0)throw new Error('INVALID_RECORD_TIME')
+  if(timestamp>now)throw new Error('RECORD_TIME_IN_FUTURE')
+  return timestamp
+}
+
 function addObservation(cellId, form) {
   const cell=getCell(cellId); if(!cell) throw new Error('CELL_NOT_FOUND')
   const now=Date.now()
+  const recordedAt=resolveObservationTime(form.recordedAt,now)
   const images=Array.isArray(form.images)?form.images:[]
   const ai=form.ai&&typeof form.ai==='object'?JSON.parse(JSON.stringify(form.ai)):null
   const operations=recordOperations.normalizeOperations(form)
@@ -72,14 +81,17 @@ function addObservation(cellId, form) {
     operation:operations[0]||recordOperations.NO_OPERATION, operations, plating,
     score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
     images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0,cloudVariant:''})), note:(form.note||'').trim(), ai,
-    nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:now, updatedAt:now
+    nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:recordedAt, enteredAt:now, updatedAt:now
   }
   addRecord(record)
-  updateCell(cellId,{
-    passage:record.passage, condition:record.condition, medium:record.medium, experimentGroup:record.experimentGroup||cell.experimentGroup||'', lastConfluence:record.confluence,
-    lastScore:record.score, lastRecordAt:now,
-    nextActionType:record.nextActionType || cell.nextActionType || '', nextActionDate:record.nextActionDate || cell.nextActionDate || ''
-  })
+  const latest=getRecords(cellId).sort((a,b)=>b.createdAt-a.createdAt)[0]||null
+  if(latest&&latest.id===record.id){
+    updateCell(cellId,{
+      passage:record.passage, condition:record.condition, medium:record.medium, experimentGroup:record.experimentGroup||cell.experimentGroup||'', lastConfluence:record.confluence,
+      lastScore:record.score, lastRecordAt:recordedAt,
+      nextActionType:record.nextActionType || cell.nextActionType || '', nextActionDate:record.nextActionDate || cell.nextActionDate || ''
+    })
+  }
   return record
 }
 
