@@ -8,7 +8,7 @@
 - 仓库：`hhhhhhguoweiliu-hash/cell-diary`
 - 主线：`main`
 - 当前发行优先级：微信小程序
-- 当前总体状态：小程序已接近首轮发行验证；Web 与 iOS 已有基础但不作为当前发行阻塞项。
+- 当前总体状态：小程序已完成当前版本核心链路真机冒烟；Web 与 iOS 已有基础但不作为当前发行阻塞项。
 
 ## 已确认主线状态
 
@@ -17,13 +17,14 @@
 - Lab Knowledge V1：已进入 `main`。
 - 多操作/铺板记录：已进入 `main`。
 - 显微图片原图/压缩图自主选择：已进入 `main`，用户已实际体验通过。
-- 微信上传包源码根：已固定为 `miniprogram/`；本地测得 `369743` bytes（`361.1 KiB`），仓库根的 `marketing/` 不再进入小程序源码包。
+- 微信上传包源码根：已固定为 `miniprogram/`；`project.config.json` 使用 `miniprogramRoot`；本地测得 `369743` bytes（`361.1 KiB`），仓库根的 `marketing/`、Web、iOS、docs 等不再进入小程序源码包。
+- 2026-08-31：用户已在微信开发者工具中真实预览成功，并完成日记、课题组、我的、账号资料、找人看看、翻车日记分享等核心链路冒烟测试；`13148KB > 2MB` 问题可视为已关闭。
 - Mini Program CI：既有基线记录为通过。
 - Web：Next.js P0 已进入主线，正式站点已有基础；真实统一登录/生产数据链路未完全接通。
 - iOS：SwiftUI 基础工程、Simulator Build、Unit Tests 已有成功记录；不是当前优先线。
 - Web 扫码登录 PR #13：冻结，不合并，除非用户明确恢复。
 
-详见 `docs/AUTONOMOUS_BUILD_STATUS.md`。
+详见 `docs/AUTONOMOUS_BUILD_STATUS.md` 与 `docs/MINIPROGRAM_SOURCE_LAYOUT.md`。
 
 ## 当前 AI 协作状态
 
@@ -57,10 +58,11 @@
 
 ## 最近 checkpoint
 
-- 2026-08-31：完成微信小程序上传源码根隔离，代码 commit `c524a01d719213a336f89ff554f27d750f4bd118`；发行守卫、相关兼容性测试、云契约与语法检查全部通过。
-- 真实微信预览/上传尚未触发，因为会向微信发送源码；发布前需要用户明确确认后执行。
+- 2026-08-31：微信小程序源码根隔离已完成并获得真实 DevTools 预览验证。结构：仓库根打开项目，`miniprogram/` 为小程序源码根，`cloudfunctions/` 保持根目录；内部页面路由仍为 `/pages/...`。
+- 2026-08-31：用户完成当前小程序核心功能冒烟，确认源码目录迁移未破坏主要功能链。
+- 关键修复 commit：`c524a01d719213a336f89ff554f27d750f4bd118`；完整长期约束见 `docs/MINIPROGRAM_SOURCE_LAYOUT.md`。
 - AI 协作层由 ChatGPT PM 初始化并直接写入 `main`。各文件由独立文档 commit 创建；具体 SHA 可从 git log 查看。
 
 ## 下一轮 Codex 启动动作
 
-读取根目录 `AGENTS.md`，然后读取 `.ai/` 全部控制文件与 `docs/AUTONOMOUS_BUILD_STATUS.md`，确认 git status 后执行 Night Shift。
+读取根目录 `AGENTS.md`，然后读取 `.ai/` 全部控制文件、`docs/AUTONOMOUS_BUILD_STATUS.md` 与 `docs/MINIPROGRAM_SOURCE_LAYOUT.md`，确认 git status 后执行 Night Shift。
