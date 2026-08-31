@@ -1,5 +1,14 @@
 <view class="container" wx:if="{{record}}">
-  <view class="detail-head"><view><view class="cell-name">{{cell.alias || record.cellName}}</view><view class="muted small">{{record.createdAtText}}</view></view><view class="head-badges"><view wx:if="{{record.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{record.score}}">{{record.scoreText}}</view></view></view>
+  <view class="detail-head"><view><view class="cell-name">{{cell.alias || record.cellName}}</view><view class="muted small">{{record.createdAtText}} · <text class="time-edit-link" bindtap="toggleRecordTimeEdit">{{timeEditOpen?'取消修改':'修改时间'}}</text></view><view wx:if="{{record.enteredAtText}}" class="muted tiny">实际录入：{{record.enteredAtText}}</view></view><view class="head-badges"><view wx:if="{{record.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{record.score}}">{{record.scoreText}}</view></view></view>
+  <view wx:if="{{timeEditOpen}}" class="card section time-edit-card">
+    <view class="section-title">修改记录时间</view>
+    <view class="small muted time-edit-hint">这里表示实验实际发生时间。修改后会自动重排时间线；录入时间不会改变。</view>
+    <view class="time-picker-grid">
+      <picker mode="date" value="{{recordDate}}" end="{{maxRecordDate}}" bindchange="onRecordDateChange"><view class="time-picker-value">{{recordDate}}</view></picker>
+      <picker mode="time" value="{{recordTime}}" bindchange="onRecordTimeChange"><view class="time-picker-value">{{recordTime}}</view></picker>
+    </view>
+    <button class="time-save-btn" bindtap="saveRecordTime">保存记录时间</button>
+  </view>
   <view class="card overview">
     <view class="stat"><view class="v">P{{record.passage||'-'}}</view><view class="k">代次</view></view>
     <view class="stat"><view class="v">{{record.confluence}}%</view><view class="k">汇合度</view></view>
@@ -12,7 +21,7 @@
     <view wx:if="{{!record.experimentGroup && !record.tags.length}}" class="small muted empty-mark">这条记录还没有实验标签，可先标记为关键记录。</view>
     <button class="key-toggle {{record.isKey?'active':''}}" bindtap="toggleKey">{{record.isKey?'★ 已标记关键记录':'☆ 标记为关键记录'}}</button>
   </view>
-  <view class="card section"><view class="section-title">今天发生了什么</view>
+  <view class="card section"><view class="section-title">这次发生了什么</view>
     <view class="row"><text>细胞形态</text><text>{{record.morphology||'未记录'}}</text></view>
     <view class="row"><text>培养基</text><text>{{record.medium||'未记录'}}</text></view>
     <view class="row"><text>本次操作</text><text>{{record.operationText}}</text></view>

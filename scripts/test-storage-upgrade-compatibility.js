@@ -95,5 +95,23 @@ assert.equal(currentCell.lastConfluence,80,'backdating must not overwrite the cu
 assert.equal(currentCell.passage,'21','backdating must not rewind the current passage snapshot')
 assert.throws(()=>storage.addObservation(cell.id,{recordedAt:Date.now()+60000,operation:'无操作'}),/RECORD_TIME_IN_FUTURE/,'future observation timestamps must be rejected')
 
+// 9) Editing a saved record time must reorder the timeline and recompute the current Cell snapshot without changing entry provenance.
+const originalEnteredAt=older.enteredAt
+const promotedAt=now-30*60*1000
+const promoted=storage.updateRecordTime(older.id,promotedAt)
+assert.equal(promoted.createdAt,promotedAt,'editing a saved record must update its experimental timestamp')
+assert.equal(promoted.enteredAt,originalEnteredAt,'editing experimental time must preserve actual entry time')
+assert.equal(storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)[0].id,older.id,'edited record must move to its new timeline position')
+let editedCell=storage.getCell(cell.id)
+assert.equal(editedCell.lastRecordAt,promotedAt,'Cell snapshot must follow the new latest record after editing time')
+assert.equal(editedCell.lastConfluence,45,'Cell snapshot must recompute from the new latest record')
+assert.equal(editedCell.passage,'20','Cell passage snapshot must recompute from the new latest record')
+storage.updateRecordTime(older.id,olderAt)
+editedCell=storage.getCell(cell.id)
+assert.equal(editedCell.lastRecordAt,latestAt,'moving the record back must restore the true latest snapshot')
+assert.equal(editedCell.lastConfluence,80,'moving the record back must restore the previous current state')
+assert.equal(editedCell.passage,'21','moving the record back must restore the latest passage')
+assert.throws(()=>storage.updateRecordTime(older.id,Date.now()+60000),/RECORD_TIME_IN_FUTURE/,'editing a saved record into the future must be rejected')
+
 global.setTimeout=realSetTimeout
-console.log('[OK] storage compatibility: v2 retention, v1 migration, old operations/images, backup restore, editable observation time')
+console.log('[OK] storage compatibility: v2 retention, v1 migration, old operations/images, backup restore, editable observation time and saved-time reordering')

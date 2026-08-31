@@ -14,6 +14,17 @@ function formatBytes(bytes){
   if(n<1024*1024)return `${(n/1024).toFixed(1)} KB`
   return `${(n/1024/1024).toFixed(1)} MB`
 }
+function pad2(value){return String(value).padStart(2,'0')}
+function datePart(timestamp){const d=new Date(Number(timestamp)||Date.now());return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`}
+function timePart(timestamp){const d=new Date(Number(timestamp)||Date.now());return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
+function timestampFromParts(date,time){
+  const dm=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/),tm=String(time||'').match(/^(\d{2}):(\d{2})$/)
+  if(!dm||!tm)return NaN
+  const y=Number(dm[1]),m=Number(dm[2]),day=Number(dm[3]),h=Number(tm[1]),minute=Number(tm[2])
+  const d=new Date(y,m-1,day,h,minute,0,0)
+  if(d.getFullYear()!==y||d.getMonth()!==m-1||d.getDate()!==day||d.getHours()!==h||d.getMinutes()!==minute)return NaN
+  return d.getTime()
+}
 function flattenPrediction(prediction){
   prediction=prediction||{}
   if(!prediction.observation)return prediction
@@ -61,7 +72,7 @@ function buildAIObservations(ai){
 }
 
 Page({
-  data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[],cloudImageBusy:-1},
+  data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[],cloudImageBusy:-1,timeEditOpen:false,recordDate:'',recordTime:'',maxRecordDate:''},
   onLoad(options){this.setData({id:options.id||''});this.load()},
   load(){
     const r=storage.getRecord(this.data.id)
@@ -74,7 +85,27 @@ Page({
     const aiObservations=buildAIObservations(r.ai)
     const plating=recordOperations.normalizePlating(r)
     const hasPlatingDetails=!!(plating.plateId||plating.plateFormat||plating.wells.length||plating.seedingDensity||plating.volume)
-    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails}),cell,imageItems,aiObservations})
+    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),enteredAtText:r.enteredAt?fmt.formatDateTime(r.enteredAt):'',scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails}),cell,imageItems,aiObservations,recordDate:datePart(r.createdAt),recordTime:timePart(r.createdAt),maxRecordDate:datePart(Date.now())})
+  },
+  toggleRecordTimeEdit(){
+    if(!this.data.record)return
+    const open=!this.data.timeEditOpen
+    this.setData({timeEditOpen:open,recordDate:datePart(this.data.record.createdAt),recordTime:timePart(this.data.record.createdAt),maxRecordDate:datePart(Date.now())})
+  },
+  onRecordDateChange(e){this.setData({recordDate:e.detail.value})},
+  onRecordTimeChange(e){this.setData({recordTime:e.detail.value})},
+  saveRecordTime(){
+    const timestamp=timestampFromParts(this.data.recordDate,this.data.recordTime)
+    if(!Number.isFinite(timestamp)){wx.showToast({title:'请选择有效时间',icon:'none'});return}
+    try{
+      storage.updateRecordTime(this.data.id,timestamp)
+      this.setData({timeEditOpen:false})
+      this.load()
+      wx.showToast({title:'记录时间已更新',icon:'success'})
+    }catch(err){
+      const message=String(err&&err.message||'')
+      wx.showToast({title:message==='RECORD_TIME_IN_FUTURE'?'记录时间不能在未来':'修改时间失败',icon:'none'})
+    }
   },
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.imageItems.map(x=>x.src)})},
   toggleFavorite(e){
