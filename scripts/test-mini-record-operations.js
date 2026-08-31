@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict')
-const operations=require('../utils/record-operations')
+const path=require('node:path')
+const mini=(...parts)=>path.join(__dirname,'..','miniprogram',...parts)
+const operations=require(mini('utils','record-operations'))
 
 assert.deepEqual(operations.normalizeOperations({operation:'传代'}),['传代'])
 assert.deepEqual(operations.normalizeOperations({operations:['无操作','传代','铺板','传代']}),['传代','铺板'])
@@ -29,7 +31,7 @@ global.wx={
 global.getApp=()=>({globalData:{cloudAvailable:false}})
 const nativeSetTimeout=global.setTimeout
 global.setTimeout=()=>0
-const storage=require('../utils/storage')
+const storage=require(mini('utils','storage'))
 const cell=storage.createCell({name:'ARPE-19',passage:'18',vessel:'6孔板',condition:'常氧',experimentGroup:'正常对照'})
 const record=storage.addObservation(cell.id,{
   passage:'19',condition:'常氧',experimentGroup:'正常对照',confluence:70,morphology:'正常',medium:'DMEM/F12',
@@ -47,7 +49,7 @@ assert.equal((memory.get('cell_diary_sync_pending_v2')||[]).some(item=>item.enti
 
 let addPageDefinition=null
 global.Page=definition=>{addPageDefinition=definition}
-require('../pages/add/add')
+require(mini('pages','add','add'))
 function setPath(target,path,value){
   const parts=path.split('.');let current=target
   parts.slice(0,-1).forEach(part=>{if(!current[part]||typeof current[part]!=='object')current[part]={};current=current[part]})

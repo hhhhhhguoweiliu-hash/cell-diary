@@ -1,4 +1,6 @@
 const assert=require('node:assert/strict')
+const path=require('node:path')
+const mini=(...parts)=>path.join(__dirname,'..','miniprogram',...parts)
 
 const store=new Map()
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
@@ -14,9 +16,9 @@ global.wx={
 const realSetTimeout=global.setTimeout
 global.setTimeout=()=>0
 
-const storage=require('../utils/storage')
-const recordOperations=require('../utils/record-operations')
-const templates=require('../utils/templates')
+const storage=require(mini('utils','storage'))
+const recordOperations=require(mini('utils','record-operations'))
+const templates=require(mini('utils','templates'))
 
 function reset(){store.clear()}
 

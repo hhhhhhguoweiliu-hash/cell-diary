@@ -92,6 +92,7 @@ GitHub 代码合并不会自动部署微信云函数。
 |---|---|
 | Mini Program 图片质量选择 | 用户实际体验通过 |
 | Mini Program CI | ✅ WXML/JSON、图片策略、多操作测试、JS syntax |
+| Mini Program 上传源码根 | ✅ `miniprogram/` 独立隔离，并由 CI 检查原始源码小于 2 MiB |
 | PR #14 | ✅ 已合并 `main` |
 | Web Vercel | ✅ 已有 Production / Preview 构建基础 |
 | Web / Network CI | ✅ 既有检查通过 |

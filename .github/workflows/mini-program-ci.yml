@@ -3,15 +3,15 @@ name: Mini Program CI
 on:
   pull_request:
     paths:
-      - "pages/**"
-      - "utils/**"
+      - "miniprogram/pages/**"
+      - "miniprogram/utils/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
-      - "app.js"
-      - "app.json"
+      - "miniprogram/app.js"
+      - "miniprogram/app.json"
       - "project.config.json"
-      - "sitemap.json"
+      - "miniprogram/sitemap.json"
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
@@ -21,15 +21,15 @@ on:
   push:
     branches: [main]
     paths:
-      - "pages/**"
-      - "utils/**"
+      - "miniprogram/pages/**"
+      - "miniprogram/utils/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
-      - "app.js"
-      - "app.json"
+      - "miniprogram/app.js"
+      - "miniprogram/app.json"
       - "project.config.json"
-      - "sitemap.json"
+      - "miniprogram/sitemap.json"
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           while IFS= read -r -d '' file; do
             node --check "$file"
-          done < <(find pages utils -name '*.js' -print0)
+          done < <(find miniprogram/pages miniprogram/utils -name '*.js' -print0)
           node --check cloudfunctions/syncDiary/index.js
           node --check cloudfunctions/accountProfile/index.js
           node --check cloudfunctions/contentCheck/index.js

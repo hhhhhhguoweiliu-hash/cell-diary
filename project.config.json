@@ -1,17 +1,9 @@
 {
   "description": "显微日记 v1.3 - 翻车日记与细胞培养记录微信小程序",
   "cloudfunctionRoot": "cloudfunctions/",
+  "miniprogramRoot": "miniprogram/",
   "packOptions": {
-    "ignore": [
-      {"type": "folder", "value": ".github"},
-      {"type": "folder", "value": "docs"},
-      {"type": "folder", "value": "ios"},
-      {"type": "folder", "value": "marketing"},
-      {"type": "folder", "value": "scripts"},
-      {"type": "folder", "value": "shared"},
-      {"type": "folder", "value": "tools"},
-      {"type": "folder", "value": "web"}
-    ]
+    "ignore": []
   },
   "setting": {
     "bundle": false,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1-beta - 2026-08-31 · Mini Program Package Isolation
+
+- 将微信小程序运行源码收敛到独立的 `miniprogram/`，并通过 `project.config.json` 的 `miniprogramRoot` 明确指定源码根。
+- `marketing/`、`web/`、`docs/`、iOS、脚本和本地工具不再依赖易受开发者工具缓存影响的 `packOptions.ignore`，从目录边界上排除于上传源码。
+- Mini Program CI、预览/上传触发路径和本地发行检查同步适配新目录；发行检查新增 2 MiB 原始源码上限守卫。
+- 本次仅调整工程结构与验证路径，不改变本地数据、图片原图/压缩图选择、手动云上传、Help/Lab 授权或隐私行为。
+
 ## 1.3.0-beta - 2026-08-29 · Failure Diary / Outcome Loop
 
 - 新增 `💥 翻车日记`：只有已经补充 Outcome 的 Help Case 才能进入案例库，未解决求助不会被包装成“已验证经验”。

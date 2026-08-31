@@ -4,14 +4,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'pages/**'
-      - 'utils/**'
+      - 'miniprogram/pages/**'
+      - 'miniprogram/utils/**'
       - 'cloudfunctions/syncDiary/**'
-      - 'app.js'
-      - 'app.json'
-      - 'app.wxss'
+      - 'miniprogram/app.js'
+      - 'miniprogram/app.json'
+      - 'miniprogram/app.wxss'
       - 'project.config.json'
-      - 'sitemap.json'
+      - 'miniprogram/sitemap.json'
       - '.github/scripts/wechat-preview.js'
       - '.github/workflows/wechat-preview.yml'
   workflow_dispatch:
