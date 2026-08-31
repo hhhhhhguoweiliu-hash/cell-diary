@@ -17,6 +17,7 @@
 - Lab Knowledge V1：已进入 `main`。
 - 多操作/铺板记录：已进入 `main`。
 - 显微图片原图/压缩图自主选择：已进入 `main`，用户已实际体验通过。
+- 微信上传包源码根：已固定为 `miniprogram/`；本地测得 `369743` bytes（`361.1 KiB`），仓库根的 `marketing/` 不再进入小程序源码包。
 - Mini Program CI：既有基线记录为通过。
 - Web：Next.js P0 已进入主线，正式站点已有基础；真实统一登录/生产数据链路未完全接通。
 - iOS：SwiftUI 基础工程、Simulator Build、Unit Tests 已有成功记录；不是当前优先线。
@@ -56,7 +57,9 @@
 
 ## 最近 checkpoint
 
-AI 协作层由 ChatGPT PM 初始化并直接写入 `main`。各文件由独立文档 commit 创建；具体 SHA 可从 git log 查看。
+- 2026-08-31：完成微信小程序上传源码根隔离，代码 commit `c524a01d719213a336f89ff554f27d750f4bd118`；发行守卫、相关兼容性测试、云契约与语法检查全部通过。
+- 真实微信预览/上传尚未触发，因为会向微信发送源码；发布前需要用户明确确认后执行。
+- AI 协作层由 ChatGPT PM 初始化并直接写入 `main`。各文件由独立文档 commit 创建；具体 SHA 可从 git log 查看。
 
 ## 下一轮 Codex 启动动作
 
