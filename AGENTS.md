@@ -14,6 +14,7 @@
 6. `.ai/NIGHT_SHIFT.md`
 7. `docs/CODEX_PROJECT_CONTEXT.md`
 8. `docs/AUTONOMOUS_BUILD_STATUS.md`
+9. `docs/MINIPROGRAM_SOURCE_LAYOUT.md`
 
 如果这些文件与代码现实冲突，以“当前代码 + 最近 commit + 用户最新明确指令”为最高优先级，并在 `.ai/STATE.md` 记录冲突。
 
@@ -79,6 +80,16 @@
 - Web/iOS 不得阻塞当前小程序发行；
 - Web 扫码登录 PR #13 当前是冻结线，除非用户明确恢复，不要重新折腾或合并；
 - 已进入 `main` 的功能不要重复实现。
+
+### 微信小程序源码根是长期架构约束
+
+- 小程序前端源码固定在 `miniprogram/`。
+- `project.config.json` 必须保持 `"miniprogramRoot": "miniprogram/"`。
+- 小程序代码从 `miniprogram/pages/**`、`miniprogram/utils/**` 等路径修改，不要把源码搬回仓库根目录。
+- 小程序运行时路由仍写 `/pages/...`，绝不能加 `/miniprogram` 前缀。
+- 云函数仍在根目录 `cloudfunctions/`，不要跟随小程序源码迁移。
+- 微信开发者工具应打开仓库根目录，而不是单独导入 `miniprogram/`。
+- 该结构用于避免曾发生的 `13148KB > 2MB` 上传包回归；完整原因与发行检查见 `docs/MINIPROGRAM_SOURCE_LAYOUT.md`。
 
 ## 8. 会话结束/额度耗尽前检查
 
