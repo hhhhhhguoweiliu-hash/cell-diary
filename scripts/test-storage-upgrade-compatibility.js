@@ -76,5 +76,24 @@ assert.equal(built.schemaVersion,3)
 assert.equal(built.cells[0].futureCellField,'future')
 assert.deepEqual(built.records[0].futureRecordField,{v:1})
 
+// 8) Backdated observations must sort by the user-selected experimental time without rewinding the current Cell snapshot.
+reset()
+const cell=storage.createCell({name:'ARPE-19',passage:'20',condition:'常氧',medium:'DMEM/F12'})
+const now=Date.now()
+const latestAt=now-60*60*1000
+const olderAt=now-24*60*60*1000
+const latest=storage.addObservation(cell.id,{recordedAt:latestAt,passage:'21',condition:'常氧',medium:'DMEM/F12',confluence:80,morphology:'正常',operation:'换液',score:'good'})
+const older=storage.addObservation(cell.id,{recordedAt:olderAt,passage:'20',condition:'常氧',medium:'DMEM/F12',confluence:45,morphology:'圆缩',operation:'观察/拍照',score:'watch'})
+assert.equal(latest.createdAt,latestAt,'selected observation time must become the timeline timestamp')
+assert.equal(older.createdAt,olderAt,'backdated observation time must be preserved')
+assert.ok(older.enteredAt>=older.createdAt,'actual entry time should be retained separately for provenance')
+const sorted=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)
+assert.equal(sorted[0].id,latest.id,'backdated record must appear at its true place in the timeline')
+const currentCell=storage.getCell(cell.id)
+assert.equal(currentCell.lastRecordAt,latestAt,'backdating must not rewind current Cell lastRecordAt')
+assert.equal(currentCell.lastConfluence,80,'backdating must not overwrite the current Cell snapshot with older state')
+assert.equal(currentCell.passage,'21','backdating must not rewind the current passage snapshot')
+assert.throws(()=>storage.addObservation(cell.id,{recordedAt:Date.now()+60000,operation:'无操作'}),/RECORD_TIME_IN_FUTURE/,'future observation timestamps must be rejected')
+
 global.setTimeout=realSetTimeout
-console.log('[OK] storage upgrade compatibility: v2 retention, v1 migration, old operations/images, backup restore, templates')
+console.log('[OK] storage compatibility: v2 retention, v1 migration, old operations/images, backup restore, editable observation time')
