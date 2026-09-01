@@ -167,9 +167,9 @@ Page({
     if(typeof wx.chooseMessageFile!=='function'){
       wx.showModal({title:'当前微信版本暂不支持',content:'请升级微信后再导入 TIFF 文件。',showCancel:false});return
     }
-    wx.chooseMessageFile({count:remain,type:'file',extension:['tif','tiff'],success:async res=>{
-      const files=(res.tempFiles||[]).filter(file=>tiff.isTiffName(file.name||file.path))
-      if(!files.length){wx.showToast({title:'没有选择 TIFF 文件',icon:'none'});return}
+    const handlePickedTiffs=async res=>{
+      const files=(res.tempFiles||[]).filter(file=>tiff.isTiffName(file.name||file.path||file.tempFilePath))
+      if(!files.length){wx.showModal({title:'未找到 TIFF 文件',content:'请选择扩展名为 .tif 或 .tiff 的文件。',showCancel:false});return}
       const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])],failures=[]
       this.setData({tiffBusy:true});wx.showLoading({title:'解析 TIFF',mask:true})
       try{
@@ -202,7 +202,22 @@ Page({
       }
       if(failures.length)wx.showModal({title:'部分 TIFF 未导入',content:failures.slice(0,2).join('\n'),showCancel:false})
       else wx.showToast({title:'TIFF 已生成预览',icon:'success'})
-    },fail:err=>{if(String(err&&err.errMsg||'').indexOf('cancel')<0)wx.showToast({title:'选择 TIFF 失败',icon:'none'})}})
+    }
+    const pick=options=>wx.chooseMessageFile(Object.assign({count:remain},options,{success:handlePickedTiffs}))
+    pick({type:'file',extension:['tif','tiff'],fail:err=>{
+      const msg=String(err&&err.errMsg||'')
+      if(msg.toLowerCase().includes('cancel'))return
+      console.warn('TIFF picker filtered mode failed, retrying without extension filter:',err)
+      pick({type:'all',fail:fallbackErr=>{
+        const fallbackMsg=String(fallbackErr&&fallbackErr.errMsg||'')
+        if(fallbackMsg.toLowerCase().includes('cancel'))return
+        wx.showModal({
+          title:'无法打开文件选择器',
+          content:`微信文件选择失败：${fallbackMsg||msg||'未知错误'}\n\n请先把 TIFF 文件发送到“文件传输助手”或任一微信聊天，再重试。`,
+          showCancel:false
+        })
+      }})
+    }})
   },
   removeSavedFile(filePath){if(filePath&&String(filePath).indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})},
   chooseImage(){
