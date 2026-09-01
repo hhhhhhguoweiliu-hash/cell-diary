@@ -14,11 +14,13 @@ on:
       - "project.config.json"
       - "miniprogram/sitemap.json"
       - "scripts/validate-mini-program.js"
+      - "scripts/audit-privacy-apis.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
+      - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - ".github/workflows/mini-program-ci.yml"
   push:
     branches: [main]
@@ -34,11 +36,13 @@ on:
       - "project.config.json"
       - "miniprogram/sitemap.json"
       - "scripts/validate-mini-program.js"
+      - "scripts/audit-privacy-apis.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
+      - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - ".github/workflows/mini-program-ci.yml"
   workflow_dispatch:
 
@@ -57,6 +61,9 @@ jobs:
 
       - name: Validate mini-program release structure and privacy guards
         run: node scripts/validate-mini-program.js
+
+      - name: Audit WeChat privacy APIs and declarations
+        run: node scripts/audit-privacy-apis.js
 
       - name: Test record operation compatibility
         run: node scripts/test-mini-record-operations.js
