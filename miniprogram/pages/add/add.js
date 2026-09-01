@@ -161,66 +161,28 @@ Page({
     })
     wx.showToast({title:'已沿用上次记录',icon:'none'})
   },
-  chooseTiff(){
+  isDesktopClient(){
+    try{
+      const info=typeof wx.getDeviceInfo==='function'?wx.getDeviceInfo():(typeof wx.getSystemInfoSync==='function'?wx.getSystemInfoSync():{})
+      const platform=String(info&&info.platform||'').toLowerCase()
+      return platform==='windows'||platform==='mac'||platform==='devtools'
+    }catch(err){return false}
+  },
+  chooseImage(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(typeof wx.chooseMessageFile!=='function'){
-      wx.showModal({title:'当前微信版本暂不支持',content:'请升级微信后再导入 TIFF 文件。',showCancel:false});return
+    if(this.isDesktopClient()){
+      this.chooseImageFiles();return
     }
-    const handlePickedTiffs=async res=>{
-      const files=(res.tempFiles||[]).filter(file=>tiff.isTiffName(file.name||file.path||file.tempFilePath))
-      if(!files.length){wx.showModal({title:'未找到 TIFF 文件',content:'请选择扩展名为 .tif 或 .tiff 的文件。',showCancel:false});return}
-      const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])],failures=[]
-      this.setData({tiffBusy:true});wx.showLoading({title:'解析 TIFF',mask:true})
-      try{
-        for(const file of files){
-          if(images.length>=4)break
-          const sourcePath=file.path||file.tempFilePath
-          let originalPath='',previewPath=''
-          try{
-            const decoded=await tiff.decodeFile(sourcePath,file.size)
-            this.setData({tiffCanvasWidth:decoded.previewWidth,tiffCanvasHeight:decoded.previewHeight})
-            await new Promise(resolve=>typeof wx.nextTick==='function'?wx.nextTick(resolve):setTimeout(resolve,30))
-            const tempPreview=await tiff.renderPreview('tiffPreviewCanvas',decoded)
-            originalPath=await this.saveFile(sourcePath)
-            previewPath=await this.saveFile(tempPreview)
-            const name=file.name||`microscopy_${Date.now()}.tif`
-            tiffFiles.push({
-              id:`tiff_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,name,size:Number(file.size||0),originalPath,previewPath,
-              width:decoded.width,height:decoded.height,pageCount:decoded.pageCount,bitsPerSample:decoded.bitsPerSample,
-              compression:decoded.compression,compressionText:decoded.compressionText,samplesPerPixel:decoded.samplesPerPixel
-            })
-            images.push(previewPath)
-          }catch(err){
-            this.removeSavedFile(originalPath);this.removeSavedFile(previewPath)
-            failures.push(`${file.name||'TIFF'}：${tiff.friendlyError(err)}`)
-          }
-        }
-        this.setData({'form.images':images.slice(0,4),'form.tiffFiles':tiffFiles})
-      }finally{
-        wx.hideLoading();this.setData({tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1})
+    wx.showActionSheet({
+      itemList:['拍照 / 从相册选择','从文件导入（JPG/PNG/TIFF）'],
+      success:res=>{
+        if(res.tapIndex===0)this.chooseCameraAlbum()
+        else if(res.tapIndex===1)this.chooseImageFiles()
       }
-      if(failures.length)wx.showModal({title:'部分 TIFF 未导入',content:failures.slice(0,2).join('\n'),showCancel:false})
-      else wx.showToast({title:'TIFF 已生成预览',icon:'success'})
-    }
-    const pick=options=>wx.chooseMessageFile(Object.assign({count:remain},options,{success:handlePickedTiffs}))
-    pick({type:'file',extension:['tif','tiff'],fail:err=>{
-      const msg=String(err&&err.errMsg||'')
-      if(msg.toLowerCase().includes('cancel'))return
-      console.warn('TIFF picker filtered mode failed, retrying without extension filter:',err)
-      pick({type:'all',fail:fallbackErr=>{
-        const fallbackMsg=String(fallbackErr&&fallbackErr.errMsg||'')
-        if(fallbackMsg.toLowerCase().includes('cancel'))return
-        wx.showModal({
-          title:'无法打开文件选择器',
-          content:`微信文件选择失败：${fallbackMsg||msg||'未知错误'}\n\n请先把 TIFF 文件发送到“文件传输助手”或任一微信聊天，再重试。`,
-          showCancel:false
-        })
-      }})
-    }})
+    })
   },
-  removeSavedFile(filePath){if(filePath&&String(filePath).indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})},
-  chooseImage(){
+  chooseCameraAlbum(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
     wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album','camera'],sizeType:['original','compressed'],success:async res=>{
@@ -229,6 +191,69 @@ Page({
       this.setData({'form.images':current.slice(0,4)})
     }})
   },
+  chooseImageFiles(){
+    const remain=4-this.data.form.images.length
+    if(remain<=0)return
+    if(typeof wx.chooseMessageFile!=='function'){
+      wx.showModal({title:'当前微信版本暂不支持',content:'当前客户端无法从文件夹导入显微图片，请升级微信后重试。',showCancel:false});return
+    }
+    const pick=options=>wx.chooseMessageFile(Object.assign({count:remain},options,{success:res=>this.handlePickedImageFiles(res)}))
+    pick({type:'file',extension:['jpg','jpeg','png','tif','tiff'],fail:err=>{
+      const msg=String(err&&err.errMsg||'')
+      if(msg.toLowerCase().includes('cancel'))return
+      console.warn('image file picker filtered mode failed, retrying all files:',err)
+      pick({type:'all',fail:fallbackErr=>{
+        const fallbackMsg=String(fallbackErr&&fallbackErr.errMsg||'')
+        if(fallbackMsg.toLowerCase().includes('cancel'))return
+        wx.showModal({
+          title:'无法打开图片文件',
+          content:`微信文件选择失败：${fallbackMsg||msg||'未知错误'}\n\n如果提示 privacy agreement，请在微信公众平台“用户隐私保护指引”中声明“收集你选中的文件”。`,
+          showCancel:false
+        })
+      }})
+    }})
+  },
+  async handlePickedImageFiles(res){
+    const selected=(res.tempFiles||[]).filter(file=>/\.(jpe?g|png|tiff?)$/i.test(String(file.name||file.path||file.tempFilePath||'')))
+    if(!selected.length){wx.showModal({title:'未找到支持的图片',content:'请选择 JPG、JPEG、PNG、TIF 或 TIFF 文件。',showCancel:false});return}
+    const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])],failures=[]
+    this.setData({tiffBusy:true});wx.showLoading({title:'导入图片',mask:true})
+    try{
+      for(const file of selected){
+        if(images.length>=4)break
+        const sourcePath=file.path||file.tempFilePath
+        const name=file.name||sourcePath||`microscopy_${Date.now()}`
+        if(!tiff.isTiffName(name)){
+          try{images.push(await this.saveFile(sourcePath))}catch(err){failures.push(`${name}：图片保存失败`)}
+          continue
+        }
+        let originalPath='',previewPath=''
+        try{
+          const decoded=await tiff.decodeFile(sourcePath,file.size)
+          this.setData({tiffCanvasWidth:decoded.previewWidth,tiffCanvasHeight:decoded.previewHeight})
+          await new Promise(resolve=>typeof wx.nextTick==='function'?wx.nextTick(resolve):setTimeout(resolve,30))
+          const tempPreview=await tiff.renderPreview('tiffPreviewCanvas',decoded)
+          originalPath=await this.saveFile(sourcePath)
+          previewPath=await this.saveFile(tempPreview)
+          tiffFiles.push({
+            id:`tiff_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,name,size:Number(file.size||0),originalPath,previewPath,
+            width:decoded.width,height:decoded.height,pageCount:decoded.pageCount,bitsPerSample:decoded.bitsPerSample,
+            compression:decoded.compression,compressionText:decoded.compressionText,samplesPerPixel:decoded.samplesPerPixel
+          })
+          images.push(previewPath)
+        }catch(err){
+          this.removeSavedFile(originalPath);this.removeSavedFile(previewPath)
+          failures.push(`${name}：${tiff.friendlyError(err)}`)
+        }
+      }
+      this.setData({'form.images':images.slice(0,4),'form.tiffFiles':tiffFiles})
+    }finally{
+      wx.hideLoading();this.setData({tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1})
+    }
+    if(failures.length)wx.showModal({title:'部分图片未导入',content:failures.slice(0,2).join('\n'),showCancel:false})
+    else wx.showToast({title:'图片已添加',icon:'success'})
+  },
+  removeSavedFile(filePath){if(filePath&&String(filePath).indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})},
   saveFile(tempFilePath){return new Promise((resolve,reject)=>wx.saveFile({tempFilePath,success:r=>resolve(r.savedFilePath),fail:reject}))},
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.form.images})},
   removeImage(e){
