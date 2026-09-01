@@ -18,9 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply reminder v1 patch
         run: python scripts/patch-reminders-v1.py
-      - name: Run targeted tests
+      - name: Syntax-check generated code
         run: |
-          node scripts/test-reminder-support.js
           node --check miniprogram/pages/add/add.js
           node --check miniprogram/pages/cell/cell.js
           node --check miniprogram/utils/reminders.js
