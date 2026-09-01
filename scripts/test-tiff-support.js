@@ -33,7 +33,7 @@ assert.equal(decoded.compressionText,'未压缩')
 assert.equal(decoded.data.length,4)
 assert.equal(decoded.data[3],255)
 
-const src=new Uint8ClampedArray(4*2*2)
+const src=new Uint8ClampedArray(4*4*2)
 for(let i=0;i<src.length;i+=4){src[i]=i;src[i+1]=i+1;src[i+2]=i+2;src[i+3]=255}
 const down=tiff.downsampleRgba(src,4,2,2)
 assert.equal(down.width,2)
