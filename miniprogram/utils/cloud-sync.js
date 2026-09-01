@@ -60,8 +60,9 @@ async function checkText(items,scene=2){
   return result
 }
 function sanitizeImageMeta(items){return (Array.isArray(items)?items:[]).map(item=>({favorite:!!(item&&item.favorite),note:String(item&&item.note||'').trim(),cloudFileID:String(item&&item.cloudFileID||''),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))}
+function sanitizeTiffFiles(items){return (Array.isArray(items)?items:[]).map(item=>({id:String(item&&item.id||''),name:String(item&&item.name||'TIFF'),size:Number(item&&item.size||0),width:Number(item&&item.width||0),height:Number(item&&item.height||0),pageCount:Number(item&&item.pageCount||1),bitsPerSample:String(item&&item.bitsPerSample||''),compression:Number(item&&item.compression||0),compressionText:String(item&&item.compressionText||''),samplesPerPixel:Number(item&&item.samplesPerPixel||0)}))}
 function sanitizeCell(cell){const x=clone(cell)||{};delete x.images;return x}
-function sanitizeRecord(record){const x=clone(record)||{};x.imageCount=Array.isArray(x.images)?x.images.length:Number(x.imageCount||0);delete x.images;x.imageMeta=sanitizeImageMeta(x.imageMeta);return x}
+function sanitizeRecord(record){const x=clone(record)||{};x.imageCount=Array.isArray(x.images)?x.images.length:Number(x.imageCount||0);delete x.images;x.imageMeta=sanitizeImageMeta(x.imageMeta);x.tiffFiles=sanitizeTiffFiles(x.tiffFiles);return x}
 function normalizeMutation(m){
   if(!m)return null
   if(m.op==='clearAll')return {op:'clearAll',entity:'record'}

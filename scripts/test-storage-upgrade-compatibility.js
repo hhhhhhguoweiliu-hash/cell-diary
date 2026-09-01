@@ -113,5 +113,14 @@ assert.equal(editedCell.lastConfluence,80,'moving the record back must restore t
 assert.equal(editedCell.passage,'21','moving the record back must restore the latest passage')
 assert.throws(()=>storage.updateRecordTime(older.id,Date.now()+60000),/RECORD_TIME_IN_FUTURE/,'editing a saved record into the future must be rejected')
 
+// 10) TIFF originals are additive local-only record data; their generated preview remains an ordinary timeline image.
+reset()
+const tiffCell=storage.createCell({name:'ARPE-19',passage:'30',condition:'常氧'})
+const tiffRecord=storage.addObservation(tiffCell.id,{operation:'观察/拍照',images:['wxfile://preview.png'],tiffFiles:[{id:'tiff_1',name:'raw.tif',size:1234,originalPath:'wxfile://raw.tif',previewPath:'wxfile://preview.png',width:512,height:512,pageCount:3,bitsPerSample:'16',compression:5,compressionText:'LZW'}]})
+assert.equal(tiffRecord.tiffFiles[0].originalPath,'wxfile://raw.tif')
+const tiffMeta=storage.normalizeImageMeta(tiffRecord)
+assert.equal(tiffMeta[0].sourceType,'tiff')
+assert.equal(tiffMeta[0].tiffFile.pageCount,3)
+
 global.setTimeout=realSetTimeout
 console.log('[OK] storage compatibility: v2 retention, v1 migration, old operations/images, backup restore, editable observation time and saved-time reordering')

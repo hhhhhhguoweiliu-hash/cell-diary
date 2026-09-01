@@ -84,8 +84,9 @@ Page({
     })
     const aiObservations=buildAIObservations(r.ai)
     const plating=recordOperations.normalizePlating(r)
+    const tiffFiles=storage.normalizeTiffFiles(r.tiffFiles).map(item=>Object.assign({},item,{sizeText:formatBytes(item.size)}))
     const hasPlatingDetails=!!(plating.plateId||plating.plateFormat||plating.wells.length||plating.seedingDensity||plating.volume)
-    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),enteredAtText:r.enteredAt?fmt.formatDateTime(r.enteredAt):'',scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails}),cell,imageItems,aiObservations,recordDate:datePart(r.createdAt),recordTime:timePart(r.createdAt),maxRecordDate:datePart(Date.now())})
+    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),enteredAtText:r.enteredAt?fmt.formatDateTime(r.enteredAt):'',scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails,tiffFiles}),cell,imageItems,aiObservations,recordDate:datePart(r.createdAt),recordTime:timePart(r.createdAt),maxRecordDate:datePart(Date.now())})
   },
   toggleRecordTimeEdit(){
     if(!this.data.record)return
@@ -177,6 +178,7 @@ Page({
     wx.showModal({title:'删除这条记录？',content:'只删除本次观察，不会删除整个细胞档案。已上传云端的图片建议先手动移除云端副本。',confirmColor:'#B44A52',success:res=>{
       if(!res.confirm)return
       ;(this.data.record.images||[]).forEach(path=>{if(path.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:path})})
+      ;(this.data.record.tiffFiles||[]).forEach(item=>{const path=item&&item.originalPath||'';if(path.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:path})})
       const cellId=this.data.record.cellId;storage.removeRecord(this.data.id);wx.redirectTo({url:`/pages/cell/cell?id=${cellId}`})
     }})
   }

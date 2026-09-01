@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2-beta - 2026-09-01 · TIFF Original + Mobile Preview
+
+- 新增显微 TIFF 导入：保留原始 `.tif/.tiff` 本机文件，同时使用 MIT 许可的 UTIF.js 3.1.0 在小程序端生成 PNG 浏览预览。
+- TIFF 预览最长边限制为 1600 px，并设置 80 MB 文件 / 2500 万像素解码保护；原始 TIFF 不压缩、不替换。
+- 多页 TIFF 当前明确只预览第 1 页，并保留页数、位深、尺寸、压缩方式等元数据；预览图是 8-bit 显示用途，不声明等价于科研原始数据。
+- TIFF 预览继续进入既有时间线、分享、Help 与手动图片上云链路；原始 TIFF 不会自动上云，云同步也不会写入本机 `wxfile://` 原始路径。
+- 删除含 TIFF 的记录时同时清理其本机原始文件；旧记录、storage key 与 JSON backup schema 保持兼容。
+
 ## 1.3.1-beta - 2026-08-31 · Mini Program Package Isolation
 
 - 将微信小程序运行源码收敛到独立的 `miniprogram/`，并通过 `project.config.json` 的 `miniprogramRoot` 明确指定源码根。

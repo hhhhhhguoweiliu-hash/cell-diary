@@ -44,7 +44,7 @@
     <view class="small muted image-help">记录时可选择原图或压缩图，系统会保存你当时选择的版本。需要电脑端查看时，可直接上传当前图片，或再压缩后上传；云端处理不会替换本机图片。</view>
     <view class="image-grid">
       <view wx:for="{{imageItems}}" wx:key="index" class="image-card">
-        <view class="image-wrap"><image class="thumb {{item.favorite?'favorite-image':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewImage" /><view wx:if="{{record.isKey}}" class="record-key-mark">关键</view><view wx:if="{{item.favorite}}" class="image-star">★</view><view class="cloud-badge {{item.cloudUploaded?'on':''}}">{{item.cloudUploaded?'☁ 已上云':'本地'}}</view></view>
+        <view class="image-wrap"><image class="thumb {{item.favorite?'favorite-image':''}}" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="previewImage" /><view wx:if="{{record.isKey}}" class="record-key-mark">关键</view><view wx:if="{{item.favorite}}" class="image-star">★</view><view class="cloud-badge {{item.cloudUploaded?'on':''}}">{{item.cloudUploaded?'☁ 已上云':'本地'}}</view><view wx:if="{{item.sourceType==='tiff'}}" class="tiff-source-badge">TIFF 预览</view></view>
         <view wx:if="{{item.note}}" class="image-note">{{item.note}}</view>
         <view class="image-actions"><button class="image-action {{item.favorite?'active':''}}" data-index="{{item.index}}" bindtap="toggleFavorite">{{item.favorite?'★ 已收藏':'☆ 收藏'}}</button><button class="image-action" data-index="{{item.index}}" bindtap="editImageNote">{{item.note?'改备注':'写备注'}}</button></view>
         <view class="cloud-image-box">
@@ -54,6 +54,7 @@
       </view>
     </view>
   </view>
+  <view class="card section" wx:if="{{record.tiffFiles.length}}"><view class="section-title">原始 TIFF</view><view class="small muted tiff-detail-hint">原始文件保留在本机，不会随预览图自动上传云端。手机端预览转换为 8-bit PNG；多页 TIFF 当前展示第 1 页。</view><view wx:for="{{record.tiffFiles}}" wx:key="id" class="tiff-detail-row"><view class="tiff-detail-name">{{item.name}}</view><view class="small muted">{{item.width}}×{{item.height}} · {{item.bitsPerSample}} bit/sample · {{item.pageCount}} 页 · {{item.compressionText}} · {{item.sizeText||'大小未知'}}</view></view></view>
   <view class="card section" wx:if="{{record.note}}"><view class="section-title">备注</view><view class="note">{{record.note}}</view></view>
   <view class="card section" wx:if="{{record.nextActionType||record.nextActionDate}}"><view class="section-title">下一步</view><view class="row"><text>事项</text><text>{{record.nextActionType||'未设置'}}</text></view><view class="row"><text>日期</text><text>{{record.nextActionDate||'未设置'}}</text></view></view>
   <button class="btn-ghost" bindtap="goCell">返回这皿细胞</button><button class="delete-btn" bindtap="remove">删除这条记录</button>
