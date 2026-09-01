@@ -18,6 +18,7 @@ on:
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
+      - "scripts/test-unified-image-import.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -40,6 +41,7 @@ on:
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
+      - "scripts/test-unified-image-import.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -73,6 +75,9 @@ jobs:
 
       - name: Test TIFF import and preview decoder
         run: node scripts/test-tiff-support.js
+
+      - name: Test unified image import
+        run: node scripts/test-unified-image-import.js
 
       - name: Test replyable Help share flow
         run: node scripts/test-help-share-guard.js
