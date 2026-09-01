@@ -1,0 +1,33 @@
+name: Apply reminders v1 cleanly
+
+on:
+  push:
+    branches: [feat/wechat-next-action-reminders]
+    paths:
+      - '.github/workflows/reminders-v1-apply2.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply reminder v1 patch
+        run: python scripts/patch-reminders-v1.py
+      - name: Syntax-check generated code
+        run: |
+          node --check miniprogram/pages/add/add.js
+          node --check miniprogram/pages/cell/cell.js
+          node --check miniprogram/utils/reminders.js
+          node --check cloudfunctions/reminderService/index.js
+      - name: Commit reminder v1
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add miniprogram/pages/add/add.js miniprogram/pages/add/add.wxml miniprogram/pages/cell/cell.js miniprogram/pages/cell/cell.wxml miniprogram/utils/reminders.js cloudfunctions/reminderService docs/WECHAT_NEXT_ACTION_REMINDERS.md docs/PRIVACY_AND_DATA_BOUNDARIES.md scripts/test-reminder-support.js .github/workflows/mini-program-ci.yml
+          git commit -m "feat: add opt-in WeChat next-action reminders"
+          git push origin HEAD:feat/wechat-next-action-reminders
