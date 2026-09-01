@@ -26,13 +26,22 @@ function updateRecord(id, patch) {
   const record=getRecord(id);if(record)cloudSync.queueMutation({entity:'record',op:'upsert',doc:record})
   return record
 }
+function normalizeTiffFiles(items){
+  return (Array.isArray(items)?items:[]).map(item=>({
+    id:String(item&&item.id||''),name:String(item&&item.name||'TIFF'),size:Number(item&&item.size||0),originalPath:String(item&&item.originalPath||''),previewPath:String(item&&item.previewPath||''),
+    width:Number(item&&item.width||0),height:Number(item&&item.height||0),pageCount:Math.max(1,Number(item&&item.pageCount||1)),bitsPerSample:String(item&&item.bitsPerSample||''),
+    compression:Number(item&&item.compression||0),compressionText:String(item&&item.compressionText||''),samplesPerPixel:Number(item&&item.samplesPerPixel||0)
+  })).filter(item=>item.originalPath||item.previewPath)
+}
 function normalizeImageMeta(record){
   const images=Array.isArray(record&&record.images)?record.images:[]
   const source=Array.isArray(record&&record.imageMeta)?record.imageMeta:[]
+  const tiffFiles=normalizeTiffFiles(record&&record.tiffFiles)
   return images.map((src,index)=>{
     const item=source[index]||{}
     const cloudVariant=item.cloudVariant==='compressed'?'compressed':((item.cloudVariant==='direct'||item.cloudVariant==='original')?'direct':'')
-    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant}
+    const sourceTiff=tiffFiles.find(x=>x.previewPath===src)||null
+    return {src,favorite:!!item.favorite,note:String(item.note||'').trim(),cloudFileID:String(item.cloudFileID||''),cloudSize:Number(item.cloudSize||0),cloudUploadedAt:Number(item.cloudUploadedAt||0),cloudVariant,sourceType:sourceTiff?'tiff':'image',tiffFile:sourceTiff}
   })
 }
 function updateImageMeta(recordId,index,patch){
@@ -71,6 +80,7 @@ function addObservation(cellId, form) {
   const now=Date.now()
   const recordedAt=resolveObservationTime(form.recordedAt,now)
   const images=Array.isArray(form.images)?form.images:[]
+  const tiffFiles=normalizeTiffFiles(form.tiffFiles)
   const ai=form.ai&&typeof form.ai==='object'?JSON.parse(JSON.stringify(form.ai)):null
   const operations=recordOperations.normalizeOperations(form)
   const plating=recordOperations.hasOperation({operations},'铺板')?recordOperations.normalizePlating(form):null
@@ -80,7 +90,7 @@ function addObservation(cellId, form) {
     confluence:Number(form.confluence||0), morphology:form.morphology||'', medium:(form.medium||cell.medium||'').trim(),
     operation:operations[0]||recordOperations.NO_OPERATION, operations, plating,
     score:form.score||'good', contamination:!!form.contamination, detachment:!!form.detachment,
-    images, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0,cloudVariant:''})), note:(form.note||'').trim(), ai,
+    images, tiffFiles, imageMeta:images.map(()=>({favorite:false,note:'',cloudFileID:'',cloudSize:0,cloudUploadedAt:0,cloudVariant:''})), note:(form.note||'').trim(), ai,
     nextActionType:form.nextActionType||'', nextActionDate:form.nextActionDate||'', createdAt:recordedAt, enteredAt:now, updatedAt:now
   }
   addRecord(record)
@@ -139,4 +149,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); if(cloudSync.hasConsent())setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeTiffFiles,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }

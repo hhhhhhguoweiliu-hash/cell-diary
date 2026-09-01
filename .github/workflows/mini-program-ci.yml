@@ -5,6 +5,7 @@ on:
     paths:
       - "miniprogram/pages/**"
       - "miniprogram/utils/**"
+      - "miniprogram/vendor/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
@@ -15,6 +16,7 @@ on:
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
+      - "scripts/test-tiff-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - ".github/workflows/mini-program-ci.yml"
@@ -23,6 +25,7 @@ on:
     paths:
       - "miniprogram/pages/**"
       - "miniprogram/utils/**"
+      - "miniprogram/vendor/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
@@ -33,6 +36,7 @@ on:
       - "scripts/validate-mini-program.js"
       - "scripts/test-mini-record-operations.js"
       - "scripts/test-storage-upgrade-compatibility.js"
+      - "scripts/test-tiff-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - ".github/workflows/mini-program-ci.yml"
@@ -60,6 +64,9 @@ jobs:
       - name: Test storage upgrade compatibility
         run: node scripts/test-storage-upgrade-compatibility.js
 
+      - name: Test TIFF import and preview decoder
+        run: node scripts/test-tiff-support.js
+
       - name: Test replyable Help share flow
         run: node scripts/test-help-share-guard.js
 
@@ -73,6 +80,7 @@ jobs:
           while IFS= read -r -d '' file; do
             node --check "$file"
           done < <(find miniprogram/pages miniprogram/utils -name '*.js' -print0)
+          node --check miniprogram/vendor/utif/UTIF.js
           node --check cloudfunctions/syncDiary/index.js
           node --check cloudfunctions/accountProfile/index.js
           node --check cloudfunctions/contentCheck/index.js

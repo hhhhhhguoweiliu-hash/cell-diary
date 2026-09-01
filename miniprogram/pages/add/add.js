@@ -1,6 +1,7 @@
 const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const recordOperations=require('../../utils/record-operations')
+const tiff=require('../../utils/tiff')
 
 // Mini-program release policy: AI is intentionally disabled here.
 // Existing AI utilities/cloud functions remain in the repository for future Web/App use.
@@ -37,7 +38,7 @@ function buildWellGrid(format,selected){
 
 Page({
   data:{
-    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',
+    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1,
     conditions:['常氧','缺氧','低血清','无血清','其他'],
     groupPresets:['正常对照','阴性对照','阳性对照','处理组'],
     morphologies:['正常','铺路石样','梭形','圆缩','极化明显','碎片增多','状态不均一','其他'],
@@ -47,7 +48,7 @@ Page({
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     recordTags:[{label:'处理前',selected:false},{label:'处理后',selected:false},{label:'对照',selected:false},{label:'复测',selected:false},{label:'关键节点',selected:false}],
-    form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
+    form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],tiffFiles:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
@@ -160,6 +161,50 @@ Page({
     })
     wx.showToast({title:'已沿用上次记录',icon:'none'})
   },
+  chooseTiff(){
+    const remain=4-this.data.form.images.length
+    if(remain<=0)return
+    if(typeof wx.chooseMessageFile!=='function'){
+      wx.showModal({title:'当前微信版本暂不支持',content:'请升级微信后再导入 TIFF 文件。',showCancel:false});return
+    }
+    wx.chooseMessageFile({count:remain,type:'file',extension:['tif','tiff'],success:async res=>{
+      const files=(res.tempFiles||[]).filter(file=>tiff.isTiffName(file.name||file.path))
+      if(!files.length){wx.showToast({title:'没有选择 TIFF 文件',icon:'none'});return}
+      const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])],failures=[]
+      this.setData({tiffBusy:true});wx.showLoading({title:'解析 TIFF',mask:true})
+      try{
+        for(const file of files){
+          if(images.length>=4)break
+          const sourcePath=file.path||file.tempFilePath
+          let originalPath='',previewPath=''
+          try{
+            const decoded=await tiff.decodeFile(sourcePath,file.size)
+            this.setData({tiffCanvasWidth:decoded.previewWidth,tiffCanvasHeight:decoded.previewHeight})
+            await new Promise(resolve=>typeof wx.nextTick==='function'?wx.nextTick(resolve):setTimeout(resolve,30))
+            const tempPreview=await tiff.renderPreview('tiffPreviewCanvas',decoded)
+            originalPath=await this.saveFile(sourcePath)
+            previewPath=await this.saveFile(tempPreview)
+            const name=file.name||`microscopy_${Date.now()}.tif`
+            tiffFiles.push({
+              id:`tiff_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,name,size:Number(file.size||0),originalPath,previewPath,
+              width:decoded.width,height:decoded.height,pageCount:decoded.pageCount,bitsPerSample:decoded.bitsPerSample,
+              compression:decoded.compression,compressionText:decoded.compressionText,samplesPerPixel:decoded.samplesPerPixel
+            })
+            images.push(previewPath)
+          }catch(err){
+            this.removeSavedFile(originalPath);this.removeSavedFile(previewPath)
+            failures.push(`${file.name||'TIFF'}：${tiff.friendlyError(err)}`)
+          }
+        }
+        this.setData({'form.images':images.slice(0,4),'form.tiffFiles':tiffFiles})
+      }finally{
+        wx.hideLoading();this.setData({tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1})
+      }
+      if(failures.length)wx.showModal({title:'部分 TIFF 未导入',content:failures.slice(0,2).join('\n'),showCancel:false})
+      else wx.showToast({title:'TIFF 已生成预览',icon:'success'})
+    },fail:err=>{if(String(err&&err.errMsg||'').indexOf('cancel')<0)wx.showToast({title:'选择 TIFF 失败',icon:'none'})}})
+  },
+  removeSavedFile(filePath){if(filePath&&String(filePath).indexOf('wxfile://')===0)wx.removeSavedFile({filePath,fail:()=>{}})},
   chooseImage(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
@@ -173,8 +218,11 @@ Page({
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.form.images})},
   removeImage(e){
     const index=Number(e.currentTarget.dataset.index),images=[...this.data.form.images],removed=images.splice(index,1)[0]
-    this.setData({'form.images':images})
-    if(removed&&removed.indexOf('wxfile://')===0)wx.removeSavedFile({filePath:removed})
+    const tiffFiles=[...(this.data.form.tiffFiles||[])],source=tiffFiles.find(item=>item.previewPath===removed)||null
+    const nextTiffs=source?tiffFiles.filter(item=>item.id!==source.id):tiffFiles
+    this.setData({'form.images':images,'form.tiffFiles':nextTiffs})
+    this.removeSavedFile(removed)
+    if(source)this.removeSavedFile(source.originalPath)
   },
   finishAfterSave(form){
     const records=storage.getRecords(this.data.cellId).sort((a,b)=>a.createdAt-b.createdAt)
