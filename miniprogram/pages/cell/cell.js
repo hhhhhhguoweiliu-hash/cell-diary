@@ -2,6 +2,7 @@ const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const experimentSummary=require('../../utils/experiment-summary')
 const recordOperations=require('../../utils/record-operations')
+const reminders=require('../../utils/reminders')
 
 // Mini-program release policy: AI/assistant features are disabled here.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
@@ -40,6 +41,17 @@ Page({
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
+  async manageReminder(){
+    wx.showLoading({title:'查询提醒'})
+    try{
+      const result=await reminders.getByCell(this.data.id),r=result&&result.reminder
+      wx.hideLoading()
+      if(!r){wx.showModal({title:'没有待发送提醒',content:'在新增记录的“安排下一步”中开启“微信到点提醒”，即可设置一次主动提醒。',showCancel:false});return}
+      wx.showModal({title:'当前微信提醒',content:`${r.actionType||'下一步'} · ${fmt.formatDateTime(r.scheduledAt)}
+
+取消后不会影响本地的“下一步”记录。`,confirmText:'取消提醒',cancelText:'保留提醒',success:res=>{if(res.confirm)reminders.cancelByCell(this.data.id).then(()=>wx.showToast({title:'提醒已取消',icon:'success'})).catch(err=>wx.showToast({title:reminders.friendlyError(err),icon:'none'}))}})
+    }catch(err){wx.hideLoading();wx.showToast({title:reminders.friendlyError(err),icon:'none'})}
+  },
   openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
   previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
   compare(){wx.navigateTo({url:`/pages/compare/compare?cellId=${this.data.id}`})},

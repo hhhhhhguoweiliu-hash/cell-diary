@@ -1,0 +1,4 @@
+{
+  "permissions":{"openapi":["subscribeMessage.send"]},
+  "triggers":[{"name":"reminder-every-5-min","type":"timer","config":"0 */5 * * * * *"}]
+}
