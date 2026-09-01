@@ -2,6 +2,7 @@ const storage=require('../../utils/storage')
 const fmt=require('../../utils/format')
 const recordOperations=require('../../utils/record-operations')
 const tiff=require('../../utils/tiff')
+const reminders=require('../../utils/reminders')
 
 // Mini-program release policy: AI is intentionally disabled here.
 // Existing AI utilities/cloud functions remain in the repository for future Web/App use.
@@ -38,7 +39,7 @@ function buildWellGrid(format,selected){
 
 Page({
   data:{
-    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1,
+    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1,reminderBusy:false,reminderTouched:false,
     conditions:['常氧','缺氧','低血清','无血清','其他'],
     groupPresets:['正常对照','阴性对照','阳性对照','处理组'],
     morphologies:['正常','铺路石样','梭形','圆缩','极化明显','碎片增多','状态不均一','其他'],
@@ -48,7 +49,7 @@ Page({
     quickNextActions:['换液','传代','加药','观察/拍照'],
     quickDays:[{label:'明天',days:1},{label:'2天后',days:2},{label:'3天后',days:3},{label:'1周后',days:7}],
     recordTags:[{label:'处理前',selected:false},{label:'处理后',selected:false},{label:'对照',selected:false},{label:'复测',selected:false},{label:'关键节点',selected:false}],
-    form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],tiffFiles:[],note:'',ai:null,nextActionType:'',nextActionDate:''}
+    form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],tiffFiles:[],note:'',ai:null,nextActionType:'',nextActionDate:'',reminderEnabled:false,reminderTime:'09:00',reminderTemplateId:'',reminderConfigVersion:0}
   },
   onLoad(options){
     const cell=storage.getCell(options.cellId||'')
@@ -141,7 +142,28 @@ Page({
   selectNextAction(e){this.setData({'form.nextActionType':e.currentTarget.dataset.value})},
   onDateChange(e){this.setData({'form.nextActionDate':e.detail.value})},
   setQuickDate(e){const d=new Date();d.setDate(d.getDate()+Number(e.currentTarget.dataset.days||0));this.setData({'form.nextActionDate':fmt.formatDate(d)})},
-  clearReminder(){this.setData({'form.nextActionType':'','form.nextActionDate':''});wx.showToast({title:'已取消下一次提醒',icon:'none'})},
+  clearReminder(){this.setData({'form.nextActionType':'','form.nextActionDate':'','form.reminderEnabled':false,reminderTouched:true});wx.showToast({title:'已取消下一次提醒',icon:'none'})},
+  onReminderTimeChange(e){this.setData({'form.reminderTime':e.detail.value||'09:00',reminderTouched:true})},
+  async onReminderToggle(e){
+    const enabled=!!e.detail.value
+    if(!enabled){this.setData({'form.reminderEnabled':false,reminderTouched:true});return}
+    if(!this.data.form.nextActionType||!this.data.form.nextActionDate){
+      this.setData({'form.reminderEnabled':false});wx.showToast({title:'请先选择下一步和日期',icon:'none'});return
+    }
+    this.setData({reminderBusy:true})
+    try{
+      const granted=await reminders.requestSubscription()
+      if(!granted.accepted){
+        this.setData({'form.reminderEnabled':false,reminderTouched:true})
+        wx.showToast({title:granted.reason==='not_configured'?'提醒模板尚未配置':'未获得微信提醒授权',icon:'none'});return
+      }
+      this.setData({'form.reminderEnabled':true,'form.reminderTemplateId':granted.templateId,'form.reminderConfigVersion':granted.configVersion||1,reminderTouched:true})
+      wx.showToast({title:'已开启微信提醒',icon:'success'})
+    }catch(err){
+      this.setData({'form.reminderEnabled':false,reminderTouched:true})
+      wx.showModal({title:'暂时无法开启提醒',content:reminders.friendlyError(err),showCancel:false})
+    }finally{this.setData({reminderBusy:false})}
+  },
   onConfluenceChange(e){this.setData({'form.confluence':e.detail.value})},
   selectScore(e){this.setData({'form.score':e.currentTarget.dataset.value})},
   reuseLast(){
@@ -304,7 +326,13 @@ Page({
       if(this.data.customConditionVisible&&!String(form.condition||'').trim()){wx.showToast({title:'请填写自定义培养条件',icon:'none'});return}
       if(recordOperations.hasOperation(form,'铺板')&&!String(form.plating&&form.plating.plateFormat||'').trim()){wx.showToast({title:'请选择孔板规格',icon:'none'});return}
       if(recordOperations.hasOperation(form,'铺板')&&form.plating.plateFormat==='其他'&&!String(form.plating.customPlateFormat||'').trim()){wx.showToast({title:'请填写孔板规格',icon:'none'});return}
-      storage.addObservation(this.data.cellId,form)
+      const record=storage.addObservation(this.data.cellId,form)
+      if(this.data.reminderTouched){
+        const task=form.reminderEnabled
+          ? reminders.upsert({cell:this.data.cell,record,actionType:form.nextActionType,date:form.nextActionDate,time:form.reminderTime,templateId:form.reminderTemplateId,configVersion:form.reminderConfigVersion})
+          : reminders.cancelByCell(this.data.cellId)
+        task.catch(err=>console.warn('Reminder sync failed:',err&&err.message))
+      }
       wx.showToast({title:'记录已保存',icon:'success'})
       setTimeout(()=>this.finishAfterSave(form),320)
     }catch(err){

@@ -9,6 +9,7 @@ on:
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
+      - "cloudfunctions/reminderService/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -19,9 +20,11 @@ on:
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
+      - "scripts/test-reminder-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
+      - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
       - ".github/workflows/mini-program-ci.yml"
   push:
     branches: [main]
@@ -32,6 +35,7 @@ on:
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
+      - "cloudfunctions/reminderService/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -42,9 +46,11 @@ on:
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
+      - "scripts/test-reminder-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
+      - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
       - ".github/workflows/mini-program-ci.yml"
   workflow_dispatch:
 
@@ -79,6 +85,9 @@ jobs:
       - name: Test unified image import
         run: node scripts/test-unified-image-import.js
 
+      - name: Test next-action WeChat reminders
+        run: node scripts/test-reminder-support.js
+
       - name: Test replyable Help share flow
         run: node scripts/test-help-share-guard.js
 
@@ -96,3 +105,4 @@ jobs:
           node --check cloudfunctions/syncDiary/index.js
           node --check cloudfunctions/accountProfile/index.js
           node --check cloudfunctions/contentCheck/index.js
+          node --check cloudfunctions/reminderService/index.js
