@@ -2,7 +2,19 @@ const cloud=require('wx-server-sdk')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database(),_=db.command,COLLECTION='cell_diary_reminders_v1'
 const VERSION=1
-function cfg(){return {templateId:String(process.env.REMINDER_TEMPLATE_ID||''),configVersion:VERSION,fieldAction:String(process.env.REMINDER_FIELD_ACTION||'thing1'),fieldTime:String(process.env.REMINDER_FIELD_TIME||'time2'),fieldCell:String(process.env.REMINDER_FIELD_CELL||'thing3')}}
+const APPROVED_TEMPLATE={
+  templateId:'neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q',
+  fieldAction:'thing12',
+  fieldTime:'time33',
+  fieldCell:'thing24'
+}
+function cfg(){return {
+  templateId:String(process.env.REMINDER_TEMPLATE_ID||APPROVED_TEMPLATE.templateId),
+  configVersion:VERSION,
+  fieldAction:String(process.env.REMINDER_FIELD_ACTION||APPROVED_TEMPLATE.fieldAction),
+  fieldTime:String(process.env.REMINDER_FIELD_TIME||APPROVED_TEMPLATE.fieldTime),
+  fieldCell:String(process.env.REMINDER_FIELD_CELL||APPROVED_TEMPLATE.fieldCell)
+}}
 function clean(v,n){return String(v||'').trim().slice(0,n)}
 function fmt(ts){const d=new Date(Number(ts));const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 async function ensure(){try{await db.createCollection(COLLECTION)}catch(e){}}
