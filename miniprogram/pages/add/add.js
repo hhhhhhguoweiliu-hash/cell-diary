@@ -220,7 +220,6 @@ Page({
   chooseImage(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(this.isDesktopClient()){this.openDesktopImportBridge(remain);return}
     this.chooseCameraAlbum()
   },
   chooseCameraAlbum(){
