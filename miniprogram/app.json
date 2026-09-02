@@ -6,7 +6,6 @@
     "pages/cell-add/cell-add",
     "pages/cell/cell",
     "pages/add/add",
-    "pages/microscopy-import/microscopy-import",
     "pages/detail/detail",
     "pages/compare/compare",
     "pages/share/share",
@@ -35,18 +34,9 @@
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
-      {
-        "pagePath": "pages/index/index",
-        "text": "日记"
-      },
-      {
-        "pagePath": "pages/labs/labs",
-        "text": "课题组"
-      },
-      {
-        "pagePath": "pages/me/me",
-        "text": "我的"
-      }
+      {"pagePath": "pages/index/index", "text": "日记"},
+      {"pagePath": "pages/labs/labs", "text": "课题组"},
+      {"pagePath": "pages/me/me", "text": "我的"}
     ]
   },
   "cloud": true,
