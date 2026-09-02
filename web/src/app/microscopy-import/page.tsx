@@ -69,7 +69,7 @@ export default function MicroscopyImportPage(){
     <Script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js" strategy="afterInteractive" onLoad={()=>setReady(!!window.wx?.miniProgram)}/>
     <section className={styles.card}>
       <div className={styles.eyebrow}>显微日记 · 电脑导入桥</div><h1 className={styles.title}>从电脑文件夹添加显微图片</h1>
-      <p className={styles.muted}>直接选择电脑里的图片或 TIFF。这里不经过微信聊天，也不会自动上传原始文件到云端；TIFF 原件继续留在你电脑原文件夹，小程序只接收用于记录和分享的 PNG 预览。</p>
+      <p className={styles.muted}>直接选择电脑里的图片或 TIFF。原始文件不会自动上传到云端；TIFF 原件继续留在电脑原文件夹，小程序只接收用于记录和分享的 PNG 预览。</p>
       <label className={styles.picker}><span className={styles.button}>{busy?"处理中…":"选择电脑文件"}</span><input type="file" multiple disabled={busy} onChange={onFiles}/><div className={styles.hint}>文件选择框不限定扩展名；当前可预览 JPG/JPEG/PNG/GIF/WEBP/BMP/SVG/ICO/TIF/TIFF。显微镜私有格式如 CZI/LIF/ND2 暂不解析。</div></label>
       <div className={styles.list}>{items.map((item,index)=><div className={styles.item} key={`${item.name}-${index}`}>{item.name} · {item.width}×{item.height}{item.isTiff?` · TIFF · ${item.pageCount||1} 页`:""}</div>)}</div>
       {error&&<div className={styles.error}>{error}</div>}
