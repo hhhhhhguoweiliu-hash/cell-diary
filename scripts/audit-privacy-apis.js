@@ -36,7 +36,7 @@ function forbidToken(token,label){
 // Capabilities intentionally declared in the WeChat privacy guide.
 requireToken('wx.chooseMedia','摄像头/选中的照片或视频信息')
 requireToken('open-type="chooseAvatar"','微信昵称、头像')
-requireToken('wx.chooseExternalFile','选中的文件（电脑本地显微图片导入）')
+requireToken('<web-view','选中的文件（电脑内嵌显微图片导入页）')
 
 // Product rule: image import must not depend on WeChat chat/message files.
 forbidToken('wx.chooseMessageFile','从微信聊天/会话选择文件')
@@ -66,6 +66,6 @@ for(const item of backendDeclarations){
 if(!manifest.includes('wx.getClipboardData')||!manifest.includes('不得声明“读取剪切板”')){
   throw new Error('privacy audit: clipboard-read prohibition is not documented')
 }
-if(!manifest.includes('wx.chooseExternalFile'))throw new Error('privacy audit: desktop local file picker is not documented')
+if(!manifest.includes('web-view'))throw new Error('privacy audit: embedded desktop file picker is not documented')
 
-console.log(`[OK] WeChat privacy API audit: ${backendDeclarations.length} approved backend declarations; desktop local file picker enforced; chat-file import forbidden`)
+console.log(`[OK] WeChat privacy API audit: ${backendDeclarations.length} approved backend declarations; embedded desktop file picker documented; chat-file import forbidden`)

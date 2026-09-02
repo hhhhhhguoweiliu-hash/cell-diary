@@ -22,7 +22,7 @@
 ## 图片导入边界
 
 - 手机端“添加图片”只调用 `wx.chooseMedia` 且 `sourceType:['album']`，直接进入系统相册，不经过微信聊天文件。
-- 电脑端“添加图片”调用 `wx.chooseExternalFile`，直接打开系统本地文件选择器。
+- 电脑端“添加图片”调用 `web-view` 电脑导入页，直接打开系统本地文件选择器。
 - 产品代码禁止把 `wx.chooseMessageFile` 作为图片导入路径，避免要求用户先把实验图片发送到微信聊天/文件传输助手。
 - 电脑端接受常见图片扩展名：JPG/JPEG/PNG/GIF/WEBP/BMP/SVG/ICO/TIF/TIFF；TIFF 使用内置解码器生成 PNG 预览。客户端无法渲染的罕见格式必须明确提示，不得假装已支持。
 
@@ -36,6 +36,6 @@
 
 - 新增敏感微信 API 时，必须同时更新本文件和微信公众平台后台隐私指引。
 - 删除敏感 API 时，应检查后台声明是否仍有必要，遵循最小权限原则。
-- `scripts/audit-privacy-apis.js` 会在 CI 中扫描常见敏感能力，并强制电脑文件导入使用 `wx.chooseExternalFile`、禁止 `wx.chooseMessageFile`。
+- `scripts/audit-privacy-apis.js` 会在 CI 中扫描常见敏感能力，并强制电脑文件导入使用 `web-view` 电脑导入页、禁止 `wx.chooseMessageFile`。
 - CI 只能保证“代码与仓库清单一致”，不能替代微信公众平台后台的人工配置。
 - 电脑本地文件导入仍属于“选中的文件”能力；若微信后台没有声明该能力，真机/客户端可能报 `api scope is not declared in the privacy agreement`。

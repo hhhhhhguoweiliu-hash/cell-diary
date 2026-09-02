@@ -3,6 +3,7 @@ const fmt=require('../../utils/format')
 const recordOperations=require('../../utils/record-operations')
 const tiff=require('../../utils/tiff')
 const reminders=require('../../utils/reminders')
+const DESKTOP_IMPORT_PENDING_KEY='cell_diary_desktop_import_pending_v1'
 
 // Mini-program release policy: AI is intentionally disabled here.
 // Existing AI utilities/cloud functions remain in the repository for future Web/App use.
@@ -75,6 +76,35 @@ Page({
       plating:{plateId:'',plateFormat:inheritedPlateFormat,customPlateFormat:'',wells:[],seedingDensity:'',volume:''}
     }
     this.setData({cellId:cell.id,cell,latestRecord,today:inputDate(now),customConditionVisible,customPlateFormatVisible:inheritedPlateFormat==='其他',wellGrid:buildWellGrid(inheritedPlateFormat,[]),form:Object.assign({},this.data.form,inherited)})
+  },
+  onShow(){this.consumeDesktopImportPending()},
+  consumeDesktopImportPending(){
+    let pending=null
+    try{pending=wx.getStorageSync(DESKTOP_IMPORT_PENDING_KEY)}catch(err){}
+    if(!pending||!Array.isArray(pending.items))return
+    try{wx.removeStorageSync(DESKTOP_IMPORT_PENDING_KEY)}catch(err){}
+    if(Date.now()-Number(pending.createdAt||0)>10*60*1000)return
+    this.applyDesktopBridgeItems(pending.items)
+  },
+  applyDesktopBridgeItems(items){
+    const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])]
+    for(const item of (items||[])){
+      if(images.length>=4)break
+      if(!item||!item.previewPath)continue
+      images.push(item.previewPath)
+      if(item.isTiff){
+        tiffFiles.push({
+          id:`tiff_web_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,
+          name:item.name||'microscopy.tiff',size:Number(item.size||0),originalPath:'',previewPath:item.previewPath,
+          width:Number(item.width||0),height:Number(item.height||0),pageCount:Number(item.pageCount||1),
+          bitsPerSample:item.bitsPerSample||'未知',compression:Number(item.compression||0),
+          compressionText:item.compressionText||'未知',samplesPerPixel:Number(item.samplesPerPixel||1),
+          desktopOriginal:true,originalLocation:'computer',source:'embedded-web-import'
+        })
+      }
+    }
+    this.setData({'form.images':images.slice(0,4),'form.tiffFiles':tiffFiles})
+    if(items&&items.length)wx.showToast({title:'图片已添加',icon:'success'})
   },
   onInput(e){
     const key=e.currentTarget.dataset.key,patch={[`form.${key}`]:e.detail.value}
@@ -190,7 +220,7 @@ Page({
   chooseImage(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(this.isDesktopClient()){this.chooseDesktopImageFiles();return}
+    if(this.isDesktopClient()){this.openDesktopImportBridge(remain);return}
     this.chooseCameraAlbum()
   },
   chooseCameraAlbum(){
@@ -202,46 +232,9 @@ Page({
       this.setData({'form.images':current.slice(0,4)})
     }})
   },
-  chooseDesktopImageFiles(){
-    const remain=4-this.data.form.images.length
-    if(remain<=0)return
-    if(typeof wx.chooseExternalFile==='function'){
-      wx.chooseExternalFile({
-        count:remain,
-        type:'all',
-        success:res=>this.handlePickedImageFiles(res),
-        fail:err=>{
-          const msg=String(err&&err.errMsg||'')
-          if(msg.toLowerCase().includes('cancel'))return
-          this.chooseDesktopMediaFallback(remain)
-        }
-      })
-      return
-    }
-    this.chooseDesktopMediaFallback(remain)
-  },
-  chooseDesktopMediaFallback(remain){
-    if(typeof wx.chooseMedia!=='function'){
-      wx.showModal({title:'无法打开电脑文件夹',content:'当前电脑微信暂不提供可用的本地图片选择接口。',showCancel:false});return
-    }
-    wx.chooseMedia({
-      count:remain,
-      mediaType:['image'],
-      sourceType:['album'],
-      sizeType:['original','compressed'],
-      success:async res=>{
-        const current=[...this.data.form.images]
-        for(const file of (res.tempFiles||[])){
-          try{current.push(await this.saveFile(file.tempFilePath))}catch(err){current.push(file.tempFilePath)}
-        }
-        this.setData({'form.images':current.slice(0,4)})
-      },
-      fail:err=>{
-        const msg=String(err&&err.errMsg||'')
-        if(msg.toLowerCase().includes('cancel'))return
-        wx.showModal({title:'无法打开电脑文件夹',content:`电脑本地图片选择失败：${msg||'未知错误'}`,showCancel:false})
-      }
-    })
+  openDesktopImportBridge(remain){
+    const count=Math.max(1,Math.min(4,Number(remain||1)))
+    wx.navigateTo({url:`/pages/microscopy-import/microscopy-import?max=${count}`})
   },
   async handlePickedImageFiles(res){
     const selected=(res.tempFiles||[]).filter(file=>/\.(jpe?g|png|gif|webp|bmp|svg|ico|tiff?)$/i.test(String(file.name||file.path||file.tempFilePath||'')))
