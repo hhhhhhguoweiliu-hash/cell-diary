@@ -234,7 +234,19 @@ export default function MicroscopyImportPage() {
       observedAt,
       note,
       exportedAt: new Date().toISOString(),
-      images: items.map(({ previewDataUrl: _previewDataUrl, ...item }) => item),
+      images: items.map((item) => ({
+        name: item.name,
+        size: item.size,
+        mime: item.mime,
+        isTiff: item.isTiff,
+        width: item.width,
+        height: item.height,
+        pageCount: item.pageCount,
+        bitsPerSample: item.bitsPerSample,
+        compression: item.compression,
+        compressionText: item.compressionText,
+        samplesPerPixel: item.samplesPerPixel,
+      })),
     };
     const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
