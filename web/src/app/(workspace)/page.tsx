@@ -15,7 +15,7 @@ export default function DashboardPage() {
   const featuredAsset = state.mediaAssets.find((asset) => asset.id === featured?.coverAssetId);
 
   return <>
-    <PageHeader eyebrow="TODAY · EXPERIMENT WORKSPACE" title="今天，哪些实验还在发生？" description="从 Cell 时间线进入求助、实际行动与 Outcome；让每一次实验判断都有后续。" action={<Link className="button primary" href="/cells">查看我的 Cell</Link>} />
+    <PageHeader eyebrow="TODAY · EXPERIMENT WORKSPACE" title="今天，哪些实验还在发生？" description="从 Cell 时间线进入求助、实际行动与 Outcome；让每一次实验判断都有后续。" action={<Link className="button primary" href="/microscopy-import">电脑导入显微图片</Link>} />
     <section className="metric-grid" aria-label="今日摘要">
       <article><span>培养中的 Cell</span><strong>{mine.length}</strong><small>{mine.filter((cell) => cell.status === "attention").length} 批需要关注</small></article>
       <article><span>最近记录</span><strong>{records.length}</strong><small>最近一次 {records[0] ? formatDate(records[0].observedAt) : "暂无"}</small></article>
