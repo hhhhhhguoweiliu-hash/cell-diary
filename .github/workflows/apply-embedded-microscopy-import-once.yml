@@ -23,6 +23,16 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Apply source patch
         run: python scripts/patch-embedded-microscopy-import.py
+      - name: Normalize React bridge state
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('web/src/app/microscopy-import/page.tsx')
+          s=p.read_text()
+          s=s.replace('import { ChangeEvent, useEffect, useMemo, useState } from "react";','import { ChangeEvent, useMemo, useState } from "react";')
+          s=s.replace('  useEffect(()=>{if(window.wx?.miniProgram)setReady(true)},[]);\n','')
+          p.write_text(s)
+          PY
       - name: Add browser TIFF decoder
         working-directory: web
         run: npm install utif@3.1.0 --save
