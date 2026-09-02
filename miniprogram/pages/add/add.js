@@ -205,17 +205,41 @@ Page({
   chooseDesktopImageFiles(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(typeof wx.chooseExternalFile!=='function'){
-      wx.showModal({title:'当前电脑微信版本暂不支持',content:'请升级电脑微信后重试。显微日记不会要求你先把图片发送到微信聊天。',showCancel:false});return
+    if(typeof wx.chooseExternalFile==='function'){
+      wx.chooseExternalFile({
+        count:remain,
+        type:'all',
+        success:res=>this.handlePickedImageFiles(res),
+        fail:err=>{
+          const msg=String(err&&err.errMsg||'')
+          if(msg.toLowerCase().includes('cancel'))return
+          this.chooseDesktopMediaFallback(remain)
+        }
+      })
+      return
     }
-    wx.chooseExternalFile({
+    this.chooseDesktopMediaFallback(remain)
+  },
+  chooseDesktopMediaFallback(remain){
+    if(typeof wx.chooseMedia!=='function'){
+      wx.showModal({title:'无法打开电脑文件夹',content:'当前电脑微信暂不提供可用的本地图片选择接口。',showCancel:false});return
+    }
+    wx.chooseMedia({
       count:remain,
-      type:'all',
-      success:res=>this.handlePickedImageFiles(res),
+      mediaType:['image'],
+      sourceType:['album'],
+      sizeType:['original','compressed'],
+      success:async res=>{
+        const current=[...this.data.form.images]
+        for(const file of (res.tempFiles||[])){
+          try{current.push(await this.saveFile(file.tempFilePath))}catch(err){current.push(file.tempFilePath)}
+        }
+        this.setData({'form.images':current.slice(0,4)})
+      },
       fail:err=>{
         const msg=String(err&&err.errMsg||'')
         if(msg.toLowerCase().includes('cancel'))return
-        wx.showModal({title:'无法打开电脑文件夹',content:`电脑本地文件选择失败：${msg||'未知错误'}。\n\n请确认电脑微信已更新到最新版。`,showCancel:false})
+        wx.showModal({title:'无法打开电脑文件夹',content:`电脑本地图片选择失败：${msg||'未知错误'}`,showCancel:false})
       }
     })
   },

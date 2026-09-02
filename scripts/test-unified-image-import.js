@@ -12,3 +12,5 @@ if(!wxml.includes('手机直接从系统相册选择'))throw new Error('mobile a
 if(!wxml.includes('电脑直接从本地文件夹选择'))throw new Error('desktop local-folder behavior must be explicit in UI copy')
 if(wxml.includes('bindtap="chooseTiff"'))throw new Error('separate TIFF UI entry must not return')
 console.log('[OK] unified image import: mobile system album; desktop local filesystem; common image formats + TIFF; no chat-file dependency')
+
+if(js.includes('不会要求你先把图片发送到微信聊天'))throw new Error('unwanted chat-transfer copy must not return')
