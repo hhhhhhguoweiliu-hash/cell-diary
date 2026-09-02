@@ -144,26 +144,23 @@ Page({
   setQuickDate(e){const d=new Date();d.setDate(d.getDate()+Number(e.currentTarget.dataset.days||0));this.setData({'form.nextActionDate':fmt.formatDate(d)})},
   clearReminder(){this.setData({'form.nextActionType':'','form.nextActionDate':'','form.reminderEnabled':false,reminderTouched:true});wx.showToast({title:'已取消下一次提醒',icon:'none'})},
   onReminderTimeChange(e){this.setData({'form.reminderTime':e.detail.value||'09:00',reminderTouched:true})},
-  async onReminderToggle(e){
-    const enabled=!!e.detail.value
-    if(!enabled){this.setData({'form.reminderEnabled':false,reminderTouched:true});return}
-    if(!this.data.form.nextActionType||!this.data.form.nextActionDate){
-      this.setData({'form.reminderEnabled':false});wx.showToast({title:'请先选择下一步和日期',icon:'none'});return
-    }
+  enableReminderByTap(){
+    if(this.data.reminderBusy||this.data.form.reminderEnabled)return
+    if(!this.data.form.nextActionType||!this.data.form.nextActionDate){wx.showToast({title:'请先选择下一步和日期',icon:'none'});return}
     this.setData({reminderBusy:true})
-    try{
-      const granted=await reminders.requestSubscription()
+    reminders.requestSubscription().then(granted=>{
       if(!granted.accepted){
         this.setData({'form.reminderEnabled':false,reminderTouched:true})
-        wx.showToast({title:granted.reason==='not_configured'?'提醒模板尚未配置':'未获得微信提醒授权',icon:'none'});return
+        wx.showToast({title:'未获得微信提醒授权',icon:'none'});return
       }
       this.setData({'form.reminderEnabled':true,'form.reminderTemplateId':granted.templateId,'form.reminderConfigVersion':granted.configVersion||1,reminderTouched:true})
       wx.showToast({title:'已开启微信提醒',icon:'success'})
-    }catch(err){
+    }).catch(err=>{
       this.setData({'form.reminderEnabled':false,reminderTouched:true})
       wx.showModal({title:'暂时无法开启提醒',content:reminders.friendlyError(err),showCancel:false})
-    }finally{this.setData({reminderBusy:false})}
+    }).finally(()=>this.setData({reminderBusy:false}))
   },
+  disableReminderByTap(){this.setData({'form.reminderEnabled':false,reminderTouched:true});wx.showToast({title:'已关闭微信提醒',icon:'none'})},
   onConfluenceChange(e){this.setData({'form.confluence':e.detail.value})},
   selectScore(e){this.setData({'form.score':e.currentTarget.dataset.value})},
   reuseLast(){
@@ -193,51 +190,38 @@ Page({
   chooseImage(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(this.isDesktopClient()){
-      this.chooseImageFiles();return
-    }
-    wx.showActionSheet({
-      itemList:['拍照 / 从相册选择','从文件导入（JPG/PNG/TIFF）'],
-      success:res=>{
-        if(res.tapIndex===0)this.chooseCameraAlbum()
-        else if(res.tapIndex===1)this.chooseImageFiles()
-      }
-    })
+    if(this.isDesktopClient()){this.chooseDesktopImageFiles();return}
+    this.chooseCameraAlbum()
   },
   chooseCameraAlbum(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album','camera'],sizeType:['original','compressed'],success:async res=>{
+    wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album'],sizeType:['original','compressed'],success:async res=>{
       const current=[...this.data.form.images]
       for(const file of res.tempFiles){try{current.push(await this.saveFile(file.tempFilePath))}catch(err){current.push(file.tempFilePath)}}
       this.setData({'form.images':current.slice(0,4)})
     }})
   },
-  chooseImageFiles(){
+  chooseDesktopImageFiles(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    if(typeof wx.chooseMessageFile!=='function'){
-      wx.showModal({title:'当前微信版本暂不支持',content:'当前客户端无法从文件夹导入显微图片，请升级微信后重试。',showCancel:false});return
+    if(typeof wx.chooseExternalFile!=='function'){
+      wx.showModal({title:'当前电脑微信版本暂不支持',content:'请升级电脑微信后重试。显微日记不会要求你先把图片发送到微信聊天。',showCancel:false});return
     }
-    const pick=options=>wx.chooseMessageFile(Object.assign({count:remain},options,{success:res=>this.handlePickedImageFiles(res)}))
-    pick({type:'file',extension:['jpg','jpeg','png','tif','tiff'],fail:err=>{
-      const msg=String(err&&err.errMsg||'')
-      if(msg.toLowerCase().includes('cancel'))return
-      console.warn('image file picker filtered mode failed, retrying all files:',err)
-      pick({type:'all',fail:fallbackErr=>{
-        const fallbackMsg=String(fallbackErr&&fallbackErr.errMsg||'')
-        if(fallbackMsg.toLowerCase().includes('cancel'))return
-        wx.showModal({
-          title:'无法打开图片文件',
-          content:`微信文件选择失败：${fallbackMsg||msg||'未知错误'}\n\n如果提示 privacy agreement，请在微信公众平台“用户隐私保护指引”中声明“收集你选中的文件”。`,
-          showCancel:false
-        })
-      }})
-    }})
+    wx.chooseExternalFile({
+      count:remain,
+      type:'all',
+      success:res=>this.handlePickedImageFiles(res),
+      fail:err=>{
+        const msg=String(err&&err.errMsg||'')
+        if(msg.toLowerCase().includes('cancel'))return
+        wx.showModal({title:'无法打开电脑文件夹',content:`电脑本地文件选择失败：${msg||'未知错误'}。\n\n请确认电脑微信已更新到最新版。`,showCancel:false})
+      }
+    })
   },
   async handlePickedImageFiles(res){
-    const selected=(res.tempFiles||[]).filter(file=>/\.(jpe?g|png|tiff?)$/i.test(String(file.name||file.path||file.tempFilePath||'')))
-    if(!selected.length){wx.showModal({title:'未找到支持的图片',content:'请选择 JPG、JPEG、PNG、TIF 或 TIFF 文件。',showCancel:false});return}
+    const selected=(res.tempFiles||[]).filter(file=>/\.(jpe?g|png|gif|webp|bmp|svg|ico|tiff?)$/i.test(String(file.name||file.path||file.tempFilePath||'')))
+    if(!selected.length){wx.showModal({title:'未找到支持的图片',content:'请选择常见图片文件（JPG/JPEG/PNG/GIF/WEBP/BMP/SVG/ICO/TIF/TIFF）。',showCancel:false});return}
     const images=[...this.data.form.images],tiffFiles=[...(this.data.form.tiffFiles||[])],failures=[]
     this.setData({tiffBusy:true});wx.showLoading({title:'导入图片',mask:true})
     try{
