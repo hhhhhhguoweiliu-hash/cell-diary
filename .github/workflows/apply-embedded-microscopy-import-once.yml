@@ -1,0 +1,45 @@
+name: Apply embedded microscopy import once
+
+on:
+  push:
+    branches: [feat/embedded-microscopy-import]
+    paths:
+      - 'scripts/patch-embedded-microscopy-import.py'
+      - '.github/workflows/apply-embedded-microscopy-import-once.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Apply source patch
+        run: python scripts/patch-embedded-microscopy-import.py
+      - name: Add browser TIFF decoder
+        working-directory: web
+        run: npm install utif@3.1.0 --save
+      - name: Validate mini-program bridge
+        run: |
+          node --check miniprogram/pages/add/add.js
+          node --check miniprogram/pages/microscopy-import/microscopy-import.js
+          node scripts/test-unified-image-import.js
+          node scripts/audit-privacy-apis.js
+      - name: Validate Web importer
+        working-directory: web
+        run: npm run check
+      - name: Commit implementation
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add miniprogram web scripts/test-unified-image-import.js scripts/audit-privacy-apis.js docs/WECHAT_PRIVACY_DECLARATIONS.md docs/EMBEDDED_MICROSCOPY_IMPORT.md
+          git commit -m "feat: add embedded desktop microscopy import bridge"
+          git push origin HEAD:feat/embedded-microscopy-import
