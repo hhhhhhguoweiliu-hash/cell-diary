@@ -1,0 +1,32 @@
+name: Apply tap picker fix once
+
+on:
+  push:
+    branches: [fix/reminder-tap-and-desktop-file-picker]
+    paths:
+      - 'scripts/patch-tap-and-desktop-picker.py'
+      - '.github/workflows/apply-tap-picker-fix-once.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: python scripts/patch-tap-and-desktop-picker.py
+      - name: Syntax check
+        run: |
+          node --check miniprogram/pages/add/add.js
+          node --check miniprogram/utils/reminders.js
+      - name: Commit business files
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add miniprogram/pages/add/add.js miniprogram/pages/add/add.wxml
+          git commit -m "fix: make reminders tap-driven and desktop picker local"
+          git push origin HEAD:fix/reminder-tap-and-desktop-file-picker
