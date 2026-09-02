@@ -8,8 +8,7 @@ const backendDeclarations=[
   '摄像头',
   '微信昵称、头像',
   '相册（仅写入）',
-  '选中的照片或视频信息',
-  '选中的文件'
+  '选中的照片或视频信息'
 ]
 
 function walk(dir){
@@ -36,10 +35,10 @@ function forbidToken(token,label){
 // Capabilities intentionally declared in the WeChat privacy guide.
 requireToken('wx.chooseMedia','摄像头/选中的照片或视频信息')
 requireToken('open-type="chooseAvatar"','微信昵称、头像')
-requireToken('<web-view','选中的文件（电脑内嵌显微图片导入页）')
 
-// Product rule: image import must not depend on WeChat chat/message files.
+// Product rule: image import must not depend on WeChat chat/message files or a web-view bridge.
 forbidToken('wx.chooseMessageFile','从微信聊天/会话选择文件')
+forbidToken('<web-view','小程序内嵌网页文件导入')
 
 // Clipboard writes are allowed; reading is a different privacy capability and is not approved.
 forbidToken('wx.getClipboardData','读取剪切板')
@@ -66,6 +65,6 @@ for(const item of backendDeclarations){
 if(!manifest.includes('wx.getClipboardData')||!manifest.includes('不得声明“读取剪切板”')){
   throw new Error('privacy audit: clipboard-read prohibition is not documented')
 }
-if(!manifest.includes('web-view'))throw new Error('privacy audit: embedded desktop file picker is not documented')
+if(!manifest.includes('小程序不再注册显微图片 `web-view` 导入页'))throw new Error('privacy audit: retired embedded import boundary is not documented')
 
-console.log(`[OK] WeChat privacy API audit: ${backendDeclarations.length} approved backend declarations; embedded desktop file picker documented; chat-file import forbidden`)
+console.log(`[OK] WeChat privacy API audit: ${backendDeclarations.length} approved backend declarations; standalone web owns desktop TIFF; chat-file/web-view import forbidden`)
