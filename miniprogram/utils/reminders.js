@@ -1,5 +1,5 @@
 const TEMPLATE_ID='neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
-const CONFIG_VERSION=2
+const CONFIG_VERSION=3
 
 function call(data){
   return new Promise((resolve,reject)=>{
@@ -11,6 +11,15 @@ function combineLocal(date,time){
   const dm=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/),tm=String(time||'').match(/^(\d{2}):(\d{2})$/)
   if(!dm||!tm)return NaN
   return new Date(Number(dm[1]),Number(dm[2])-1,Number(dm[3]),Number(tm[1]),Number(tm[2]),0,0).getTime()
+}
+function currentMiniProgramState(){
+  try{
+    const info=typeof wx.getAccountInfoSync==='function'?wx.getAccountInfoSync():null
+    const env=String(info&&info.miniProgram&&info.miniProgram.envVersion||'').toLowerCase()
+    if(env==='release')return 'formal'
+    if(env==='trial')return 'trial'
+    return 'developer'
+  }catch(err){return 'developer'}
 }
 function getConfig(){return Promise.resolve({ok:true,templateId:TEMPLATE_ID,configVersion:CONFIG_VERSION})}
 function requestSubscription(){
@@ -27,7 +36,7 @@ function requestSubscription(){
 async function upsert(input){
   const scheduledAt=combineLocal(input.date,input.time)
   if(!Number.isFinite(scheduledAt)||scheduledAt<=Date.now())throw new Error('REMINDER_TIME_INVALID')
-  const result=await call({action:'upsert',cellId:input.cell&&input.cell.id,cellName:input.cell&&(input.cell.alias||input.cell.name),recordId:input.record&&input.record.id,actionType:input.actionType,scheduledAt,templateId:input.templateId||TEMPLATE_ID,configVersion:Number(input.configVersion||CONFIG_VERSION)})
+  const result=await call({action:'upsert',cellId:input.cell&&input.cell.id,cellName:input.cell&&(input.cell.alias||input.cell.name),recordId:input.record&&input.record.id,actionType:input.actionType,scheduledAt,templateId:input.templateId||TEMPLATE_ID,configVersion:Number(input.configVersion||CONFIG_VERSION),miniprogramState:input.miniprogramState||currentMiniProgramState()})
   if(!result.ok)throw new Error(result.error||'REMINDER_UPSERT_FAILED')
   return result
 }
@@ -41,4 +50,4 @@ function friendlyError(err){
   if(msg.includes('CLOUD_UNAVAILABLE'))return '当前云服务不可用，实验记录仍会正常保存在本机。'
   return msg||'微信提醒暂时不可用；实验记录仍会正常保存。'
 }
-module.exports={TEMPLATE_ID,CONFIG_VERSION,combineLocal,getConfig,requestSubscription,upsert,cancelByCell,getByCell,friendlyError}
+module.exports={TEMPLATE_ID,CONFIG_VERSION,combineLocal,currentMiniProgramState,getConfig,requestSubscription,upsert,cancelByCell,getByCell,friendlyError}
