@@ -18,19 +18,21 @@
 - 默认不把显微图片、TIFF、图片 URL 或二进制内容发送给模型；
 - 用户可以在发送前展开查看即将发送的文字上下文；
 - 服务端 `/api/ai` 持有模型凭据，浏览器不会看到 API Key；
-- 默认使用 OpenAI Responses 风格接口，并设置 `store: false`；模型与 Key 不硬编码；
+- Web 默认复用小程序 `analyzeMicroscope` 使用的腾讯 TokenHub OpenAI-compatible `chat/completions` 接口；
+- 默认模型与当前小程序代码一致：`deepseek/deepseek-v4-flash-vision-exp`，可通过环境变量覆盖；
 - AI 输出只展示在会话中，不自动覆盖 Cell / Record / Help / Protocol；
 - AI 必须区分记录事实、推测和建议验证，不把同行回复当成 ground truth。
 
-服务器环境变量：
+推荐服务器环境变量：
 
-- `CELL_DIARY_AI_API_KEY`（或 `OPENAI_API_KEY`）
-- `CELL_DIARY_AI_MODEL`（或 `OPENAI_MODEL`）
-- 可选 `CELL_DIARY_AI_ENDPOINT`，默认 `https://api.openai.com/v1/responses`
+- `TOKENHUB_API_KEY`：复用小程序已有 TokenHub Key；该 Secret 需要分别配置在 Vercel，因为 CloudBase 与 Vercel 不共享环境变量；
+- 可选 `VISION_API_BASE`，默认 `https://tokenhub.tencentmaas.com/v1`；
+- 可选 `VISION_MODEL`，默认 `deepseek/deepseek-v4-flash-vision-exp`；
+- Web 专用覆盖项仍支持 `CELL_DIARY_AI_API_KEY / CELL_DIARY_AI_API_BASE / CELL_DIARY_AI_MODEL / CELL_DIARY_AI_ENDPOINT`。
 
-未配置 Key / Model 时 AI 功能保持关闭，页面会明确显示“AI 待配置”，不会把实验内容发送到第三方。
+未配置 API Key 时 AI 功能保持关闭，页面会明确显示“AI 待配置”，不会把实验内容发送到第三方。API Key 永远不能放入 `NEXT_PUBLIC_*` 或仓库。
 
-如果以后增加 AI 看图，必须增加独立的图片选择/授权动作，不能因为用户进入 AI 页面就自动上传现有显微图片。
+如果以后增加 AI 看图，必须增加独立的图片选择/授权动作，不能因为用户进入 AI 页面就自动上传现有显微图片。现有小程序 AI 看图仍保持“用户主动点击 → 临时上传 → 分析 → 尝试删除临时文件”的边界。
 
 ## 实验交流社区
 
