@@ -2,40 +2,29 @@
   <view class="hero">
     <view class="eyebrow">MICRO DIARY · ACCOUNT</view>
     <view class="title">我的</view>
-    <view class="muted">账号身份、课题组关系和数据授权在这里管理。</view>
   </view>
 
   <view wx:if="{{!linked}}" class="card login-card">
     <view class="login-logo">🔬</view>
     <view class="login-title">建立微信账号</view>
-    <view class="small muted login-copy">账号用于在课题组、分享等场景识别你的身份。昵称和头像由你主动选择并保存后才会使用，不会因此上传 Cell / Record 实验数据。</view>
     <button class="login-btn" bindtap="editProfile">去设置页建立账号</button>
-    <view class="tiny muted">不建立账号也可以继续使用本地 Cell / Record 记录功能。</view>
+    <view class="tiny muted">不登录也可以继续使用本地记录。</view>
   </view>
 
   <view wx:else class="card profile-card">
     <view class="profile-row">
       <image wx:if="{{profile.avatarFileID}}" class="avatar" src="{{profile.avatarFileID}}" mode="aspectFill"/>
       <view wx:else class="avatar placeholder">微</view>
-      <view class="profile-main">
-        <view class="profile-name">{{profile.nickname || '显微日记用户'}}</view>
-        <view class="small muted">{{profile.userIdShort?'ID '+profile.userIdShort:''}}</view>
-      </view>
+      <view class="profile-main"><view class="profile-name">{{profile.nickname || '显微日记用户'}}</view><view class="small muted">{{profile.userIdShort?'ID '+profile.userIdShort:''}}</view></view>
       <view class="status-pill">已登录</view>
     </view>
     <button class="ghost" bindtap="editProfile">完善头像与昵称</button>
-    <view class="tiny muted">微信账号、Cell/Record 云同步、图片上传等功能的数据使用范围，均分别单独授权。</view>
   </view>
 
   <view class="card menu-card">
-    <view class="menu-row" bindtap="openSettings"><view><view class="menu-title">数据与设置</view><view class="small muted">云同步、备份恢复、隐私、账号资料</view></view><view class="arrow">›</view></view>
-    <view class="menu-row" bindtap="openLabs"><view><view class="menu-title">我的课题组</view><view class="small muted">求助、回复与 Outcome 案例</view></view><view class="arrow">›</view></view>
-    <view class="menu-row" bindtap="openFailureDiary"><view><view class="menu-title">💥 翻车日记</view><view class="small muted">把异常、同行判断、处理和最终 Outcome 串成案例</view></view><view class="arrow">›</view></view>
-    <view class="menu-row" bindtap="openPrivacy"><view><view class="menu-title">隐私保护指引</view><view class="small muted">查看微信小程序隐私说明</view></view><view class="arrow">›</view></view>
-  </view>
-
-  <view class="card boundary-card">
-    <view class="section-title">账号不是数据授权</view>
-    <view class="small muted boundary-copy">登录只建立“这个微信用户是谁”的账号关系。是否同步实验文字、是否上传图片、是否分享 Help Case、未来是否允许 AI 推理/评估/训练，仍然分别由你决定。</view>
+    <view class="menu-row" bindtap="openSettings"><view class="menu-title">数据与设置</view><view class="arrow">›</view></view>
+    <view class="menu-row" bindtap="openLabs"><view class="menu-title">我的课题组</view><view class="arrow">›</view></view>
+    <view class="menu-row" bindtap="openFailureDiary"><view class="menu-title">💥 翻车日记</view><view class="arrow">›</view></view>
+    <navigator class="menu-row" url="/pages/privacy/privacy"><view class="menu-title">隐私与数据</view><view class="arrow">›</view></navigator>
   </view>
 </view>
