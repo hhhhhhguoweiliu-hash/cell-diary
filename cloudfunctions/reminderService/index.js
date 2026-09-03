@@ -8,8 +8,6 @@ const APPROVED_TEMPLATE={
   fieldTime:'time33',
   fieldCell:'thing24'
 }
-const TEMPLATE_SEARCH_WEIGHTS={提醒:8,任务:7,日程:7,待办:7,操作:7,实验:6,到期:6,通知:3,事项:4,服务:1}
-const TEMPLATE_SEARCH_PENALTIES={订单:8,付款:8,支付:8,物流:8,配送:8,退款:8,审核:5,审批:5,会议:4,课程:4,活动:3,营销:8,优惠:8,责任人:4,委派:4}
 function cfg(){return {
   templateId:String(process.env.REMINDER_TEMPLATE_ID||APPROVED_TEMPLATE.templateId),
   configVersion:VERSION,
@@ -21,47 +19,6 @@ function clean(v,n){return String(v||'').trim().slice(0,n)}
 function miniProgramState(v){const value=String(v||'');return ['developer','trial','formal'].includes(value)?value:'formal'}
 function fmt(ts){const d=new Date(Number(ts));const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 async function ensure(){try{await db.createCollection(COLLECTION)}catch(e){}}
-function searchTerms(value){
-  const custom=String(value||'').split(/[\s,，、/]+/).map(x=>x.trim()).filter(Boolean)
-  return custom.length?custom:Object.keys(TEMPLATE_SEARCH_WEIGHTS)
-}
-function scoreTemplate(item,terms){
-  const title=String(item&&item.title||'')
-  let score=Number(item&&item.type)===2?6:-8
-  for(const term of terms){if(title.includes(term))score+=TEMPLATE_SEARCH_WEIGHTS[term]||5}
-  for(const [term,penalty] of Object.entries(TEMPLATE_SEARCH_PENALTIES)){if(title.includes(term))score-=penalty}
-  return score
-}
-async function queryPublicTemplates(event={}){
-  const categoryResult=await cloud.openapi.subscribeMessage.getCategory({})
-  const categories=Array.isArray(categoryResult&&categoryResult.data)?categoryResult.data:[]
-  const categoryIds=categories.map(item=>String(item.id||'')).filter(Boolean).join(',')
-  if(!categoryIds)return {ok:false,error:'NO_SUBSCRIBE_CATEGORY',categories}
-  const all=[],seen=new Set();let start=0,total=0
-  do{
-    const page=await cloud.openapi.subscribeMessage.getPubTemplateTitleList({ids:categoryIds,start,limit:30})
-    const rows=Array.isArray(page&&page.data)?page.data:[]
-    total=Math.max(total,Number(page&&page.count||0))
-    for(const item of rows){const key=String(item&&item.tid||'');if(key&&!seen.has(key)){seen.add(key);all.push(item)}}
-    if(!rows.length)break
-    start+=rows.length
-  }while(start<total&&start<1200)
-  const terms=searchTerms(event.query)
-  const maxCandidates=Math.max(1,Math.min(20,Number(event.limit||15)))
-  const ranked=all.map(item=>Object.assign({},item,{score:scoreTemplate(item,terms)}))
-    .filter(item=>Number(item.type)===2&&terms.some(term=>String(item.title||'').includes(term)))
-    .sort((a,b)=>b.score-a.score||String(a.title||'').localeCompare(String(b.title||'')))
-  const candidates=[]
-  for(const item of ranked.slice(0,maxCandidates)){
-    try{
-      const detail=await cloud.openapi.subscribeMessage.getPubTemplateKeyWordsById({tid:String(item.tid)})
-      candidates.push(Object.assign({},item,{keywords:Array.isArray(detail&&detail.data)?detail.data:[]}))
-    }catch(e){
-      candidates.push(Object.assign({},item,{keywords:[],keywordError:clean(e&&e.errMsg||e&&e.message||e,200)}))
-    }
-  }
-  return {ok:true,categories,categoryIds,totalCount:all.length,reportedCount:total,matchedCount:ranked.length,queryTerms:terms,candidates}
-}
 async function sendDue(){
   const c=cfg();if(!c.templateId)return {ok:false,error:'REMINDER_TEMPLATE_NOT_CONFIGURED'}
   await ensure();const now=Date.now();const due=(await db.collection(COLLECTION).where({status:'pending',scheduledAt:_.lte(now)}).limit(50).get()).data||[]
@@ -85,7 +42,6 @@ exports.main=async(event={})=>{
   const action=event.action||''
   if(!action)return sendDue()
   if(action==='getConfig'){const c=cfg();return {ok:true,templateId:c.templateId,configVersion:c.configVersion}}
-  if(action==='queryPublicTemplates')return queryPublicTemplates(event)
   const owner=cloud.getWXContext().OPENID;if(!owner)return {ok:false,error:'OPENID_REQUIRED'}
   await ensure()
   if(action==='getByCell'){

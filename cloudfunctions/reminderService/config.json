@@ -1,4 +1,4 @@
 {
-  "permissions":{"openapi":["subscribeMessage.send","subscribeMessage.getCategory","subscribeMessage.getPubTemplateTitleList","subscribeMessage.getPubTemplateKeyWordsById"]},
+  "permissions":{"openapi":["subscribeMessage.send"]},
   "triggers":[{"name":"reminder-every-5-min","type":"timer","config":"0 */5 * * * * *"}]
 }
