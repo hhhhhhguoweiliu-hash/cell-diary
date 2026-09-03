@@ -1,5 +1,5 @@
-const TEMPLATE_ID='neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
-const CONFIG_VERSION=3
+const TEMPLATE_ID='ORW29UTQDRjKULCZu7d3zvVfQjNhkPhxi4SyBZV4tPM'
+const CONFIG_VERSION=4
 
 function call(data){
   return new Promise((resolve,reject)=>{

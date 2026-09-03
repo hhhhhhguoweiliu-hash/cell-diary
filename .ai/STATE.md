@@ -1,15 +1,14 @@
 # STATE — 可恢复项目状态
 
 > 最后更新：2026-09-03
-> 本文件只保存“下一轮 AI 恢复工作所需的当前状态”。长期产品背景见 `docs/CODEX_PROJECT_CONTEXT.md`，本阶段详细交接见 `docs/HANDOFF_2026-09-03.md`。
+> 本文件只保存“下一轮 AI 恢复工作所需的当前状态”。长期产品背景见 `docs/CODEX_PROJECT_CONTEXT.md`，阶段交接见 `docs/HANDOFF_2026-09-03.md`；若旧交接中的提醒模板信息与本文件冲突，以本文件和 `docs/WECHAT_NEXT_ACTION_REMINDERS.md` 为准。
 
 ## 当前基线
 
 - 仓库：`hhhhhhguoweiliu-hash/cell-diary`
 - 主线：`main`
-- 2026-09-03 功能基线：`0025344ec65b0dbb7d23a6ea91e8a3a3a0ef8015`；其后仅新增/更新交接文档，直到本次提醒修复分支。
 - 当前发行优先级：微信小程序真实用户稳定 + 电脑网页 TIFF 实验工作流验证。
-- 当前用户协作偏好：需要改代码时优先直接操作 GitHub、开 PR、CI 绿后合并；不要默认切 Work，除非用户明确要求。
+- 用户协作偏好：需要改代码时优先直接操作 GitHub、开 PR、CI 绿后合并；不要默认切 Work，除非用户明确要求。
 
 ## 已确认主线状态
 
@@ -20,24 +19,40 @@
 
 ## 微信“下一步到点提醒”
 
-已实现用户主动订阅的一次性到点提醒：
+### 已完成并真实验证
 
-- 模板 ID：`neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q`
-- 注意：`OhtI2y` 中是**大写 I**，不是小写 `l`。
-- `time33` = 提醒日期
-- `thing24` = 项目名称
-- `thing12` = 任务名称
-- 云函数：`cloudfunctions/reminderService`
-- 定时触发设计：`reminder-every-5-min`
+微信到点提醒链路已经在真机上真实跑通：
 
-首次真机测试曾报 `requestSubscribeMessage:fail can only be invoked by user TAP gesture`。PR #35 已修复：用户点“开启提醒”后第一时间调用 `wx.requestSubscribeMessage`，之前不允许出现 await 云调用；CI 有防回归检查。
+用户设置下一步 + 具体时间 → 点击开启提醒 → 微信一次性订阅授权 → 云端 Reminder → `reminder-every-5-min` 定时扫描 → 微信“服务通知”。
 
-2026-09-03 真机继续验收时又发现两项问题：
+已确认：
 
-1. 仓库模板 ID 把后台真实的大写 `I` 误写成了小写 `l`，导致 `requestSubscribeMessage:fail:No template data return`；当前修复要求前端和 `reminderService` 使用上面的真实模板 ID。
-2. “提醒时间”原先只有授权成功后才显示，流程写反；应当是先选事项 + 日期 + 具体时间，再点“开启提醒”发起订阅授权。
+- TAP gesture 问题已由 PR #35 修复；`wx.requestSubscribeMessage` 前不能有异步云调用。
+- 模板 ID 大小写误写问题已修复。
+- 提醒时间可在授权前选择。
+- Reminder 创建会等待云端确认，不再 fire-and-forget。
+- `developer / trial / formal` 会按当前小程序运行版本保存并用于发送。
+- 云端定时触发器必须真实存在；仅有 `config.json` 不代表已经上传触发器。
+- 用户已经实际收到微信“服务通知”，所以“是否能从微信主动提醒”这一核心闭环已验收通过。
 
-**尚待最终验收：** 修复合并并重新部署后，先确认真机能弹出订阅授权，再跑一次约 10 分钟的真实到点提醒闭环；如果授权成功但未收到，再查 `reminderService` 最新部署和定时触发器。
+### 当前模板（2026-09-03 切换）
+
+为避免“责任人委派通知”的办公语义，当前新订阅模板改为：
+
+- 标题：`待办事项提醒`
+- 模板编号：`15788`
+- 模板 ID：`ORW29UTQDRjKULCZu7d3zvVfQjNhkPhxi4SyBZV4tPM`
+- `thing21` = 所属项目（Cell / 样本名称）
+- `time11` = 提醒时间
+- `thing1` = 待办内容（“请按计划完成本次细胞培养操作”）
+- `thing20` = 任务名称（换液 / 传代 / 加药 / 观察拍照 / 其他）
+- 配置版本：`4`
+
+旧模板 `责任人委派通知`（ID `neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q`）只保留云端发送兼容，用于切换前已授权并创建的 pending Reminder；新订阅不再请求旧模板。
+
+**当前只需做一次新模板烟雾测试：** 重新部署 `reminderService` 后，新建一条提醒，确认授权弹窗标题变成“待办事项提醒”，并确认服务通知内容字段正常。核心发送链路本身已经通过验收，不要重新设计。
+
+详见 `docs/WECHAT_NEXT_ACTION_REMINDERS.md`。
 
 ## TIFF / 电脑显微图片最终方案
 
@@ -67,7 +82,7 @@ PR #38 将其改成独立网页工作流；PR #40 清理小程序中的 blocked 
 - 原始科研文件不自动上传云端；
 - 当前尚未和微信小程序 Cell / Record 自动同步，也不要求微信登录。
 
-**尚待最终验收：** 用户还没有在当前会话用真实实验室 TIFF 完整验证独立网页的新版本。下一轮优先测试。
+**尚待最终验收：** 用户还没有用真实实验室 TIFF 完整验证独立网页的新版本。当前真正剩余的 P0 是这项。
 
 详见 `docs/WEB_MICROSCOPY_IMPORT.md`。
 
@@ -85,26 +100,25 @@ PR #38 将其改成独立网页工作流；PR #40 清理小程序中的 blocked 
 ## 当前 P0
 
 1. **独立网页 TIFF 真文件验收**：打开 `https://cell-diary.vercel.app/microscopy-import`，真实 TIFF 选择 → 预览 → 保存 → 刷新后记录仍在 → PNG 下载。
-2. **微信到点提醒真机闭环验收**：先选事项/日期/具体时间 → 订阅授权 → 保存 → 退出 → 实际收到通知 → 点击返回对应 Cell。
+2. **提醒仅剩新模板烟雾测试**：确认“待办事项提醒”授权和服务通知显示正常；微信主动服务通知核心闭环已经验收通过。
 
-两项通过后再讨论网页与小程序统一账号、Cell/Record 同步；不要在验收前重新引入复杂登录。
+TIFF 验收通过后再讨论网页与小程序统一账号、Cell/Record 同步；不要在验收前重新引入复杂登录。
 
 ## 当前 AI 协作与恢复顺序
-
-项目已有 GitHub 持久状态层：`AGENTS.md`、`.ai/` 控制文件、docs 与 CHANGELOG。
 
 下一轮建议读取：
 
 1. `docs/HANDOFF_2026-09-03.md`
 2. `.ai/STATE.md`
 3. `AGENTS.md`
-4. `docs/WEB_MICROSCOPY_IMPORT.md`
-5. `docs/WECHAT_PRIVACY_DECLARATIONS.md`
-6. `docs/MINIPROGRAM_SOURCE_LAYOUT.md`
-7. `docs/CODEX_PROJECT_CONTEXT.md`
-8. `CHANGELOG.md`
+4. `docs/WECHAT_NEXT_ACTION_REMINDERS.md`
+5. `docs/WEB_MICROSCOPY_IMPORT.md`
+6. `docs/WECHAT_PRIVACY_DECLARATIONS.md`
+7. `docs/MINIPROGRAM_SOURCE_LAYOUT.md`
+8. `docs/CODEX_PROJECT_CONTEXT.md`
+9. `CHANGELOG.md`
 
-然后确认 `git status` 和 `main` 最新提交再开始工作。
+然后确认 `main` 最新提交再开始工作。
 
 ## 不可回归
 

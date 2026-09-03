@@ -1,24 +1,36 @@
 const cloud=require('wx-server-sdk')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database(),_=db.command,COLLECTION='cell_diary_reminders_v1'
-const VERSION=2
-const APPROVED_TEMPLATE={
+const VERSION=4
+const CURRENT_TEMPLATE={
+  templateId:'ORW29UTQDRjKULCZu7d3zvVfQjNhkPhxi4SyBZV4tPM',
+  fieldProject:'thing21',
+  fieldTime:'time11',
+  fieldContent:'thing1',
+  fieldTask:'thing20'
+}
+const LEGACY_TEMPLATE={
   templateId:'neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q',
   fieldAction:'thing12',
   fieldTime:'time33',
   fieldCell:'thing24'
 }
 function cfg(){return {
-  templateId:String(process.env.REMINDER_TEMPLATE_ID||APPROVED_TEMPLATE.templateId),
+  templateId:String(process.env.REMINDER_TEMPLATE_ID||CURRENT_TEMPLATE.templateId),
   configVersion:VERSION,
-  fieldAction:String(process.env.REMINDER_FIELD_ACTION||APPROVED_TEMPLATE.fieldAction),
-  fieldTime:String(process.env.REMINDER_FIELD_TIME||APPROVED_TEMPLATE.fieldTime),
-  fieldCell:String(process.env.REMINDER_FIELD_CELL||APPROVED_TEMPLATE.fieldCell)
+  fieldProject:String(process.env.REMINDER_FIELD_PROJECT||process.env.REMINDER_FIELD_CELL||CURRENT_TEMPLATE.fieldProject),
+  fieldTime:String(process.env.REMINDER_FIELD_TIME||CURRENT_TEMPLATE.fieldTime),
+  fieldContent:String(process.env.REMINDER_FIELD_CONTENT||CURRENT_TEMPLATE.fieldContent),
+  fieldTask:String(process.env.REMINDER_FIELD_TASK||process.env.REMINDER_FIELD_ACTION||CURRENT_TEMPLATE.fieldTask)
 }}
 function clean(v,n){return String(v||'').trim().slice(0,n)}
 function miniProgramState(v){const value=String(v||'');return ['developer','trial','formal'].includes(value)?value:'formal'}
 function fmt(ts){const d=new Date(Number(ts));const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 async function ensure(){try{await db.createCollection(COLLECTION)}catch(e){}}
+function templateForRecord(r,c){
+  if(String(r&&r.templateId||'')===LEGACY_TEMPLATE.templateId)return Object.assign({legacy:true},LEGACY_TEMPLATE)
+  return Object.assign({legacy:false},c,{templateId:String(r&&r.templateId||c.templateId)})
+}
 async function sendDue(){
   const c=cfg();if(!c.templateId)return {ok:false,error:'REMINDER_TEMPLATE_NOT_CONFIGURED'}
   await ensure();const now=Date.now();const due=(await db.collection(COLLECTION).where({status:'pending',scheduledAt:_.lte(now)}).limit(50).get()).data||[]
@@ -27,8 +39,18 @@ async function sendDue(){
     try{
       const claimed=await db.collection(COLLECTION).doc(r._id).update({data:{status:'sending',updatedAt:Date.now()}})
       if(!claimed||!claimed.stats||!claimed.stats.updated)continue
-      const data={};data[c.fieldAction]={value:clean(r.actionType,20)||'查看细胞'};data[c.fieldTime]={value:fmt(r.scheduledAt)};data[c.fieldCell]={value:clean(r.cellName,20)||'显微日记'}
-      await cloud.openapi.subscribeMessage.send({touser:r.owner,page:`pages/cell/cell?id=${encodeURIComponent(r.cellId)}`,templateId:c.templateId,data,miniprogramState:miniProgramState(r.miniprogramState),lang:'zh_CN'})
+      const spec=templateForRecord(r,c),data={}
+      if(spec.legacy){
+        data[spec.fieldAction]={value:clean(r.actionType,20)||'查看细胞'}
+        data[spec.fieldTime]={value:fmt(r.scheduledAt)}
+        data[spec.fieldCell]={value:clean(r.cellName,20)||'显微日记'}
+      }else{
+        data[spec.fieldProject]={value:clean(r.cellName,20)||'显微日记'}
+        data[spec.fieldTime]={value:fmt(r.scheduledAt)}
+        data[spec.fieldContent]={value:'请按计划完成本次细胞培养操作'}
+        data[spec.fieldTask]={value:clean(r.actionType,20)||'查看细胞'}
+      }
+      await cloud.openapi.subscribeMessage.send({touser:r.owner,page:`pages/cell/cell?id=${encodeURIComponent(r.cellId)}`,templateId:spec.templateId,data,miniprogramState:miniProgramState(r.miniprogramState),lang:'zh_CN'})
       await db.collection(COLLECTION).doc(r._id).update({data:{status:'sent',sentAt:Date.now(),updatedAt:Date.now(),lastError:'',lastErrorCode:''}});sent++
     }catch(e){
       failed++;const attempts=Number(r.attempts||0)+1

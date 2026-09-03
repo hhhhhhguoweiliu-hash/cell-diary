@@ -6,13 +6,18 @@ const add=fs.readFileSync(path.join(__dirname,'..','miniprogram','pages','add','
 const view=fs.readFileSync(path.join(__dirname,'..','miniprogram','pages','add','add.wxml'),'utf8')
 const cloud=fs.readFileSync(path.join(__dirname,'..','cloudfunctions','reminderService','index.js'),'utf8')
 const config=JSON.parse(fs.readFileSync(path.join(__dirname,'..','cloudfunctions','reminderService','config.json'),'utf8'))
-const APPROVED_TEMPLATE_ID='neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
-const WRONG_TEMPLATE_ID='neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
+const TODO_TEMPLATE_ID='ORW29UTQDRjKULCZu7d3zvVfQjNhkPhxi4SyBZV4tPM'
+const LEGACY_TEMPLATE_ID='neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
+const WRONG_LEGACY_TEMPLATE_ID='neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
 if(!Number.isFinite(util.combineLocal('2026-09-03','09:00')))throw new Error('combineLocal failed')
-if(util.TEMPLATE_ID!==APPROVED_TEMPLATE_ID)throw new Error('approved template ID must exactly match WeChat backend value')
-if(!utilSource.includes(`const TEMPLATE_ID='${APPROVED_TEMPLATE_ID}'`))throw new Error('approved template ID must be available client-side for immediate tap subscription')
-if(!cloud.includes(`templateId:'${APPROVED_TEMPLATE_ID}'`))throw new Error('cloud reminder service must use the same approved template ID')
-if(utilSource.includes(WRONG_TEMPLATE_ID)||cloud.includes(WRONG_TEMPLATE_ID))throw new Error('ambiguous lowercase-l template ID must not return')
+if(util.TEMPLATE_ID!==TODO_TEMPLATE_ID)throw new Error('client must use the approved 待办事项提醒 template ID')
+if(util.CONFIG_VERSION!==4)throw new Error('todo reminder migration must use config version 4')
+if(!utilSource.includes(`const TEMPLATE_ID='${TODO_TEMPLATE_ID}'`))throw new Error('todo template ID must be available client-side for immediate tap subscription')
+if(!cloud.includes(`templateId:'${TODO_TEMPLATE_ID}'`))throw new Error('cloud reminder service must use the todo template by default')
+if(!cloud.includes(`templateId:'${LEGACY_TEMPLATE_ID}'`))throw new Error('cloud service must preserve the previous template for already-authorized pending reminders')
+if(utilSource.includes(LEGACY_TEMPLATE_ID))throw new Error('new subscriptions must not continue requesting the legacy template')
+if(utilSource.includes(WRONG_LEGACY_TEMPLATE_ID)||cloud.includes(WRONG_LEGACY_TEMPLATE_ID))throw new Error('ambiguous lowercase-l legacy template ID must not return')
+for(const token of ["fieldProject:'thing21'","fieldTime:'time11'","fieldContent:'thing1'","fieldTask:'thing20'",'请按计划完成本次细胞培养操作','templateForRecord'])if(!cloud.includes(token))throw new Error(`missing todo template mapping ${token}`)
 if(!utilSource.includes('wx.requestSubscribeMessage'))throw new Error('subscription API missing from reminder client')
 const requestFn=utilSource.slice(utilSource.indexOf('function requestSubscription()'),utilSource.indexOf('async function upsert'))
 if(requestFn.includes('await ')||requestFn.includes('getConfig()'))throw new Error('requestSubscription must invoke requestSubscribeMessage without any preceding async/cloud hop')
@@ -21,7 +26,7 @@ if(util.currentMiniProgramState()!=='developer')throw new Error('runtime resolve
 if(!utilSource.includes("env==='release'")||!utilSource.includes("env==='trial'"))throw new Error('runtime resolver must map release/trial/develop environments')
 if(!utilSource.includes('miniprogramState:input.miniprogramState||currentMiniProgramState()'))throw new Error('reminder upsert must persist the current mini-program runtime')
 for(const token of ['enableReminderByTap','disableReminderByTap','reminderEnabled','reminderTouched','reminders.upsert','reminders.cancelByCell','async save()','await reminders.upsert','记录已保存，但提醒未创建'])if(!add.includes(token))throw new Error(`missing add reminder token ${token}`)
-if(add.includes('task.catch(err=>console.warn(\'Reminder sync failed:\''))throw new Error('reminder creation must not be fire-and-forget before page navigation')
+if(add.includes("task.catch(err=>console.warn('Reminder sync failed:'"))throw new Error('reminder creation must not be fire-and-forget before page navigation')
 if(add.includes('onReminderToggle'))throw new Error('switch/change-based reminder authorization must not return')
 for(const token of ['微信到点提醒','提醒时间','bindtap="enableReminderByTap"','开启提醒','wx:if="{{form.nextActionType && form.nextActionDate}}"'])if(!view.includes(token))throw new Error(`missing reminder tap/time UI ${token}`)
 if(view.includes('wx:if="{{form.reminderEnabled}}" class="field"><view class="label">提醒时间</view>'))throw new Error('reminder time must be selectable before subscription authorization')
@@ -30,6 +35,8 @@ if(view.includes('bindchange="onReminderToggle"'))throw new Error('requestSubscr
 for(const token of ["status:'pending'","status:'sent'","status:'cancelled'","status:'superseded'",'subscribeMessage.send','attempts>=3','miniProgramState(r.miniprogramState)','miniprogramState:miniProgramState(event.miniprogramState)'])if(!cloud.includes(token))throw new Error(`missing cloud reminder guard ${token}`)
 if(cloud.includes("miniprogramState:'formal'"))throw new Error('send path must not hard-code formal runtime during preview/trial testing')
 if(!cloud.includes("if(!action)return sendDue()"))throw new Error('timer entry must send due reminders')
+const openapi=(config.permissions&&config.permissions.openapi)||[]
+if(openapi.length!==1||openapi[0]!=='subscribeMessage.send')throw new Error('reminder service should only require subscribeMessage.send OpenAPI permission')
 const trigger=(config.triggers||[]).find(item=>item&&item.name==='reminder-every-5-min')
 if(!trigger||trigger.type!=='timer'||trigger.config!=='0 */5 * * * * *')throw new Error('5-minute reminder timer config missing')
-console.log('[OK] next-action reminders: exact template id, runtime-aware delivery, confirmed reminder creation, timer config, pre-authorization time selection, direct user tap subscription, retry guard')
+console.log('[OK] next-action reminders: 待办事项提醒 v4, legacy pending compatibility, runtime-aware delivery, confirmed reminder creation, timer config, pre-authorization time selection, direct user tap subscription, retry guard')
