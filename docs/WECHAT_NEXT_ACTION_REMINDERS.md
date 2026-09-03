@@ -28,6 +28,40 @@
 - `REMINDER_FIELD_TIME`
 - `REMINDER_FIELD_CELL`
 
+## 公共模板库只读筛选
+
+为替换当前语义不自然的“责任人委派通知”，`reminderService` 提供临时只读动作 `queryPublicTemplates`。它不会添加、删除或修改模板，只调用微信官方公共模板查询接口：
+
+- `subscribeMessage.getCategory`
+- `subscribeMessage.getPubTemplateTitleList`
+- `subscribeMessage.getPubTemplateKeyWordsById`
+
+在微信开发者工具中部署最新版 `reminderService` 后，可以在云函数测试里执行：
+
+```json
+{"action":"queryPublicTemplates"}
+```
+
+默认会扫描当前小程序类目下的公共模板，优先筛选一次性订阅模板，并按“提醒 / 任务 / 日程 / 待办 / 操作 / 实验 / 到期 / 通知”等关键词排序，同时为排名靠前的候选拉取可选字段。
+
+也可以自定义搜索词和返回数量，例如：
+
+```json
+{"action":"queryPublicTemplates","query":"提醒 任务 操作 实验","limit":20}
+```
+
+返回重点字段：
+
+- `categories`：当前小程序订阅消息类目；
+- `totalCount`：实际扫描到的公共模板标题数；
+- `matchedCount`：符合搜索词的一次性订阅模板数量；
+- `candidates[].tid`：公共模板标题 ID；
+- `candidates[].title`：服务通知标题；
+- `candidates[].type`：`2` 为一次性订阅；
+- `candidates[].keywords`：该模板可选择的字段及字段规则。
+
+选定新模板后再去微信公众平台将它添加到“我的模板”，拿到新的私有模板 ID；不要把公共模板 `tid` 直接当作发送用的模板 ID。
+
 ## 发送版本
 
 订阅消息的 `miniprogramState` 必须跟创建 Reminder 时用户正在运行的小程序版本一致：
