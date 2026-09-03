@@ -7,7 +7,7 @@
 
 - 仓库：`hhhhhhguoweiliu-hash/cell-diary`
 - 主线：`main`
-- 2026-09-03 功能基线：`0025344ec65b0dbb7d23a6ea91e8a3a3a0ef8015`；其后仅新增/更新交接文档。
+- 2026-09-03 功能基线：`0025344ec65b0dbb7d23a6ea91e8a3a3a0ef8015`；其后仅新增/更新交接文档，直到本次提醒修复分支。
 - 当前发行优先级：微信小程序真实用户稳定 + 电脑网页 TIFF 实验工作流验证。
 - 当前用户协作偏好：需要改代码时优先直接操作 GitHub、开 PR、CI 绿后合并；不要默认切 Work，除非用户明确要求。
 
@@ -22,7 +22,8 @@
 
 已实现用户主动订阅的一次性到点提醒：
 
-- 模板 ID：`neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q`
+- 模板 ID：`neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q`
+- 注意：`OhtI2y` 中是**大写 I**，不是小写 `l`。
 - `time33` = 提醒日期
 - `thing24` = 项目名称
 - `thing12` = 任务名称
@@ -31,7 +32,12 @@
 
 首次真机测试曾报 `requestSubscribeMessage:fail can only be invoked by user TAP gesture`。PR #35 已修复：用户点“开启提醒”后第一时间调用 `wx.requestSubscribeMessage`，之前不允许出现 await 云调用；CI 有防回归检查。
 
-**尚待最终验收：** 修复后还未在当前会话看到实际到点微信通知成功截图。下一轮优先跑一次真机 10 分钟提醒闭环；如果授权成功但未收到，再查 `reminderService` 最新部署和定时触发器。
+2026-09-03 真机继续验收时又发现两项问题：
+
+1. 仓库模板 ID 把后台真实的大写 `I` 误写成了小写 `l`，导致 `requestSubscribeMessage:fail:No template data return`；当前修复要求前端和 `reminderService` 使用上面的真实模板 ID。
+2. “提醒时间”原先只有授权成功后才显示，流程写反；应当是先选事项 + 日期 + 具体时间，再点“开启提醒”发起订阅授权。
+
+**尚待最终验收：** 修复合并并重新部署后，先确认真机能弹出订阅授权，再跑一次约 10 分钟的真实到点提醒闭环；如果授权成功但未收到，再查 `reminderService` 最新部署和定时触发器。
 
 ## TIFF / 电脑显微图片最终方案
 
@@ -79,7 +85,7 @@ PR #38 将其改成独立网页工作流；PR #40 清理小程序中的 blocked 
 ## 当前 P0
 
 1. **独立网页 TIFF 真文件验收**：打开 `https://cell-diary.vercel.app/microscopy-import`，真实 TIFF 选择 → 预览 → 保存 → 刷新后记录仍在 → PNG 下载。
-2. **微信到点提醒真机闭环验收**：订阅授权 → 保存 → 退出 → 实际收到通知 → 点击返回对应 Cell。
+2. **微信到点提醒真机闭环验收**：先选事项/日期/具体时间 → 订阅授权 → 保存 → 退出 → 实际收到通知 → 点击返回对应 Cell。
 
 两项通过后再讨论网页与小程序统一账号、Cell/Record 同步；不要在验收前重新引入复杂登录。
 
