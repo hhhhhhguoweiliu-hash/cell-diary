@@ -2,11 +2,26 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { HelpOutcome, HelpResponse, RepositoryState } from "@/domain/models";
-import { addHelpResponse, recordHelpAction, resolveHelpCase } from "@/domain/mutations";
+import {
+  addCommunityComment,
+  addHelpResponse,
+  addProtocolVersion,
+  completeProtocolExecution,
+  createCommunityPost,
+  createProtocol,
+  forkProtocol,
+  recordHelpAction,
+  resolveHelpCase,
+  startProtocolExecution,
+} from "@/domain/mutations";
 import { loadRepository, resetRepository, saveRepository } from "@/domain/repository";
 import { createSeedState } from "@/domain/seed";
 
 type RepositorySource = "loading" | "seed" | "storage" | "recovered";
+type CommunityPostInput = Parameters<typeof createCommunityPost>[1];
+type ProtocolCreateInput = Parameters<typeof createProtocol>[1];
+type ProtocolVersionInput = Parameters<typeof addProtocolVersion>[2];
+type ProtocolOutcomeInput = Parameters<typeof completeProtocolExecution>[2];
 
 interface DataContextValue {
   state: RepositoryState;
@@ -14,6 +29,13 @@ interface DataContextValue {
   submitResponse(input: Omit<HelpResponse, "id" | "createdAt" | "responderUserId">): void;
   saveAction(helpCaseId: string, summary: string, responseIds: string[]): void;
   saveOutcome(input: Omit<HelpOutcome, "id" | "resolvedAt" | "ownerUserId">): void;
+  publishCommunityPost(input: CommunityPostInput): void;
+  commentCommunityPost(postId: string, body: string): void;
+  createProtocolDraft(input: ProtocolCreateInput): void;
+  createProtocolVersion(protocolId: string, input: ProtocolVersionInput): void;
+  forkProtocolDraft(protocolId: string): void;
+  startProtocolRun(protocolId: string, cellId: string): void;
+  finishProtocolRun(executionId: string, input: ProtocolOutcomeInput): void;
   resetDevelopmentData(): void;
 }
 
@@ -57,6 +79,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
       saveOutcome(input) {
         commit((current) => resolveHelpCase(current, input));
+      },
+      publishCommunityPost(input) {
+        commit((current) => createCommunityPost(current, input));
+      },
+      commentCommunityPost(postId, body) {
+        commit((current) => addCommunityComment(current, postId, body));
+      },
+      createProtocolDraft(input) {
+        commit((current) => createProtocol(current, input));
+      },
+      createProtocolVersion(protocolId, input) {
+        commit((current) => addProtocolVersion(current, protocolId, input));
+      },
+      forkProtocolDraft(protocolId) {
+        commit((current) => forkProtocol(current, protocolId));
+      },
+      startProtocolRun(protocolId, cellId) {
+        commit((current) => startProtocolExecution(current, protocolId, cellId));
+      },
+      finishProtocolRun(executionId, input) {
+        commit((current) => completeProtocolExecution(current, executionId, input));
       },
       resetDevelopmentData() {
         const next = resetRepository(window.localStorage);
