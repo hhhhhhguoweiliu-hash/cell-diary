@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
   issues: write
 
@@ -27,33 +27,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Apply action-row runtime safety fix
-        if: ${{ github.event_name == 'push' }}
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android/app/src/main/java/com/celldiary/full/MainActivity.java')
-          s = p.read_text(encoding='utf-8')
-          old = 'private LinearLayout horizontalScrollRow(){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);HorizontalScrollView sc=new HorizontalScrollView(this);sc.setHorizontalScrollBarEnabled(false);sc.addView(row);LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(LinearLayout.VERTICAL);wrapper.addView(sc,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));return row;}'
-          new = 'private LinearLayout horizontalScrollRow(){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);return row;}'
-          if old in s:
-              p.write_text(s.replace(old, new), encoding='utf-8')
-              print('patched horizontalScrollRow')
-          else:
-              print('horizontalScrollRow already safe or source changed')
-          PY
-
-      - name: Commit action-row runtime safety fix
-        if: ${{ github.event_name == 'push' }}
-        run: |
-          if ! git diff --quiet -- android/app/src/main/java/com/celldiary/full/MainActivity.java; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add android/app/src/main/java/com/celldiary/full/MainActivity.java
-            git commit -m 'fix(android): prevent action-row parent crash [skip ci]'
-            git push
-          fi
 
       - name: Report Android build start to PR
         if: ${{ github.event_name == 'pull_request' }}
