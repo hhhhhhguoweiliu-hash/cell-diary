@@ -1,7 +1,7 @@
 const cloud=require('wx-server-sdk')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database(),_=db.command,COLLECTION='cell_diary_reminders_v1'
-const VERSION=1
+const VERSION=2
 const APPROVED_TEMPLATE={
   templateId:'neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q',
   fieldAction:'thing12',
@@ -16,6 +16,7 @@ function cfg(){return {
   fieldCell:String(process.env.REMINDER_FIELD_CELL||APPROVED_TEMPLATE.fieldCell)
 }}
 function clean(v,n){return String(v||'').trim().slice(0,n)}
+function miniProgramState(v){const value=String(v||'');return ['developer','trial','formal'].includes(value)?value:'formal'}
 function fmt(ts){const d=new Date(Number(ts));const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 async function ensure(){try{await db.createCollection(COLLECTION)}catch(e){}}
 async function sendDue(){
@@ -27,11 +28,12 @@ async function sendDue(){
       const claimed=await db.collection(COLLECTION).doc(r._id).update({data:{status:'sending',updatedAt:Date.now()}})
       if(!claimed||!claimed.stats||!claimed.stats.updated)continue
       const data={};data[c.fieldAction]={value:clean(r.actionType,20)||'查看细胞'};data[c.fieldTime]={value:fmt(r.scheduledAt)};data[c.fieldCell]={value:clean(r.cellName,20)||'显微日记'}
-      await cloud.openapi.subscribeMessage.send({touser:r.owner,page:`pages/cell/cell?id=${encodeURIComponent(r.cellId)}`,templateId:c.templateId,data,miniprogramState:'formal',lang:'zh_CN'})
-      await db.collection(COLLECTION).doc(r._id).update({data:{status:'sent',sentAt:Date.now(),updatedAt:Date.now(),lastError:''}});sent++
+      await cloud.openapi.subscribeMessage.send({touser:r.owner,page:`pages/cell/cell?id=${encodeURIComponent(r.cellId)}`,templateId:c.templateId,data,miniprogramState:miniProgramState(r.miniprogramState),lang:'zh_CN'})
+      await db.collection(COLLECTION).doc(r._id).update({data:{status:'sent',sentAt:Date.now(),updatedAt:Date.now(),lastError:'',lastErrorCode:''}});sent++
     }catch(e){
       failed++;const attempts=Number(r.attempts||0)+1
-      await db.collection(COLLECTION).doc(r._id).update({data:{status:attempts>=3?'failed':'pending',attempts,lastError:clean(e&&e.message||e,300),updatedAt:Date.now(),scheduledAt:attempts>=3?r.scheduledAt:Date.now()+15*60*1000}}).catch(()=>{})
+      const errorMessage=clean(e&&e.errMsg||e&&e.message||e,300),errorCode=clean(e&&e.errCode||'',40)
+      await db.collection(COLLECTION).doc(r._id).update({data:{status:attempts>=3?'failed':'pending',attempts,lastError:errorMessage,lastErrorCode:errorCode,updatedAt:Date.now(),scheduledAt:attempts>=3?r.scheduledAt:Date.now()+15*60*1000}}).catch(()=>{})
     }
   }
   return {ok:true,checked:due.length,sent,failed}
@@ -55,8 +57,8 @@ exports.main=async(event={})=>{
     if(!c.templateId)return {ok:false,error:'REMINDER_TEMPLATE_NOT_CONFIGURED'}
     if(!cellId||!recordId||!actionType||!Number.isFinite(scheduledAt)||scheduledAt<=Date.now())return {ok:false,error:'INVALID_REMINDER'}
     await db.collection(COLLECTION).where({owner,cellId,status:_.in(['pending','sending'])}).update({data:{status:'superseded',updatedAt:Date.now()}})
-    const now=Date.now(),doc={owner,cellId,cellName:clean(event.cellName,80),recordId,actionType,scheduledAt,status:'pending',templateId:c.templateId,configVersion:Number(event.configVersion||VERSION),attempts:0,lastError:'',createdAt:now,updatedAt:now}
-    const added=await db.collection(COLLECTION).add({data:doc});return {ok:true,id:added._id}
+    const now=Date.now(),doc={owner,cellId,cellName:clean(event.cellName,80),recordId,actionType,scheduledAt,status:'pending',templateId:c.templateId,configVersion:Number(event.configVersion||VERSION),miniprogramState:miniProgramState(event.miniprogramState),attempts:0,lastError:'',lastErrorCode:'',createdAt:now,updatedAt:now}
+    const added=await db.collection(COLLECTION).add({data:doc});return {ok:true,id:added._id,miniprogramState:doc.miniprogramState}
   }
   if(action==='sendDue')return sendDue()
   return {ok:false,error:'UNKNOWN_ACTION'}
