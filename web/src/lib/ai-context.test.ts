@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState } from "@/domain/seed";
+import { createSeedState } from "../domain/seed";
 import { buildAssistantContext } from "./ai-context";
 
 describe("AI assistant context", () => {
