@@ -69,6 +69,8 @@ AI Provider
 
 GitHub Actions：`.github/workflows/android-apk.yml`
 
+工作流已放在主分支，因此 Android 功能 PR 可以直接触发真实 APK 构建检查。
+
 当前 CI 产出：
 
 ```text
