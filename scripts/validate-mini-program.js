@@ -55,7 +55,7 @@ const app=JSON.parse(fs.readFileSync(mini('app.json'),'utf8'))
 if(app.pages.includes('pages/web-login/web-login'))throw new Error('app.json: release main must not reference paused PR #13 web-login page')
 if(app.lazyCodeLoading!=='requiredComponents')throw new Error('app.json: release must enable requiredComponents lazyCodeLoading')
 if(app.__usePrivacyCheck__!==true)throw new Error('app.json: release must enable WeChat privacy checking')
-const requiredHistoricPages=['pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback','pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case','pages/me/me']
+const requiredHistoricPages=['pages/search/search','pages/stats/stats','pages/group-compare/group-compare','pages/feedback/feedback','pages/growth/growth','pages/labs/labs','pages/lab/lab','pages/help-case/help-case','pages/me/me','pages/privacy/privacy']
 requiredHistoricPages.forEach(page=>{if(!app.pages.includes(page))throw new Error(`app.json: historic/release page missing: ${page}`)})
 const tabs=app.tabBar&&Array.isArray(app.tabBar.list)?app.tabBar.list:[]
 const tabPaths=tabs.map(x=>x.pagePath)
@@ -69,6 +69,7 @@ if(!appJs.includes("require('./utils/help-share-guard').install()"))throw new Er
 
 const addPage=fs.readFileSync(mini('pages','add','add.js'),'utf8')
 if(!/sizeType\s*:\s*\[\s*['"]original['"]\s*,\s*['"]compressed['"]\s*\]/.test(addPage))throw new Error('pages/add/add.js: microscope picker must let the user choose original or compressed')
+if(!/sourceType\s*:\s*\[\s*['"]album['"]\s*,\s*['"]camera['"]\s*\]/.test(addPage))throw new Error('pages/add/add.js: add image must keep both album and camera sources')
 const detailPage=fs.readFileSync(mini('pages','detail','detail.js'),'utf8')
 if(!/showActionSheet/.test(detailPage)||!/compressed/.test(detailPage)||!/direct/.test(detailPage))throw new Error('pages/detail/detail.js: cloud upload must let the user choose direct or compressed upload')
 
@@ -108,13 +109,20 @@ if(accountClient.includes("require('./cloud-sync')")||accountClient.includes('CO
 
 const meView=fs.readFileSync(mini('pages','me','me.wxml'),'utf8')
 const mePage=fs.readFileSync(mini('pages','me','me.js'),'utf8')
-for(const required of ['建立微信账号','去设置页建立账号','不会因此上传 Cell / Record','隐私保护指引'])if(!meView.includes(required))throw new Error(`pages/me/me.wxml: account guide/privacy UI missing ${required}`)
+for(const required of ['建立微信账号','去设置页建立账号','隐私与数据','/pages/privacy/privacy'])if(!meView.includes(required))throw new Error(`pages/me/me.wxml: simplified account/privacy UI missing ${required}`)
 for(const required of ['accountStore.isLinked','editProfile','wx.switchTab'])if(!mePage.includes(required))throw new Error(`pages/me/me.js: account guide/fallback behavior missing ${required}`)
 
 const settingsPage=fs.readFileSync(mini('pages','settings','settings.js'),'utf8')
 for(const required of ['shareFileMessage','importCustomTemplates','restoreCell','removeSavedFile','enableCloudSync','disableCloudSync','startWechatLogin','onChooseAvatar','saveWechatProfile','deleteWechatProfile','importFromTextarea'])if(!settingsPage.includes(required))throw new Error(`pages/settings/settings.js: release data/account/privacy protection missing ${required}`)
 const settingsView=fs.readFileSync(mini('pages','settings','settings.wxml'),'utf8')
-for(const required of ['数据与隐私边界','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用','微信账号','open-type="chooseAvatar"','type="nickname"','已登录不等于已启用 Cell / Record 云同步'])if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: release boundary/account text missing ${required}`)
+for(const required of ['隐私与数据','版本更新与数据保护','已归档培养批次','从 JSON 恢复','云同步授权','默认本地使用','微信账号','open-type="chooseAvatar"','type="nickname"','/pages/privacy/privacy'])if(!settingsView.includes(required))throw new Error(`pages/settings/settings.wxml: simplified settings/privacy UI missing ${required}`)
+if(settingsView.includes('① 微信账号昵称/头像')||settingsView.includes('建立微信账号不代表同意任何 AI 训练'))throw new Error('pages/settings/settings.wxml: long privacy policy copy must live on the centralized privacy page')
+
+const privacyView=fs.readFileSync(mini('pages','privacy','privacy.wxml'),'utf8')
+const privacyPage=fs.readFileSync(mini('pages','privacy','privacy.js'),'utf8')
+for(const required of ['隐私与数据','默认本地','图片与相机','微信账号与云同步','课题组、求助与分享','微信到点提醒','AI','备份与删除'])if(!privacyView.includes(required))throw new Error(`pages/privacy/privacy.wxml: centralized privacy section missing ${required}`)
+if(!privacyView.includes('相机或系统相册'))throw new Error('pages/privacy/privacy.wxml: camera/album data use must be explained')
+if(!privacyPage.includes('wx.openPrivacyContract'))throw new Error('pages/privacy/privacy.js: WeChat privacy contract entry is required')
 
 const shareView=fs.readFileSync(mini('pages','share','share.wxml'),'utf8')
 if(!/open-type="share"/.test(shareView))throw new Error('pages/share/share.wxml: WeChat card sharing must remain available')
@@ -135,7 +143,8 @@ if(!labsPage.includes("require('../../utils/shared-cloud')")||!labPage.includes(
 
 const welcome=fs.readFileSync(mini('pages','welcome','welcome.wxml'),'utf8')
 if(welcome.includes('AI 辅助观察'))throw new Error('pages/welcome/welcome.wxml: release must not advertise disabled AI image analysis')
-if(!welcome.includes('数据与隐私边界'))throw new Error('pages/welcome/welcome.wxml: onboarding must show privacy/data boundary')
+if(!welcome.includes('隐私与数据')||!welcome.includes('/pages/privacy/privacy'))throw new Error('pages/welcome/welcome.wxml: onboarding must keep a single privacy/data entry')
+if(welcome.includes('文字与数值记录会在云开发可用时同步')||welcome.includes('加入课题组不会自动公开'))throw new Error('pages/welcome/welcome.wxml: detailed privacy prose must not return to onboarding')
 const welcomePage=fs.readFileSync(mini('pages','welcome','welcome.js'),'utf8')
 if(!welcomePage.includes("wx.switchTab({url:'/pages/index/index'})"))throw new Error('pages/welcome/welcome.js: welcome must enter tabbed home with switchTab')
 if(/wx\.(?:navigateTo|redirectTo)\(\{url:\s*['"]\/pages\/(?:index\/index|labs\/labs|me\/me)/.test(welcomePage))throw new Error('pages/welcome/welcome.js: tab pages must not use navigateTo/redirectTo')
@@ -143,10 +152,11 @@ const syncDiary=fs.readFileSync(repo('cloudfunctions','syncDiary','index.js'),'u
 for(const required of ['HELP_OWNER_REQUIRED','deleteHelpCase','deleteCloudFiles','clearOwnedCellsAndRecords'])if(!syncDiary.includes(required))throw new Error(`cloudfunctions/syncDiary/index.js: privacy deletion guard missing ${required}`)
 const indexView=fs.readFileSync(mini('pages','index','index.wxml'),'utf8')
 if(!/open-type="feedback"/.test(indexView))throw new Error('pages/index/index.wxml: official WeChat feedback entry from PR #11 must remain available')
+if(!indexView.includes('🔒 隐私与数据')||!indexView.includes('/pages/privacy/privacy'))throw new Error('pages/index/index.wxml: diary home must keep the single privacy/data entry')
 const indexPage=fs.readFileSync(mini('pages','index','index.js'),'utf8')
 if(!indexPage.includes("wx.switchTab({url:'/pages/me/me'})")||!indexPage.includes("wx.switchTab({url:'/pages/labs/labs'})"))throw new Error('pages/index/index.js: tab destinations must use switchTab')
 
 const staleBranding=[[mini('pages','cell-add','cell-add.wxml'),'CELL DIARY · v1.0 RC'],[mini('pages','search','search.wxml'),'CELL DIARY · v1.0 RC'],[mini('sitemap.json'),'细胞日记本 sitemap'],[mini('utils','demo.js'),'这是细胞日记本体验数据']]
 staleBranding.forEach(([file,text])=>{if(fs.readFileSync(file,'utf8').includes(text))throw new Error(`${file}: stale release branding remains: ${text}`)})
 
-console.log(`[OK] mini-program release guard validated: ${(sourceBytes/1024).toFixed(1)} KiB isolated source, ${wxmlFiles.length} WXML files, bottom tabs, welcome tab navigation, phone account separation, shared Help/Lab access, privacy opt-in, detailed Help errors, historic pages, image policy, backup recovery`)
+console.log(`[OK] mini-program release guard validated: ${(sourceBytes/1024).toFixed(1)} KiB isolated source, ${wxmlFiles.length} WXML files, bottom tabs, centralized privacy UI, camera+album media flow, account separation, shared Help/Lab access, privacy opt-in, historic pages, image policy, backup recovery`)
