@@ -8,28 +8,20 @@
     <view class="hero-badge">🔬</view>
   </view>
 
-  <view class="account-entry" bindtap="goSettings">
-    <view><view class="account-entry-title">👤 微信账号与设置</view><view class="small muted">登录/昵称头像 · 云同步 · 数据备份 · 隐私</view></view>
+  <navigator class="account-entry" url="/pages/privacy/privacy">
+    <view class="account-entry-title">🔒 隐私与数据</view>
     <view class="account-entry-arrow">→</view>
-  </view>
-
-  <view class="card">
-    <view class="section-title">从第一天一直记到传代</view>
-    <view class="small muted">建立一次细胞档案，后续换液、处理、拍照和传代都继续追加到同一条时间线。下一次记录会自动沿用基础信息，只改今天发生变化的部分。</view>
-  </view>
+  </navigator>
 
   <view class="card lab-entry" bindtap="goLabs">
     <view class="lab-entry-top"><view><view class="section-title">🧪 课题组记忆</view><view class="lab-entry-title">回答一次，整个组以后都能用</view></view><view class="lab-entry-arrow">→</view></view>
-    <view class="small muted lab-entry-copy">组员从真实 Cell 发起「帮我看看」，师兄师姐的判断、建议和后续结果会沉淀成组内可复用案例，而不是消失在微信群里。</view>
   </view>
 
   <view class="card failure-entry" bindtap="goFailureDiary">
     <view class="failure-entry-top"><view><view class="section-title">💥 翻车日记</view><view class="failure-entry-title">翻过一次车，下次就不是从零开始</view></view><view class="failure-entry-arrow">→</view></view>
-    <view class="small muted failure-entry-copy">异常记录 → 同行判断 → 实际处理 → 最终 Outcome。只有补过“后来怎么样了”的真实问题，才会形成一篇翻车日记。</view>
   </view>
 
-  <!-- AI features are intentionally disabled in the mini-program release.
-       The related code is retained for future Web/App clients. -->
+  <!-- AI features are intentionally disabled in the mini-program release. -->
 
   <view class="summary-grid">
     <view class="summary-card"><view class="summary-value">{{stats.cells}}</view><view class="summary-label">培养中</view></view>
@@ -39,7 +31,7 @@
   </view>
 
   <view wx:if="{{focusList.length}}" class="focus card">
-    <view class="section-head"><view><view class="section-title">今日工作台</view><view class="small muted">到期事项与最近异常集中在这里</view></view><view class="focus-count">{{focusList.length}}</view></view>
+    <view class="section-head"><view class="section-title">今日工作台</view><view class="focus-count">{{focusList.length}}</view></view>
     <view wx:for="{{focusList}}" wx:key="id" class="focus-row" data-id="{{item.id}}" bindtap="openCell">
       <view class="focus-main"><view class="focus-name">{{item.displayName}}</view><view wx:if="{{item.experimentGroup}}" class="focus-group">{{item.experimentGroup}}</view><view class="small {{item.focusTone}}">{{item.focusText}}</view></view>
       <button class="quick-mini" catchtap="quickRecord" data-id="{{item.id}}">记一下</button>
@@ -54,7 +46,7 @@
     <button class="tool-btn feedback-tool" open-type="feedback">💬 反馈与建议</button>
   </view>
 
-  <view class="section-head cells-head"><view class="section-title">我的细胞</view><view class="small muted">按需要关注的优先级排列</view></view>
+  <view class="section-head cells-head"><view class="section-title">我的细胞</view></view>
   <view wx:if="{{cells.length===0}}" class="empty card">
     <view class="empty-icon">🔬</view>
     <view class="empty-title">先建立一皿细胞</view>

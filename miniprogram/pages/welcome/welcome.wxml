@@ -12,12 +12,11 @@
     <view>🧪 沉淀课题组实验记忆</view>
   </view>
 
-  <view class="card feature">
-    <view class="small muted">数据与隐私边界</view>
-    <view class="small muted">文字与数值记录会在云开发可用时同步到你的微信云端身份；显微图片默认只保存在本机，只有你主动选择才上传云端。</view>
-    <view class="small muted">加入课题组不会自动公开你的 Cell / Record；只有你主动发布的 Help Case 才会共享该问题所需的上下文。小程序发行版不启用 AI 看图。</view>
-  </view>
+  <navigator class="card feature" url="/pages/privacy/privacy">
+    <view>隐私与数据　›</view>
+  </navigator>
 
+  <!-- 数据与隐私边界的完整说明已集中到“隐私与数据”页面。 -->
   <!-- Demo entry intentionally hidden; keep loadDemo() for future onboarding use. -->
-  <button class="btn-primary" bindtap="start">了解边界，开始记录</button>
+  <button class="btn-primary" bindtap="start">开始记录</button>
 </view>
