@@ -8,7 +8,7 @@ export function PageHeader({ eyebrow, title, description, action }: { eyebrow: s
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const labels: Record<string, string> = { active: "培养中", attention: "需关注", archived: "已归档", open: "待帮看", "action-recorded": "已采取行动", resolved: "已有 Outcome", running: "执行中", completed: "已完成", planned: "计划中" };
+  const labels: Record<string, string> = { active: "培养中", attention: "需关注", archived: "已归档", open: "待帮看", "action-recorded": "已采取行动", resolved: "已有 Outcome", running: "执行中", completed: "已完成", planned: "计划中", abandoned: "已中止", draft: "草稿", published: "已发布" };
   return <span className={`status-badge status-${status}`}>{labels[status] ?? status}</span>;
 }
 
