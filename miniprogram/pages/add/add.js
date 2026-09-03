@@ -225,7 +225,7 @@ Page({
   chooseCameraAlbum(){
     const remain=4-this.data.form.images.length
     if(remain<=0)return
-    wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album'],sizeType:['original','compressed'],success:async res=>{
+    wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album','camera'],sizeType:['original','compressed'],success:async res=>{
       const current=[...this.data.form.images]
       for(const file of res.tempFiles){try{current.push(await this.saveFile(file.tempFilePath))}catch(err){current.push(file.tempFilePath)}}
       this.setData({'form.images':current.slice(0,4)})
