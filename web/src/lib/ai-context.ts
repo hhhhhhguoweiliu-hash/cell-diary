@@ -1,4 +1,4 @@
-import type { RepositoryState } from "@/domain/models";
+import type { RepositoryState } from "../domain/models";
 
 export interface AssistantContextSelection {
   cellId?: string;
