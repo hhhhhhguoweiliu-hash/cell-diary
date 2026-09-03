@@ -28,18 +28,30 @@
 - `REMINDER_FIELD_TIME`
 - `REMINDER_FIELD_CELL`
 
+## 发送版本
+
+订阅消息的 `miniprogramState` 必须跟创建 Reminder 时用户正在运行的小程序版本一致：
+
+- 开发/预览版 → `developer`
+- 体验版 → `trial`
+- 正式版 → `formal`
+
+客户端会读取 `wx.getAccountInfoSync().miniProgram.envVersion`，创建 Reminder 时保存对应运行版本；云函数发送时使用该版本。不要把发送环境永久硬编码成 `formal`，否则预览/体验联调时页面路径可能与正式版不一致而发送失败。
+
 ## 部署要求
 
 1. 拉取最新 `main`。
-2. 在微信开发者工具中重新部署 `cloudfunctions/reminderService`，选择“云端安装依赖”。
-3. `cloudfunctions/reminderService/config.json` 已声明 `subscribeMessage.send`，并配置每 5 分钟触发一次的 timer；部署后需确认 CloudBase/云开发控制台中 `reminder-every-5-min` 触发器已成功创建。
-4. 真机打开新增记录页，选择下一步事项与日期，先设置具体提醒时间，再点击“开启提醒”，确认出现微信一次性订阅授权弹窗。
-5. 建议第一次测试把时间设为当前时间后 10 分钟左右，确认 Reminder 创建、定时触发和消息回跳完整链路。
+2. 在微信开发者工具中重新部署 `cloudfunctions/reminderService`，选择“上传并部署：云端安装依赖”。
+3. **另外上传定时触发器。** `config.json` 里的 `triggers` 不等于云端已经存在触发器；在微信开发者工具中对 `reminderService` 执行“上传触发器”（或在云开发/CloudBase 控制台手工确认/创建）。
+4. 云端必须真实存在 `reminder-every-5-min`，cron 为 `0 */5 * * * * *`。这是 7 字段 cron，表示每 5 分钟一次。
+5. 真机打开新增记录页，选择下一步事项与日期，先设置具体提醒时间，再点击“开启提醒”，确认出现微信一次性订阅授权弹窗。
+6. 建议测试把时间设为当前时间后 10 分钟左右；由于扫描周期是 5 分钟，消息可能在到点后的下一次扫描才送达。
+7. 如果授权正常但仍未收到，优先检查 `cell_diary_reminders_v1` 中对应记录的 `status / attempts / lastError / lastErrorCode / miniprogramState`，再判断模板参数、页面路径或用户订阅额度问题。
 
 ## Reminder 数据
 
-集合：`cell_diary_reminders_v1`。主要字段：`owner`、`cellId`、`recordId`、`actionType`、`scheduledAt`、`status`、`templateId`、`configVersion`、`attempts`、`createdAt`、`updatedAt`。
+集合：`cell_diary_reminders_v1`。主要字段：`owner`、`cellId`、`recordId`、`actionType`、`scheduledAt`、`status`、`templateId`、`configVersion`、`miniprogramState`、`attempts`、`lastError`、`lastErrorCode`、`createdAt`、`updatedAt`。
 
 状态：`pending → sending → sent`；取消为 `cancelled`；新提醒替换旧提醒为 `superseded`；连续失败 3 次为 `failed`。
 
-发送成功后消息点击进入对应 Cell 页面。
+发送成功后会进入微信“服务通知”，点击消息返回对应 Cell。

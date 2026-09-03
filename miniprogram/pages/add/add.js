@@ -313,7 +313,7 @@ Page({
     })
   },
   leaveRecordPage(){wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/cell/cell?id=${this.data.cellId}`})})},
-  save(){
+  async save(){
     try{
       const form=clone(this.data.form)
       const recordedAt=observationTime(form.recordDate,form.recordTime)
@@ -326,12 +326,21 @@ Page({
       if(this.data.customConditionVisible&&!String(form.condition||'').trim()){wx.showToast({title:'请填写自定义培养条件',icon:'none'});return}
       if(recordOperations.hasOperation(form,'铺板')&&!String(form.plating&&form.plating.plateFormat||'').trim()){wx.showToast({title:'请选择孔板规格',icon:'none'});return}
       if(recordOperations.hasOperation(form,'铺板')&&form.plating.plateFormat==='其他'&&!String(form.plating.customPlateFormat||'').trim()){wx.showToast({title:'请填写孔板规格',icon:'none'});return}
+      if(form.reminderEnabled){
+        const scheduledAt=reminders.combineLocal(form.nextActionDate,form.reminderTime)
+        if(!Number.isFinite(scheduledAt)||scheduledAt<=Date.now()){wx.showToast({title:'提醒时间需要晚于现在',icon:'none'});return}
+      }
       const record=storage.addObservation(this.data.cellId,form)
       if(this.data.reminderTouched){
-        const task=form.reminderEnabled
-          ? reminders.upsert({cell:this.data.cell,record,actionType:form.nextActionType,date:form.nextActionDate,time:form.reminderTime,templateId:form.reminderTemplateId,configVersion:form.reminderConfigVersion})
-          : reminders.cancelByCell(this.data.cellId)
-        task.catch(err=>console.warn('Reminder sync failed:',err&&err.message))
+        try{
+          if(form.reminderEnabled)await reminders.upsert({cell:this.data.cell,record,actionType:form.nextActionType,date:form.nextActionDate,time:form.reminderTime,templateId:form.reminderTemplateId,configVersion:form.reminderConfigVersion})
+          else await reminders.cancelByCell(this.data.cellId)
+        }catch(err){
+          console.warn('Reminder sync failed:',err&&err.message)
+          const title=form.reminderEnabled?'记录已保存，但提醒未创建':'记录已保存，但提醒状态未同步'
+          wx.showModal({title,content:reminders.friendlyError(err),showCancel:false,success:()=>this.finishAfterSave(form),fail:()=>this.finishAfterSave(form)})
+          return
+        }
       }
       wx.showToast({title:'记录已保存',icon:'success'})
       setTimeout(()=>this.finishAfterSave(form),320)
