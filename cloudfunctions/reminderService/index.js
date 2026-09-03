@@ -3,7 +3,7 @@ cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database(),_=db.command,COLLECTION='cell_diary_reminders_v1'
 const VERSION=1
 const APPROVED_TEMPLATE={
-  templateId:'neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q',
+  templateId:'neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q',
   fieldAction:'thing12',
   fieldTime:'time33',
   fieldCell:'thing24'
