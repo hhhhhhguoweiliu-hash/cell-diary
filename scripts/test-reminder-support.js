@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path')
 const utilPath=path.join(__dirname,'..','miniprogram','utils','reminders.js')
 const util=require(utilPath)
+const {formatChinaTime}=require(path.join(__dirname,'..','cloudfunctions','reminderService','time.js'))
 const utilSource=fs.readFileSync(utilPath,'utf8')
 const add=fs.readFileSync(path.join(__dirname,'..','miniprogram','pages','add','add.js'),'utf8')
 const view=fs.readFileSync(path.join(__dirname,'..','miniprogram','pages','add','add.wxml'),'utf8')
@@ -10,11 +11,14 @@ const TODO_TEMPLATE_ID='ORW29UTQDRjKULCZu7d3zvVfQjNhkPhxi4SyBZV4tPM'
 const LEGACY_TEMPLATE_ID='neGrOhtI2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
 const WRONG_LEGACY_TEMPLATE_ID='neGrOhtl2yPJLMVecO6Fsga1ktQdf9LvHn8Qj5vm-2Q'
 if(!Number.isFinite(util.combineLocal('2026-09-03','09:00')))throw new Error('combineLocal failed')
+if(formatChinaTime(Date.UTC(2026,8,3,11,39))!=='2026-09-03 19:39')throw new Error('service notification time must render as UTC+8 China time')
+if(formatChinaTime(Date.UTC(2026,11,31,18,5))!=='2027-01-01 02:05')throw new Error('China time formatter must handle day/year rollover')
 if(util.TEMPLATE_ID!==TODO_TEMPLATE_ID)throw new Error('client must use the approved 待办事项提醒 template ID')
 if(util.CONFIG_VERSION!==4)throw new Error('todo reminder migration must use config version 4')
 if(!utilSource.includes(`const TEMPLATE_ID='${TODO_TEMPLATE_ID}'`))throw new Error('todo template ID must be available client-side for immediate tap subscription')
 if(!cloud.includes(`templateId:'${TODO_TEMPLATE_ID}'`))throw new Error('cloud reminder service must use the todo template by default')
 if(!cloud.includes(`templateId:'${LEGACY_TEMPLATE_ID}'`))throw new Error('cloud service must preserve the previous template for already-authorized pending reminders')
+if(!cloud.includes("const {formatChinaTime}=require('./time')")||!cloud.includes('formatChinaTime(r.scheduledAt)'))throw new Error('cloud service must use the deterministic China time formatter')
 if(utilSource.includes(LEGACY_TEMPLATE_ID))throw new Error('new subscriptions must not continue requesting the legacy template')
 if(utilSource.includes(WRONG_LEGACY_TEMPLATE_ID)||cloud.includes(WRONG_LEGACY_TEMPLATE_ID))throw new Error('ambiguous lowercase-l legacy template ID must not return')
 for(const token of ["fieldProject:'thing21'","fieldTime:'time11'","fieldContent:'thing1'","fieldTask:'thing20'",'请按计划完成本次细胞培养操作','templateForRecord'])if(!cloud.includes(token))throw new Error(`missing todo template mapping ${token}`)
@@ -39,4 +43,4 @@ const openapi=(config.permissions&&config.permissions.openapi)||[]
 if(openapi.length!==1||openapi[0]!=='subscribeMessage.send')throw new Error('reminder service should only require subscribeMessage.send OpenAPI permission')
 const trigger=(config.triggers||[]).find(item=>item&&item.name==='reminder-every-5-min')
 if(!trigger||trigger.type!=='timer'||trigger.config!=='0 */5 * * * * *')throw new Error('5-minute reminder timer config missing')
-console.log('[OK] next-action reminders: 待办事项提醒 v4, legacy pending compatibility, runtime-aware delivery, confirmed reminder creation, timer config, pre-authorization time selection, direct user tap subscription, retry guard')
+console.log('[OK] next-action reminders: 待办事项提醒 v4, China-time display, legacy pending compatibility, runtime-aware delivery, confirmed reminder creation, timer config, pre-authorization time selection, direct user tap subscription, retry guard')

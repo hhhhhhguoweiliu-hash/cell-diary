@@ -1,4 +1,5 @@
 const cloud=require('wx-server-sdk')
+const {formatChinaTime}=require('./time')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database(),_=db.command,COLLECTION='cell_diary_reminders_v1'
 const VERSION=4
@@ -25,7 +26,6 @@ function cfg(){return {
 }}
 function clean(v,n){return String(v||'').trim().slice(0,n)}
 function miniProgramState(v){const value=String(v||'');return ['developer','trial','formal'].includes(value)?value:'formal'}
-function fmt(ts){const d=new Date(Number(ts));const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 async function ensure(){try{await db.createCollection(COLLECTION)}catch(e){}}
 function templateForRecord(r,c){
   if(String(r&&r.templateId||'')===LEGACY_TEMPLATE.templateId)return Object.assign({legacy:true},LEGACY_TEMPLATE)
@@ -42,11 +42,11 @@ async function sendDue(){
       const spec=templateForRecord(r,c),data={}
       if(spec.legacy){
         data[spec.fieldAction]={value:clean(r.actionType,20)||'查看细胞'}
-        data[spec.fieldTime]={value:fmt(r.scheduledAt)}
+        data[spec.fieldTime]={value:formatChinaTime(r.scheduledAt)}
         data[spec.fieldCell]={value:clean(r.cellName,20)||'显微日记'}
       }else{
         data[spec.fieldProject]={value:clean(r.cellName,20)||'显微日记'}
-        data[spec.fieldTime]={value:fmt(r.scheduledAt)}
+        data[spec.fieldTime]={value:formatChinaTime(r.scheduledAt)}
         data[spec.fieldContent]={value:'请按计划完成本次细胞培养操作'}
         data[spec.fieldTask]={value:clean(r.actionType,20)||'查看细胞'}
       }
