@@ -6,7 +6,7 @@ import { addHelpResponse, recordHelpAction, resolveHelpCase } from "@/domain/mut
 import { loadRepository, resetRepository, saveRepository } from "@/domain/repository";
 import { createSeedState } from "@/domain/seed";
 
-type RepositorySource = "loading" | "seed" | "storage" | "recovered";
+type RepositorySource = "loading" | "seed" | "storage" | "recovered" | "legacy";
 
 interface DataContextValue {
   state: RepositoryState;

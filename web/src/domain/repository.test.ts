@@ -22,6 +22,27 @@ describe("versioned repository", () => {
     storage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 99, data: { cells: [] } }));
     const result = loadRepository(storage);
     expect(result.source).toBe("recovered");
-    expect(result.state.cells.length).toBeGreaterThan(0);
+    expect(result.state.cells).toEqual([]);
+    expect(() => saveRepository(storage, result.state)).toThrow();
+    expect(storage.getItem(STORAGE_KEY)).toContain('99');
+  });
+
+  it("starts without developer records or identity", () => {
+    const state = loadRepository(new MemoryStorage()).state;
+    expect(state.cells).toEqual([]);
+    expect(state.records).toEqual([]);
+    expect(state.users.map((user) => user.id)).toEqual(["local-user"]);
+  });
+
+  it("preserves legacy user edits byte-for-byte without rendering the development identity", () => {
+    const storage = new MemoryStorage();
+    const state = createSeedState();
+    state.users.push({ id: "user-liu", displayName: "legacy", avatarInitials: "x", roleLabel: "test" });
+    const raw = JSON.stringify({ schemaVersion: 1, data: state, userNote: "keep this" });
+    storage.setItem(STORAGE_KEY, raw);
+    expect(loadRepository(storage).source).toBe("legacy");
+    expect(loadRepository(storage).state.users).toHaveLength(1);
+    expect(() => saveRepository(storage, createSeedState())).toThrow();
+    expect(storage.getItem(STORAGE_KEY)).toBe(raw);
   });
 });

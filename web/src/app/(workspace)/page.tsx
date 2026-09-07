@@ -23,7 +23,7 @@ export default function DashboardPage() {
       <article><span>课题组待帮看</span><strong>{helpCases.filter((help) => help.status === "open").length}</strong><small>回答一次，以后还能复用</small></article>
     </section>
     <section className="dashboard-grid">
-      <article className="feature-card">
+      {featured ? <article className="feature-card">
         <div className="feature-media"><MediaImage asset={featuredAsset} priority sizes="(max-width: 760px) 100vw, 48vw" /><div className="micrograph-label">P{featured?.passage} · {featured?.latestConfluence}% confluence</div></div>
         <div className="feature-copy">
           <div className="card-kicker"><span className="live-dot" />正在发生</div>
@@ -32,7 +32,7 @@ export default function DashboardPage() {
           <div className="feature-stats"><span><b>{records.filter((record) => record.cellId === featured?.id).length}</b> 时间点</span><span><b>{featured?.passage}</b> Passage</span><span><b>{featured?.latestConfluence}%</b> 最近汇合</span></div>
           {featured ? <Link className="arrow-link" href={`/cells/${featured.id}`}>打开完整 Cell Diary →</Link> : null}
         </div>
-      </article>
+      </article> : <article className="panel-card"><h2>从你的第一条记录开始</h2><p>这里还没有 Cell 记录。电脑导入的图片与记录可在显微图片工作台查看。</p><Link className="button primary" href="/microscopy-import">打开显微图片工作台</Link></article>}
       <aside className="focus-stack">
         <article className="panel-card warm-card"><div className="panel-heading"><span className="card-kicker">NEXT ACTION</span><StatusBadge status="attention" /></div><h2>补上“后来怎么样了”</h2><p>{needsOutcome[0]?.question ?? "当前没有等待 Outcome 的求助。"}</p>{needsOutcome[0] ? <Link className="arrow-link" href={`/help/${needsOutcome[0].id}`}>记录实际结果 →</Link> : <Link className="arrow-link" href="/help">查看求助 →</Link>}</article>
         <article className="panel-card"><span className="card-kicker">LAB MEMORY</span><h2>{activeLab?.name ?? "尚未加入课题组"}</h2><p>{activeLab?.description}</p>{activeLab ? <Link className="arrow-link" href={`/labs/${activeLab.id}`}>进入课题组 →</Link> : null}</article>

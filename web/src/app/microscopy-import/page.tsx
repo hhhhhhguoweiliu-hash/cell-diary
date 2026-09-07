@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import * as UTIF from "utif";
 import styles from "./page.module.css";
+import { MAX_BACKUP_BYTES, parseBackup, serializeBackup } from "@/lib/microscopy-backup";
 import {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_PIXELS,
@@ -21,6 +22,7 @@ import {
   deleteMicroscopyRecord,
   listMicroscopyRecords,
   saveMicroscopyRecord,
+  restoreMicroscopyRecords,
 } from "@/lib/microscopy-records";
 
 type ImportItem = {
@@ -157,26 +159,30 @@ export default function MicroscopyImportPage() {
   const [observedAt, setObservedAt] = useState(nowForInput);
   const [note, setNote] = useState("");
   const [recent, setRecent] = useState<StoredMicroscopyRecord[]>([]);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
 
   const tiffCount = useMemo(() => items.filter((item) => item.isTiff).length, [items]);
 
   useEffect(() => {
     let cancelled = false;
     listMicroscopyRecords()
-      .then((records) => { if (!cancelled) setRecent(records.slice(0, 8)); })
-      .catch(() => undefined);
+      .then((records) => { if (!cancelled) setRecent(records); })
+      .catch(() => { if (!cancelled) setBackupMessage("无法读取本机记录，请勿清理浏览器数据，稍后重试。"); });
     return () => { cancelled = true; };
   }, []);
 
   async function refreshRecent() {
     const records = await listMicroscopyRecords();
-    setRecent(records.slice(0, 8));
+    setRecent(records);
   }
 
   async function onFiles(event: ChangeEvent<HTMLInputElement>) {
     setError("");
     setSuccess("");
-    const files = Array.from(event.target.files || []).slice(0, MAX_FILES);
+    const selected = Array.from(event.target.files || []);
+    if (selected.length > MAX_FILES) { setError(`最多选择 ${MAX_FILES} 张，本次未导入，请分批选择。`); event.target.value = ""; return; }
+    const files = selected;
     if (!files.length) return;
     setBusy(true);
     const next: ImportItem[] = [];
@@ -255,8 +261,36 @@ export default function MicroscopyImportPage() {
   }
 
   async function removeRecent(id: string) {
-    await deleteMicroscopyRecord(id);
-    await refreshRecent();
+    if (!window.confirm("删除这条本机记录及预览？原始文件不会被删除。建议先导出备份。")) return;
+    try { await deleteMicroscopyRecord(id); await refreshRecent(); }
+    catch { setBackupMessage("删除失败，请重试。原始文件不受影响。"); }
+  }
+
+  async function exportBackup(records?: StoredMicroscopyRecord[]) {
+    setBackupBusy(true);
+    try {
+      const raw = serializeBackup(records ?? await listMicroscopyRecords());
+      const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
+      downloadDataUrl(url, `cell-diary-backup-${Date.now()}.json`);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupMessage("已发起备份下载，请确认文件已保存。包含文字与预览，不包含原始 TIFF。");
+    } catch (err) { setBackupMessage(err instanceof Error ? err.message : "备份失败"); }
+    finally { setBackupBusy(false); }
+  }
+
+  async function importBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setBackupBusy(true);
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("备份超过 200 MB，请分批恢复。");
+      const records = parseBackup(await file.text());
+      const count = await restoreMicroscopyRecords(records);
+      await refreshRecent();
+      setBackupMessage(`已恢复 ${count} 条记录，跳过 ${records.length - count} 条相同记录；已有记录未被覆盖。`);
+    } catch (err) { setBackupMessage(err instanceof Error ? err.message : "恢复失败"); }
+    finally { setBackupBusy(false); }
   }
 
   return <main className={styles.page}>
@@ -295,7 +329,7 @@ export default function MicroscopyImportPage() {
       <section className={styles.card}>
         <div className={styles.sectionTitle}><div><span>02</span><h2>填写这次记录</h2></div><strong>保存在当前电脑</strong></div>
         <div className={styles.formGrid}>
-          <label><span>细胞 / 样本名称</span><input value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 ARPE-19 · 缺氧组" /></label>
+          <label><span>细胞 / 样本名称</span><input value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 样本 A · 对照组" /></label>
           <label><span>观察时间</span><input type="datetime-local" value={observedAt} onChange={(event) => setObservedAt(event.target.value)} /></label>
           <label><span>操作</span><select value={operation} onChange={(event) => setOperation(event.target.value)}><option>观察/拍照</option><option>换液</option><option>传代</option><option>加药</option><option>转染</option><option>染色/成像</option><option>其他</option></select></label>
           <label className={styles.wide}><span>备注</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="记录今天值得记住的变化……" rows={4} /></label>
@@ -309,12 +343,26 @@ export default function MicroscopyImportPage() {
       </section>
 
       <section className={styles.card}>
-        <div className={styles.sectionTitle}><div><span>03</span><h2>这台电脑上的最近记录</h2></div><strong>{recent.length ? `${recent.length} 条` : "暂无"}</strong></div>
+        <div className={styles.sectionTitle}><div><span>03</span><h2>这台电脑上的记录</h2></div><strong>{recent.length ? `${recent.length} 条` : "暂无"}</strong></div>
+        <div className={styles.actions}>
+          <button className={styles.secondaryButton} disabled={backupBusy} type="button" onClick={() => exportBackup()}>导出完整备份</button>
+          <label>恢复备份 <input aria-label="恢复备份" type="file" accept=".json,application/json" disabled={backupBusy} onChange={importBackup} /></label>
+        </div>
+        <p className={styles.hint}>备份与恢复免费，仅在本机处理。备份包含记录和预览图；请另外保留科研原始文件。</p>
+        {backupMessage && <p role="status">{backupMessage}</p>}
         {!recent.length ? <p className={styles.muted}>保存第一条记录后，会显示在这里。网页目前采用本地优先，不需要微信登录。</p> : <div className={styles.historyList}>
           {recent.map((record) => <article key={record.id} className={styles.historyItem}>
             <div className={styles.historyThumb}>{record.assets[0] ? <Image src={record.assets[0].previewDataUrl} alt={record.cellName} fill sizes="84px" unoptimized /> : null}</div>
             <div className={styles.historyCopy}><strong>{record.cellName}</strong><span>{record.operation} · {record.observedAt.replace("T", " ")}</span><small>{record.assets.length} 张图片{record.assets.some((asset) => asset.isTiff) ? " · 含 TIFF" : ""}{record.note ? ` · ${record.note}` : ""}</small></div>
             <button className={styles.textButton} type="button" onClick={() => removeRecent(record.id)}>删除</button>
+            <details style={{ gridColumn: "1 / -1" }}><summary>查看全部图片与备份</summary>
+              <div className={styles.previewGrid}>{record.assets.map((asset) => <div key={asset.id}>
+                <div className={styles.previewImage}><Image src={asset.previewDataUrl} alt={asset.name} fill sizes="(max-width: 720px) 100vw, 30vw" unoptimized /></div>
+                <p style={{ overflowWrap: "anywhere" }}>{asset.name}</p>
+                <button className={styles.textButton} type="button" onClick={() => downloadDataUrl(asset.previewDataUrl, `${asset.name}-preview.png`)}>下载 PNG 预览</button>
+              </div>)}</div>
+              <button className={styles.secondaryButton} type="button" disabled={backupBusy} onClick={() => exportBackup([record])}>备份这条记录</button>
+            </details>
           </article>)}
         </div>}
       </section>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useData } from "./data-provider";
+import { STORAGE_KEY } from "@/domain/repository";
 
 const navigation = [
   { href: "/", label: "今日工作台", icon: "⌁" },
@@ -12,8 +13,18 @@ const navigation = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { state, source, resetDevelopmentData } = useData();
+  const { state, source } = useData();
   const user = state.users.find((item) => item.id === state.activeUserId);
+  function exportPreservedData() {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "cell-diary-preserved-workspace.json";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <div className="workspace-shell">
@@ -31,16 +42,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="sidebar-note">
           <span className="pulse-dot" aria-hidden="true" />
-          Mock repository v{state.schemaVersion} · revision {state.revision}
+          本地工作台 · 云同步尚未连接
         </div>
       </aside>
       <div className="workspace-main">
         <header className="dev-banner">
           <div>
-            <strong>开发数据身份（Mock）</strong>
-            <span>{user?.displayName ?? "未命名用户"} · 不是正式登录 · {source === "recovered" ? "已从未知数据恢复" : "本地 P0 数据"}</span>
+            <strong>{user?.displayName ?? "本地用户"}</strong>
+            <span>{source === "legacy" || source === "recovered" ? "旧版数据保留在本机，尚未迁移；请先导出备份。" : "无需登录，可免费在本机记录显微图片。"}</span>
           </div>
-          <button className="text-button" type="button" onClick={resetDevelopmentData}>重置开发数据</button>
+          {source === "legacy" || source === "recovered" ? <button className="text-button" type="button" onClick={exportPreservedData}>导出保留的旧版数据</button> : null}
         </header>
         <main className="page-frame">{children}</main>
         <nav className="mobile-nav" aria-label="移动端主导航">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canReadDiary } from "./access";
-import { createSeedState } from "./seed";
+import { createSeedState } from "./test-fixture";
 
 describe("diary share grant", () => {
   it("does not treat a private diary as public", () => {

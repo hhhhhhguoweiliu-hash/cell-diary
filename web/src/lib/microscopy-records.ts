@@ -1,3 +1,5 @@
+import { planRestore } from "./microscopy-backup";
+
 export interface StoredMicroscopyAsset {
   id: string;
   name: string;
@@ -83,6 +85,29 @@ export async function deleteMicroscopyRecord(id: string) {
 
 export function createMicroscopyRecordId(now = Date.now()) {
   return `micro_${now}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function restoreMicroscopyRecords(incoming: StoredMicroscopyRecord[]) {
+  const db = await openDb();
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const target = tx.objectStore(STORE_NAME);
+      let count = 0;
+      let failure: unknown;
+      const request = target.getAll();
+      request.onsuccess = () => {
+        try {
+          const additions = planRestore(request.result, incoming);
+          count = additions.length;
+          additions.forEach((record) => target.add(record));
+        } catch (error) { failure = error; tx.abort(); }
+      };
+      tx.oncomplete = () => resolve(count);
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error("恢复失败，未写入任何记录。"));
+      tx.onerror = () => reject(tx.error ?? new Error("恢复失败，未写入任何记录。"));
+    });
+  } finally { db.close(); }
 }
 
 export function createMicroscopyAssetId(index: number, now = Date.now()) {

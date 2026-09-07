@@ -5,17 +5,17 @@ function loadDemo(){
   if(exists) return {created:false}
 
   const cell = storage.createCell({
-    name:'ARPE-19',
-    alias:'Demo 缺氧模型',
+    name:'示例细胞（虚构）',
+    alias:'体验培养时间线',
     passage:'18',
     vessel:'6孔板',
-    condition:'缺氧处理',
-    medium:'DMEM/F12',
-    experimentGroup:'ARPE-19-Hypoxia-Demo',
+    condition:'示例条件',
+    medium:'示例培养基',
+    experimentGroup:'虚构体验组',
     startedAt:'2026-08-01',
     nextActionType:'实验总结',
     nextActionDate:'2026-08-08',
-    note:'这是显微日记体验数据，不用于科研分析。'
+    note:'这是纯虚构体验数据，不代表开发者或任何用户的实验，不用于科研分析。'
   })
 
   const cells = storage.getCells().map(c=>c.id===cell.id?Object.assign({},c,{isDemo:true}):c)
@@ -42,16 +42,16 @@ function loadDemo(){
     },
     {
       passage:'18',
-      condition:'缺氧处理',
+      condition:'示例处理',
       confluence:75,
       morphology:'细胞密度增加，观察处理后状态变化',
-      operation:'缺氧处理',
+      operation:'示例处理',
       score:'watch',
-      note:'Day 3 缺氧处理观察示例记录'
+      note:'Day 3 处理观察示例记录'
     },
     {
       passage:'18',
-      condition:'缺氧处理',
+      condition:'示例处理',
       confluence:82,
       morphology:'完成实验观察节点，建议结合对照分析',
       operation:'荧光观察',
@@ -61,7 +61,7 @@ function loadDemo(){
   ]
 
   records.forEach(item=>storage.addObservation(cell.id,Object.assign({},item,{
-    experimentGroup:'ARPE-19-Hypoxia-Demo'
+    experimentGroup:'虚构体验组'
   })))
 
   return {created:true}
