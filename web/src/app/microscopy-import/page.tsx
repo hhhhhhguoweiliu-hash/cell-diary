@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import { MicroscopyHistory } from "@/components/microscopy-history";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import * as UTIF from "utif";
 import styles from "./page.module.css";
+import { MAX_BACKUP_BYTES, parseBackup, serializeBackup } from "@/lib/microscopy-backup";
 import {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_PIXELS,
@@ -15,15 +17,13 @@ import {
   isTiffName,
 } from "@/lib/microscopy-import";
 import {
-  MICROSCOPY_RECORD_SCHEMA_VERSION,
   StoredMicroscopyRecord,
-  buildMicroscopyBackup,
   createMicroscopyAssetId,
   createMicroscopyRecordId,
   deleteMicroscopyRecord,
-  importMicroscopyBackupText,
   listMicroscopyRecords,
   saveMicroscopyRecord,
+  restoreMicroscopyRecords,
 } from "@/lib/microscopy-records";
 
 type ImportItem = {
@@ -42,7 +42,6 @@ type ImportItem = {
 };
 
 const MAX_FILES = 20;
-const MAX_BACKUP_BYTES = 300 * 1024 * 1024;
 
 function firstTag(ifd: Record<string, unknown>, tag: string, fallback: number) {
   const value = ifd[tag];
@@ -154,43 +153,37 @@ export default function MicroscopyImportPage() {
   const [items, setItems] = useState<ImportItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [backupBusy, setBackupBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [backupError, setBackupError] = useState("");
-  const [backupMessage, setBackupMessage] = useState("");
   const [cellName, setCellName] = useState("");
   const [operation, setOperation] = useState("观察/拍照");
   const [observedAt, setObservedAt] = useState(nowForInput);
   const [note, setNote] = useState("");
   const [recent, setRecent] = useState<StoredMicroscopyRecord[]>([]);
-  const [recordCount, setRecordCount] = useState(0);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
 
   const tiffCount = useMemo(() => items.filter((item) => item.isTiff).length, [items]);
 
   useEffect(() => {
     let cancelled = false;
     listMicroscopyRecords()
-      .then((records) => {
-        if (!cancelled) {
-          setRecent(records.slice(0, 8));
-          setRecordCount(records.length);
-        }
-      })
-      .catch(() => undefined);
+      .then((records) => { if (!cancelled) setRecent(records); })
+      .catch(() => { if (!cancelled) setBackupMessage("无法读取本机记录，请勿清理浏览器数据，稍后重试。"); });
     return () => { cancelled = true; };
   }, []);
 
   async function refreshRecent() {
     const records = await listMicroscopyRecords();
-    setRecent(records.slice(0, 8));
-    setRecordCount(records.length);
+    setRecent(records);
   }
 
   async function onFiles(event: ChangeEvent<HTMLInputElement>) {
     setError("");
     setSuccess("");
-    const files = Array.from(event.target.files || []).slice(0, MAX_FILES);
+    const selected = Array.from(event.target.files || []);
+    if (selected.length > MAX_FILES) { setError(`最多选择 ${MAX_FILES} 张，本次未导入，请分批选择。`); event.target.value = ""; return; }
+    const files = selected;
     if (!files.length) return;
     setBusy(true);
     const next: ImportItem[] = [];
@@ -219,7 +212,6 @@ export default function MicroscopyImportPage() {
     const now = Date.now();
     const record: StoredMicroscopyRecord = {
       id: createMicroscopyRecordId(now),
-      schemaVersion: MICROSCOPY_RECORD_SCHEMA_VERSION,
       cellName: cellName.trim(),
       operation: operation.trim() || "观察/拍照",
       observedAt: observedAt || nowForInput(),
@@ -229,10 +221,10 @@ export default function MicroscopyImportPage() {
     };
     try {
       await saveMicroscopyRecord(record);
-      await refreshRecent();
       setSuccess("已保存到这台电脑浏览器的显微日记记录中。原始 TIFF/图片仍留在原文件夹，没有自动上传云端。");
       setItems([]);
       setNote("");
+      try { await refreshRecent(); } catch { setSuccess("记录已保存，但列表刷新失败；请重新加载页面，不必重复保存。"); }
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存失败");
     } finally {
@@ -269,52 +261,37 @@ export default function MicroscopyImportPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function exportAllLocalRecords() {
-    setBackupError("");
-    setBackupMessage("");
-    setBackupBusy(true);
-    try {
-      const records = await listMicroscopyRecords();
-      if (!records.length) throw new Error("这台浏览器还没有可备份的显微记录");
-      const backup = buildMicroscopyBackup(records);
-      const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      downloadDataUrl(url, `cell-diary-microscopy-backup-${Date.now()}.json`);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setBackupMessage(`已导出 ${records.length} 条本地记录及其 PNG 预览。请把备份文件放在安全位置。`);
-    } catch (err) {
-      setBackupError(err instanceof Error ? err.message : "备份失败");
-    } finally {
-      setBackupBusy(false);
-    }
+  async function removeRecent(id: string) {
+    if (!window.confirm("删除这条本机记录及预览？原始文件不会被删除。建议先导出备份。")) return;
+    try { await deleteMicroscopyRecord(id); await refreshRecent(); }
+    catch { setBackupMessage("删除失败，请重试。原始文件不受影响。"); }
   }
 
-  async function restoreBackup(event: ChangeEvent<HTMLInputElement>) {
-    setBackupError("");
-    setBackupMessage("");
+  async function exportBackup(records?: StoredMicroscopyRecord[]) {
+    setBackupBusy(true);
+    try {
+      const raw = serializeBackup(records ?? await listMicroscopyRecords());
+      const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
+      downloadDataUrl(url, `cell-diary-backup-${Date.now()}.json`);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupMessage("已发起备份下载，请确认文件已保存。包含文字与预览，不包含原始 TIFF。");
+    } catch (err) { setBackupMessage(err instanceof Error ? err.message : "备份失败"); }
+    finally { setBackupBusy(false); }
+  }
+
+  async function importBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > MAX_BACKUP_BYTES) {
-      setBackupError("备份文件过大，当前恢复上限为 300 MB");
-      return;
-    }
     setBackupBusy(true);
     try {
-      const count = await importMicroscopyBackupText(await file.text());
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("备份超过 300 MB，请分批恢复。");
+      const records = parseBackup(await file.text());
+      const count = await restoreMicroscopyRecords(records);
       await refreshRecent();
-      setBackupMessage(`已恢复 ${count} 条记录。相同记录 ID 会原位更新，不会先清空现有数据。`);
-    } catch (err) {
-      setBackupError(err instanceof Error ? err.message : "恢复失败");
-    } finally {
-      setBackupBusy(false);
-    }
-  }
-
-  async function removeRecent(id: string) {
-    if (!window.confirm("确认删除这条本地记录？删除后只能通过此前导出的备份恢复。")) return;
-    await deleteMicroscopyRecord(id);
-    await refreshRecent();
+      setBackupMessage(`已恢复 ${count} 条记录，跳过 ${records.length - count} 条相同记录；已有记录未被覆盖。`);
+    } catch (err) { setBackupMessage(err instanceof Error ? err.message : "恢复失败"); }
+    finally { setBackupBusy(false); }
   }
 
   return <main className={styles.page}>
@@ -352,43 +329,33 @@ export default function MicroscopyImportPage() {
 
       <section className={styles.card}>
         <div className={styles.sectionTitle}><div><span>02</span><h2>填写这次记录</h2></div><strong>保存在当前电脑</strong></div>
+        <datalist id="known-samples">{Array.from(new Set(recent.map((record) => record.cellName))).map((name) => <option key={name} value={name} />)}</datalist>
         <div className={styles.formGrid}>
-          <label><span>细胞 / 样本名称</span><input value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 ARPE-19 · 缺氧组" /></label>
+          <label><span>细胞 / 样本名称</span><input list="known-samples" value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 样本 A · 对照组" /></label>
           <label><span>观察时间</span><input type="datetime-local" value={observedAt} onChange={(event) => setObservedAt(event.target.value)} /></label>
           <label><span>操作</span><select value={operation} onChange={(event) => setOperation(event.target.value)}><option>观察/拍照</option><option>换液</option><option>传代</option><option>加药</option><option>转染</option><option>染色/成像</option><option>其他</option></select></label>
           <label className={styles.wide}><span>备注</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="记录今天值得记住的变化……" rows={4} /></label>
         </div>
         <div className={styles.actions}>
           <button className={styles.button} type="button" disabled={saving || busy || !items.length} onClick={saveRecord}>{saving ? "保存中…" : "保存这条记录"}</button>
-          <button className={styles.secondaryButton} type="button" disabled={!items.length} onClick={exportManifest}>导出本次元数据 JSON</button>
+          <button className={styles.secondaryButton} type="button" disabled={!items.length} onClick={exportManifest}>导出记录信息 JSON</button>
           {!!items.length && <button className={styles.textButton} type="button" onClick={() => setItems([])}>清空图片</button>}
         </div>
         {success && <div className={styles.success}>{success}</div>}
       </section>
 
       <section className={styles.card}>
-        <div className={styles.sectionTitle}><div><span>03</span><h2>这台电脑上的本地记录</h2></div><strong>{recordCount ? `${recordCount} 条` : "暂无"}</strong></div>
-        <p className={styles.muted}>Beta 期间会沿用同一份浏览器数据库，不因普通网站升级主动清空。建议定期导出完整备份；备份包含记录与 PNG 预览，不包含原始 TIFF 文件。</p>
+        <div className={styles.sectionTitle}><div><span>03</span><h2>这台电脑上的记录</h2></div><strong>{recent.length ? `${recent.length} 条` : "暂无"}</strong></div>
         <div className={styles.actions}>
-          <button className={styles.secondaryButton} type="button" disabled={backupBusy || !recordCount} onClick={exportAllLocalRecords}>{backupBusy ? "处理中…" : "导出全部本地记录"}</button>
-          <label className={styles.secondaryButton}>
-            {backupBusy ? "处理中…" : "从备份恢复"}
-            <input type="file" accept=".json,application/json" disabled={backupBusy} hidden onChange={restoreBackup} />
-          </label>
+          <button className={styles.secondaryButton} disabled={backupBusy} type="button" onClick={() => exportBackup()}>导出完整备份</button>
+          <label>恢复备份 <input aria-label="恢复备份" type="file" accept=".json,application/json" disabled={backupBusy} onChange={importBackup} /></label>
         </div>
-        {backupMessage && <div className={styles.success}>{backupMessage}</div>}
-        {backupError && <div className={styles.error}>{backupError}</div>}
-        {!recent.length ? <p className={styles.muted}>保存第一条记录后，会显示在这里。网页目前采用本地优先，不需要微信登录。</p> : <div className={styles.historyList}>
-          {recent.map((record) => <article key={record.id} className={styles.historyItem}>
-            <div className={styles.historyThumb}>{record.assets[0] ? <Image src={record.assets[0].previewDataUrl} alt={record.cellName} fill sizes="84px" unoptimized /> : null}</div>
-            <div className={styles.historyCopy}><strong>{record.cellName}</strong><span>{record.operation} · {record.observedAt.replace("T", " ")}</span><small>{record.assets.length} 张图片{record.assets.some((asset) => asset.isTiff) ? " · 含 TIFF" : ""}{record.note ? ` · ${record.note}` : ""}</small></div>
-            <button className={styles.textButton} type="button" onClick={() => removeRecent(record.id)}>删除</button>
-          </article>)}
-        </div>}
-        {recordCount > recent.length && <p className={styles.muted}>这里只展示最近 {recent.length} 条；完整记录都保存在本地数据库和“导出全部本地记录”的备份中。</p>}
+        <p className={styles.hint}>备份与恢复免费，仅在本机处理。备份包含记录和预览图；请另外保留科研原始文件。</p>
+        {backupMessage && <p role="status">{backupMessage}</p>}
+        <MicroscopyHistory records={recent} onRefresh={refreshRecent} onBackup={exportBackup} onDelete={removeRecent} />
       </section>
 
-      <footer className={styles.footer}>原始科研文件默认不上传云端。网页保存的是浏览器本地记录与预览；清除浏览器站点数据、换浏览器或换电脑前，请先导出完整备份。</footer>
+      <footer className={styles.footer}>原始科研文件默认不上传云端。网页保存的是浏览器本地记录与预览；清除浏览器站点数据会删除这些本地记录。</footer>
     </section>
   </main>;
 }

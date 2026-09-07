@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordHelpAction, resolveHelpCase } from "./mutations";
-import { createSeedState } from "./seed";
+import { createSeedState } from "./test-fixture";
 
 describe("help loop mutations", () => {
   it("records an action before outcome", () => {

@@ -11,6 +11,8 @@ import {
   createMicroscopyRecordId,
   normalizeMicroscopyRecord,
   parseMicroscopyBackup,
+  applyMicroscopyEdit,
+  filterMicroscopyRecords,
 } from "./microscopy-records";
 
 const sampleRecord = {
@@ -35,6 +37,31 @@ const sampleRecord = {
 };
 
 describe("microscopy local record helpers", () => {
+  it("edits metadata without changing IDs, creation time or image payloads", () => {
+    const original = normalizeMicroscopyRecord(sampleRecord);
+    const next = applyMicroscopyEdit(original, { cellName: " 样本 B ", operation: "换液", observedAt: "2026-09-01T10:00", note: "复查" }, 500);
+    expect(next.id).toBe(original.id);
+    expect(next.createdAt).toBe(original.createdAt);
+    expect(next.assets).toBe(original.assets);
+    expect(next.updatedAt).toBe(500);
+    expect(original.cellName).toBe(sampleRecord.cellName);
+    expect(() => applyMicroscopyEdit(original, { ...next, cellName: " " })).toThrow();
+    expect(() => applyMicroscopyEdit(original, { ...next, observedAt: "invalid" })).toThrow();
+  });
+
+  it("combines search with exact sample filtering and sorts by observation time", () => {
+    const first = normalizeMicroscopyRecord(sampleRecord);
+    const earlier = { ...first, id: "earlier", createdAt: 9999, observedAt: "2026-09-01T10:00", note: "repeat" };
+    expect(filterMicroscopyRecords([earlier, first]).map((row) => row.id)).toEqual([first.id, "earlier"]);
+    expect(filterMicroscopyRecords([earlier, first], "SAMPLE.TIFF repeat", first.cellName).map((row) => row.id)).toEqual(["earlier"]);
+    expect(filterMicroscopyRecords([first], "", "missing")).toEqual([]);
+  });
+
+  it("keeps additive record and asset fields through normalization", () => {
+    const normalized = normalizeMicroscopyRecord({ ...sampleRecord, futureField: "retain", assets: [{ ...sampleRecord.assets[0], futureAssetField: "retain" }] });
+    expect(normalized).toHaveProperty("futureField", "retain");
+    expect(normalized.assets[0]).toHaveProperty("futureAssetField", "retain");
+  });
   it("keeps the public beta IndexedDB identity stable", () => {
     expect(MICROSCOPY_DB_NAME).toBe("cell-diary-web");
     expect(MICROSCOPY_STORE_NAME).toBe("microscopyRecords");

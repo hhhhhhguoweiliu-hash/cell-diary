@@ -18,7 +18,7 @@ export interface StorageLike {
 
 export interface LoadResult {
   state: RepositoryState;
-  source: "seed" | "storage" | "recovered";
+  source: "seed" | "storage" | "recovered" | "legacy";
 }
 
 function isRepositoryState(value: unknown): value is RepositoryState {
@@ -44,6 +44,10 @@ export function loadRepository(storage: StorageLike): LoadResult {
     if (envelope.schemaVersion !== 1 || !isRepositoryState(envelope.data)) {
       return { state: createSeedState(), source: "recovered" };
     }
+    // Keep the original bytes, including user edits, for export and recovery.
+    if (envelope.data.users.some((user) => user.id === "user-liu")) {
+      return { state: createSeedState(), source: "legacy" };
+    }
     return { state: envelope.data, source: "storage" };
   } catch {
     return { state: createSeedState(), source: "recovered" };
@@ -51,6 +55,10 @@ export function loadRepository(storage: StorageLike): LoadResult {
 }
 
 export function saveRepository(storage: StorageLike, state: RepositoryState) {
+  const source = loadRepository(storage).source;
+  if (source === "legacy" || source === "recovered") {
+    throw new Error("旧版数据已保留，请先导出并完成恢复；当前不会覆盖原数据。");
+  }
   const envelope: RepositoryEnvelope = {
     schemaVersion: 1,
     revision: state.revision,
@@ -61,6 +69,6 @@ export function saveRepository(storage: StorageLike, state: RepositoryState) {
 }
 
 export function resetRepository(storage: StorageLike) {
-  storage.removeItem(STORAGE_KEY);
+  if (storage.getItem(STORAGE_KEY)) throw new Error("请先备份；不能重置已有数据。");
   return createSeedState();
 }

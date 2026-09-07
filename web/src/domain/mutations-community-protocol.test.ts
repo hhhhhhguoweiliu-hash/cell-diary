@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState } from "./seed";
+import { createSeedState } from "./test-fixture";
 import {
   addCommunityComment,
   addProtocolVersion,

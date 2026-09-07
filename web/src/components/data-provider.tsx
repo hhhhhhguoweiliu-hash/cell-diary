@@ -17,11 +17,12 @@ import {
 import { loadRepository, resetRepository, saveRepository } from "@/domain/repository";
 import { createSeedState } from "@/domain/seed";
 
-type RepositorySource = "loading" | "seed" | "storage" | "recovered";
+type RepositorySource = "loading" | "seed" | "storage" | "recovered" | "legacy";
 type CommunityPostInput = Parameters<typeof createCommunityPost>[1];
 type ProtocolCreateInput = Parameters<typeof createProtocol>[1];
 type ProtocolVersionInput = Parameters<typeof addProtocolVersion>[2];
 type ProtocolOutcomeInput = Parameters<typeof completeProtocolExecution>[2];
+
 
 interface DataContextValue {
   state: RepositoryState;

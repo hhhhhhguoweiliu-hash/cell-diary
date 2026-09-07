@@ -1,0 +1,3 @@
+.overview :global(.compact-list) > a { grid-template-columns: minmax(0, 1fr) auto; }
+.overview :global(.compact-list) > a > span { min-width: 0; }
+.overview :global(.compact-list) > a > span:last-child { white-space: nowrap; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState } from "../domain/seed";
+import { createSeedState } from "../domain/test-fixture";
 import { buildAssistantContext } from "./ai-context";
 
 describe("AI assistant context", () => {
@@ -7,7 +7,7 @@ describe("AI assistant context", () => {
     const state = createSeedState();
     const text = buildAssistantContext(state, { cellId: "cell-arpe19", helpCaseId: "help-arpe-rounding", protocolId: "protocol-arpe-maintenance" });
     expect(text).toContain("[CELL]");
-    expect(text).toContain("ARPE-19");
+    expect(text).toContain("测试样本");
     expect(text).toContain("[HELP CASE]");
     expect(text).toContain("[PROTOCOL]");
   });

@@ -15,7 +15,7 @@
         <view class="cell-picker">{{cellOptions[selectedIndex].label}} <text>⌄</text></view>
       </picker>
     </view>
-    <textarea class="textarea ai-textarea" maxlength="1200" placeholder="例如：今天 ARPE-19 P18 换液，融合度大约80%，形态还可以，准备明天继续观察" value="{{input}}" bindinput="onInput"></textarea>
+    <textarea class="textarea ai-textarea" maxlength="1200" placeholder="例如：今天样本 A 换液，汇合度大约80%，准备明天继续观察" value="{{input}}" bindinput="onInput"></textarea>
     <view class="privacy-note">在线模式只发送本次文字、当前细胞基础信息和最近 6 条文字记录；当前不会上传显微图片。</view>
     <button class="btn-primary generate-btn" bindtap="generate" loading="{{loading}}" disabled="{{loading}}">{{loading?'AI 正在整理…':'✨ 生成实验记录'}}</button>
   </view>
