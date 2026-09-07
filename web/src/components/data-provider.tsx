@@ -16,13 +16,13 @@ import {
 } from "@/domain/mutations";
 import { loadRepository, resetRepository, saveRepository } from "@/domain/repository";
 import { createSeedState } from "@/domain/seed";
+import { mergeCloudTextSnapshot, type CloudTextSnapshot } from "@/lib/cross-client-sync";
 
-type RepositorySource = "loading" | "seed" | "storage" | "recovered" | "legacy";
+type RepositorySource = "loading" | "seed" | "storage" | "recovered" | "legacy" | "cloud";
 type CommunityPostInput = Parameters<typeof createCommunityPost>[1];
 type ProtocolCreateInput = Parameters<typeof createProtocol>[1];
 type ProtocolVersionInput = Parameters<typeof addProtocolVersion>[2];
 type ProtocolOutcomeInput = Parameters<typeof completeProtocolExecution>[2];
-
 
 interface DataContextValue {
   state: RepositoryState;
@@ -37,6 +37,7 @@ interface DataContextValue {
   forkProtocolDraft(protocolId: string): void;
   startProtocolRun(protocolId: string, cellId: string): void;
   finishProtocolRun(executionId: string, input: ProtocolOutcomeInput): void;
+  mergeCloudText(snapshot: CloudTextSnapshot): void;
   resetDevelopmentData(): void;
 }
 
@@ -59,13 +60,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const commit = useCallback((update: (current: RepositoryState) => RepositoryState) => {
+  const commit = useCallback((update: (current: RepositoryState) => RepositoryState, nextSource: RepositorySource = "storage") => {
     setState((current) => {
       const next = update(current);
       saveRepository(window.localStorage, next);
       return next;
     });
-    setSource("storage");
+    setSource(nextSource);
   }, []);
 
   const value = useMemo<DataContextValue>(
@@ -101,6 +102,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
       finishProtocolRun(executionId, input) {
         commit((current) => completeProtocolExecution(current, executionId, input));
+      },
+      mergeCloudText(snapshot) {
+        commit((current) => mergeCloudTextSnapshot(current, snapshot), "cloud");
       },
       resetDevelopmentData() {
         const next = resetRepository(window.localStorage);
