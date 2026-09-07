@@ -118,7 +118,6 @@ async function runModel(config: AiConfig, question: string, context: string, ima
     body: JSON.stringify(payload),
   });
 
-  // Some OpenAI-compatible gateways reject the optional thinking field.
   if (upstream.status === 400) {
     const compatible = { ...payload } as Record<string, unknown>;
     delete compatible.thinking;
@@ -154,6 +153,11 @@ async function prepareVisionImage(image: VisionImage) {
     size: parsed.size,
   }, sessionToken);
   return { imageUrl: image.dataUrl, cleanupAssetId: result.assetId || "" };
+}
+
+async function cleanupVisionAsset(assetId: string, sessionToken: string) {
+  if (!assetId || !sessionToken) return;
+  await callWebDiary("deleteVisionImage", { assetId }, sessionToken).catch(() => undefined);
 }
 
 export async function GET() {
@@ -207,26 +211,28 @@ export async function POST(request: Request) {
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error("[AI] upstream failed", { provider: config.provider, status: upstream.status, detail });
-      if (cleanupAssetId && sessionToken) await callWebDiary("deleteVisionImage", { assetId: cleanupAssetId }, sessionToken).catch(() => undefined);
+      await cleanupVisionAsset(cleanupAssetId, sessionToken);
       return NextResponse.json({ success: false, error: "AI_UPSTREAM_FAILED", status: upstream.status }, { status: 502 });
     }
 
     const payload = await upstream.json() as unknown;
     const answer = extractText(payload);
     if (!answer) {
-      if (cleanupAssetId && sessionToken) await callWebDiary("deleteVisionImage", { assetId: cleanupAssetId }, sessionToken).catch(() => undefined);
+      await cleanupVisionAsset(cleanupAssetId, sessionToken);
       return NextResponse.json({ success: false, error: "AI_EMPTY_RESPONSE" }, { status: 502 });
     }
+
+    await cleanupVisionAsset(cleanupAssetId, sessionToken);
     return NextResponse.json({
       success: true,
       answer,
       provider: config.provider,
       model: config.model,
       imageInputEnabled: true,
-      cloudAssetId: cleanupAssetId || undefined,
+      localImageCloudCopyRetained: false,
     });
   } catch (error) {
-    if (cleanupAssetId && sessionToken) await callWebDiary("deleteVisionImage", { assetId: cleanupAssetId }, sessionToken).catch(() => undefined);
+    await cleanupVisionAsset(cleanupAssetId, sessionToken);
     const code = safeErrorCode(error);
     const status = code === "WEB_SESSION_REQUIRED" ? 401 : code.includes("CONSENT_REQUIRED") || code === "SPACE_PLAN_REQUIRED" || code === "CLOUD_STORAGE_QUOTA_EXCEEDED" ? 403 : 502;
     console.error("[AI] request failed", code);
