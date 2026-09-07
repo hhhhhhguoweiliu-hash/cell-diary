@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState } from "@/domain/seed";
+import { createSeedState } from "../domain/seed";
 import { buildMiniProgramTextSnapshot, mergeCloudTextSnapshot } from "./cross-client-sync";
 
 describe("cross-client text sync", () => {
