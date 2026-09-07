@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LocalMicroscopyOverview } from "@/components/local-microscopy-overview";
 import { useData } from "@/components/data-provider";
 import { MediaImage, PageHeader, StatusBadge, VisibilityBadge, formatDate } from "@/components/ui";
 
@@ -8,8 +9,9 @@ export default function CellsPage() {
   const { state } = useData();
   const cells = state.cells.filter((cell) => cell.ownerUserId === state.activeUserId);
   return <>
-    <PageHeader eyebrow="CELL × RECORD" title="我的 Cell Diary" description="每一批 Cell 只建立一次；观察、换液、传代、处理与异常继续追加到同一条时间线。" action={<button className="button disabled" disabled type="button">创建 Cell · 接入后开放</button>} />
-    <div className="filter-row"><button className="filter-chip active" type="button">培养中 {cells.filter((cell) => cell.status !== "archived").length}</button><button className="filter-chip" type="button">需关注 {cells.filter((cell) => cell.status === "attention").length}</button><button className="filter-chip" type="button">已归档 {cells.filter((cell) => cell.status === "archived").length}</button></div>
+    <PageHeader eyebrow="CELL × RECORD" title="我的样本与记录" description="按样本名称回顾本机显微观察。手机小程序中的记录尚未同步到这里。" action={<Link className="button primary" href="/microscopy-import">添加显微记录</Link>} />
+    <LocalMicroscopyOverview />
+    {cells.length > 0 && <h2>已有 Cell 档案</h2>}
     <section className="cell-card-grid">
       {cells.map((cell, index) => { const asset = state.mediaAssets.find((item) => item.id === cell.coverAssetId); const count = state.records.filter((record) => record.cellId === cell.id).length; return <Link className="cell-card" href={`/cells/${cell.id}`} key={cell.id}>
         <MediaImage asset={asset} priority={index === 0} sizes="(max-width: 720px) 100vw, (max-width: 1100px) 50vw, 33vw" />

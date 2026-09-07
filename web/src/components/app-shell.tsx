@@ -7,10 +7,15 @@ import { STORAGE_KEY } from "@/domain/repository";
 const navigation = [
   { href: "/", label: "今日工作台", icon: "⌁" },
   { href: "/cells", label: "Cell Diary", icon: "◉" },
+  { href: "/community", label: "社区", icon: "◎" },
   { href: "/help", label: "帮我看看", icon: "?" },
   { href: "/labs", label: "课题组", icon: "⌂" },
   { href: "/protocols", label: "Protocol", icon: "≋" },
+  { href: "/ai", label: "AI 科研助手", icon: "✦" },
+  { href: "/microscopy-import", label: "显微图片", icon: "⌗" },
 ];
+
+const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/community", "/protocols", "/ai"].includes(item.href));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { state, source } = useData();
@@ -43,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="sidebar-note">
           <span className="pulse-dot" aria-hidden="true" />
           本地工作台 · 云同步尚未连接
+
         </div>
       </aside>
       <div className="workspace-main">
@@ -52,10 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>{source === "legacy" || source === "recovered" ? "旧版数据保留在本机，尚未迁移；请先导出备份。" : "无需登录，可免费在本机记录显微图片。"}</span>
           </div>
           {source === "legacy" || source === "recovered" ? <button className="text-button" type="button" onClick={exportPreservedData}>导出保留的旧版数据</button> : null}
+
         </header>
         <main className="page-frame">{children}</main>
         <nav className="mobile-nav" aria-label="移动端主导航">
-          {navigation.slice(0, 4).map((item) => <Link href={item.href} key={item.href}><span aria-hidden="true">{item.icon}</span>{item.label}</Link>)}
+          {mobileNavigation.map((item) => <Link href={item.href} key={item.href}><span aria-hidden="true">{item.icon}</span>{item.label}</Link>)}
         </nav>
       </div>
     </div>

@@ -176,6 +176,31 @@ export interface ProtocolOutcome {
   completedAt: EpochMillis;
 }
 
+export type CommunityPostKind = "question" | "experience" | "protocol" | "result";
+
+export interface CommunityPost {
+  id: string;
+  authorUserId: string;
+  kind: CommunityPostKind;
+  title: string;
+  body: string;
+  tags: string[];
+  visibility: "lab" | "public";
+  linkedCellId?: string;
+  linkedHelpCaseId?: string;
+  linkedProtocolId?: string;
+  createdAt: EpochMillis;
+  updatedAt: EpochMillis;
+}
+
+export interface CommunityComment {
+  id: string;
+  postId: string;
+  authorUserId: string;
+  body: string;
+  createdAt: EpochMillis;
+}
+
 export interface ShareGrant {
   id: string;
   resourceType: "diary" | "help_case";
@@ -207,6 +232,8 @@ export interface RepositoryData {
   protocolVersions: ProtocolVersion[];
   protocolExecutions: ProtocolExecution[];
   protocolOutcomes: ProtocolOutcome[];
+  communityPosts?: CommunityPost[];
+  communityComments?: CommunityComment[];
   shareGrants: DevelopmentShareGrant[];
 }
 

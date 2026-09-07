@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { MicroscopyHistory } from "@/components/microscopy-history";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import * as UTIF from "utif";
@@ -220,10 +221,10 @@ export default function MicroscopyImportPage() {
     };
     try {
       await saveMicroscopyRecord(record);
-      await refreshRecent();
       setSuccess("已保存到这台电脑浏览器的显微日记记录中。原始 TIFF/图片仍留在原文件夹，没有自动上传云端。");
       setItems([]);
       setNote("");
+      try { await refreshRecent(); } catch { setSuccess("记录已保存，但列表刷新失败；请重新加载页面，不必重复保存。"); }
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存失败");
     } finally {
@@ -284,7 +285,7 @@ export default function MicroscopyImportPage() {
     if (!file) return;
     setBackupBusy(true);
     try {
-      if (file.size > MAX_BACKUP_BYTES) throw new Error("备份超过 200 MB，请分批恢复。");
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("备份超过 300 MB，请分批恢复。");
       const records = parseBackup(await file.text());
       const count = await restoreMicroscopyRecords(records);
       await refreshRecent();
@@ -328,8 +329,9 @@ export default function MicroscopyImportPage() {
 
       <section className={styles.card}>
         <div className={styles.sectionTitle}><div><span>02</span><h2>填写这次记录</h2></div><strong>保存在当前电脑</strong></div>
+        <datalist id="known-samples">{Array.from(new Set(recent.map((record) => record.cellName))).map((name) => <option key={name} value={name} />)}</datalist>
         <div className={styles.formGrid}>
-          <label><span>细胞 / 样本名称</span><input value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 样本 A · 对照组" /></label>
+          <label><span>细胞 / 样本名称</span><input list="known-samples" value={cellName} onChange={(event) => setCellName(event.target.value)} placeholder="例如 样本 A · 对照组" /></label>
           <label><span>观察时间</span><input type="datetime-local" value={observedAt} onChange={(event) => setObservedAt(event.target.value)} /></label>
           <label><span>操作</span><select value={operation} onChange={(event) => setOperation(event.target.value)}><option>观察/拍照</option><option>换液</option><option>传代</option><option>加药</option><option>转染</option><option>染色/成像</option><option>其他</option></select></label>
           <label className={styles.wide}><span>备注</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="记录今天值得记住的变化……" rows={4} /></label>
@@ -350,21 +352,7 @@ export default function MicroscopyImportPage() {
         </div>
         <p className={styles.hint}>备份与恢复免费，仅在本机处理。备份包含记录和预览图；请另外保留科研原始文件。</p>
         {backupMessage && <p role="status">{backupMessage}</p>}
-        {!recent.length ? <p className={styles.muted}>保存第一条记录后，会显示在这里。网页目前采用本地优先，不需要微信登录。</p> : <div className={styles.historyList}>
-          {recent.map((record) => <article key={record.id} className={styles.historyItem}>
-            <div className={styles.historyThumb}>{record.assets[0] ? <Image src={record.assets[0].previewDataUrl} alt={record.cellName} fill sizes="84px" unoptimized /> : null}</div>
-            <div className={styles.historyCopy}><strong>{record.cellName}</strong><span>{record.operation} · {record.observedAt.replace("T", " ")}</span><small>{record.assets.length} 张图片{record.assets.some((asset) => asset.isTiff) ? " · 含 TIFF" : ""}{record.note ? ` · ${record.note}` : ""}</small></div>
-            <button className={styles.textButton} type="button" onClick={() => removeRecent(record.id)}>删除</button>
-            <details style={{ gridColumn: "1 / -1" }}><summary>查看全部图片与备份</summary>
-              <div className={styles.previewGrid}>{record.assets.map((asset) => <div key={asset.id}>
-                <div className={styles.previewImage}><Image src={asset.previewDataUrl} alt={asset.name} fill sizes="(max-width: 720px) 100vw, 30vw" unoptimized /></div>
-                <p style={{ overflowWrap: "anywhere" }}>{asset.name}</p>
-                <button className={styles.textButton} type="button" onClick={() => downloadDataUrl(asset.previewDataUrl, `${asset.name}-preview.png`)}>下载 PNG 预览</button>
-              </div>)}</div>
-              <button className={styles.secondaryButton} type="button" disabled={backupBusy} onClick={() => exportBackup([record])}>备份这条记录</button>
-            </details>
-          </article>)}
-        </div>}
+        <MicroscopyHistory records={recent} onRefresh={refreshRecent} onBackup={exportBackup} onDelete={removeRecent} />
       </section>
 
       <footer className={styles.footer}>原始科研文件默认不上传云端。网页保存的是浏览器本地记录与预览；清除浏览器站点数据会删除这些本地记录。</footer>

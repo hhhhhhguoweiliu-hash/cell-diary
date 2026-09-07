@@ -1,7 +1,7 @@
 import type { StoredMicroscopyRecord } from "./microscopy-records";
 
 export const BACKUP_SCHEMA = "cell-diary-local-backup-v1";
-export const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 300 * 1024 * 1024;
 
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -21,16 +21,17 @@ function isRecord(value: unknown): value is StoredMicroscopyRecord {
 
 export function serializeBackup(records: StoredMicroscopyRecord[]) {
   const raw = JSON.stringify({ schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(), includesOriginalFiles: false, records });
-  if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error("备份超过 200 MB，请分批导出记录。");
+  if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error("备份超过 300 MB，请分批导出记录。");
   return raw;
 }
 
 export function parseBackup(raw: string): StoredMicroscopyRecord[] {
-  if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error("备份超过 200 MB，请分批恢复。");
+  if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error("备份超过 300 MB，请分批恢复。");
   const value: unknown = JSON.parse(raw);
-  if (!object(value) || value.schema !== BACKUP_SCHEMA || !Array.isArray(value.records) || !value.records.every(isRecord)) {
+  if (!object(value) || !(value.schema === BACKUP_SCHEMA || (value.schema === "cell-diary-microscopy-backup-v1" && value.schemaVersion === 1)) || !Array.isArray(value.records) || !value.records.every(isRecord)) {
     throw new Error("不是可恢复的显微日记备份；旧版图片信息 JSON 不包含记录与预览。");
   }
+  if (value.records.some((record) => record.schemaVersion != null && record.schemaVersion !== 1)) throw new Error("暂不支持此记录版本，请保留原备份。");
   if (new Set(value.records.map((record) => record.id)).size !== value.records.length) throw new Error("备份包含重复记录 ID，请检查文件。");
   return value.records;
 }
