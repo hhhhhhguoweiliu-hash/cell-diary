@@ -28,8 +28,8 @@
   </view>
 
   <view class="card section">
-    <view class="section-title">文字云同步 · 免费</view>
-    <view class="sync-rule"><view><view class="sync-rule-title">Cell / Record 文字与数值</view><view class="small muted">{{cloudConsent?'已明确授权，可跨端同步':'默认只保存在本机'}}</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'已启用':'未启用'}}</view></view>
+    <view class="section-title">云同步授权 · 文字免费</view>
+    <view class="sync-rule"><view><view class="sync-rule-title">Cell / Record 文字与数值</view><view class="small muted">{{cloudConsent?'已明确授权，可跨端同步':'默认本地使用'}}</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'已启用':'未启用'}}</view></view>
     <button wx:if="{{!cloudConsent}}" class="btn-primary" loading="{{syncing}}" bindtap="enableCloudSync">同意并启用文字同步</button>
     <button wx:if="{{cloudConsent}}" class="btn-ghost" loading="{{syncing}}" bindtap="disableCloudSync">停用文字同步，改为仅本地</button>
     <view class="small muted desc">文字同步授权不包含图片，也不包含 AI 分析或模型训练授权。</view>
