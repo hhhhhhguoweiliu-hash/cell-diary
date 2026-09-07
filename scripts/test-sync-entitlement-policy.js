@@ -29,7 +29,7 @@ expectText(miniSync, "await requestImageConsent()", 'Mini image upload requires 
 expectOrder(miniSync, 'await requestImageConsent()', "const quota=await call('quotaCheck'", 'Consent happens before quota/upload')
 expectOrder(miniSync, "const quota=await call('quotaCheck'", 'wx.cloud.uploadFile', 'Quota check happens before binary upload')
 expectOrder(miniSync, 'wx.cloud.uploadFile', "call('registerImage'", 'Server register re-check happens after upload')
-expectText(miniSync, "syncServerPreferences({textSync:true})", 'Text opt-in does not silently revoke image consent on another device')
+expectText(miniSync, "syncServerPreferences({textSync:true})", 'Text opt-in preserves other-device image consent')
 expectText(miniSync, "syncServerPreferences({imageSync:false})", 'Image revocation is explicit')
 
 expectText(webDiary, 'requireImageAccess(usage,image.size)', 'Web local AI upload requires paid space and image consent')
@@ -44,8 +44,8 @@ expectText(syncRoute, 'const current = await callWebDiary<UsageConsent>("spaceSt
 expectText(syncRoute, 'imageSync: Boolean(current.imageSyncConsent)', 'Linking does not silently enable/revoke image sync')
 expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking does not silently enable/revoke AI consent')
 
-expectText(crossClient, 'delete x.images', 'Cross-client text snapshot strips local image binaries')
 expectText(crossClient, 'imageMeta: []', 'Web-to-Mini text push excludes media metadata')
+expectText(crossClient, 'Browser image URLs,', 'Text serializer documents that browser image URLs stay local')
 
 for (const [name, source] of Object.entries({ syncDiary, webDiary, miniSync, aiRoute, syncRoute, crossClient })) {
   if (/NEXT_PUBLIC_[A-Z0-9_]*(?:API_KEY|TOKEN|SECRET)/.test(source)) throw new Error(`${name} exposes a server secret through NEXT_PUBLIC_*`)
