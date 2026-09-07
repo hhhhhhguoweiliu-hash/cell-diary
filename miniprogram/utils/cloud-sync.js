@@ -5,7 +5,6 @@ const IMAGE_CONSENT_KEY='cell_diary_image_sync_consent_v1'
 const helpHistory=require('./help-history')
 let flushTimer=null
 let flushing=false
-let serverPrefsSynced=false
 
 function clone(value){return value?JSON.parse(JSON.stringify(value)):value}
 function getPending(){return wx.getStorageSync(PENDING_KEY)||[]}
@@ -14,7 +13,7 @@ function hasConsent(){return wx.getStorageSync(CONSENT_KEY)===true}
 function hasImageConsent(){return wx.getStorageSync(IMAGE_CONSENT_KEY)===true}
 function setConsent(enabled){
   wx.setStorageSync(CONSENT_KEY,!!enabled)
-  if(!enabled){wx.setStorageSync(IMAGE_CONSENT_KEY,false);serverPrefsSynced=false}
+  if(!enabled)wx.setStorageSync(IMAGE_CONSENT_KEY,false)
   try{
     if(getApp&&getApp().globalData){
       const data=getApp().globalData
@@ -25,7 +24,7 @@ function setConsent(enabled){
   if(enabled)scheduleFlush()
   return !!enabled
 }
-function setImageConsent(enabled){wx.setStorageSync(IMAGE_CONSENT_KEY,!!enabled);serverPrefsSynced=false;return !!enabled}
+function setImageConsent(enabled){wx.setStorageSync(IMAGE_CONSENT_KEY,!!enabled);return !!enabled}
 function cloudReady(){return !!(wx.cloud&&getApp&&getApp().globalData&&getApp().globalData.cloudInitialized)}
 function available(){return cloudReady()&&hasConsent()}
 function requirePrivacyAuthorization(){
@@ -40,61 +39,64 @@ function directCall(action,data={}){
     return result.result
   })
 }
+async function serverUsage(){return directCall('usage',{})}
 async function syncServerPreferences(overrides={}){
-  const textSync=overrides.textSync===undefined?hasConsent():!!overrides.textSync
-  const imageSync=overrides.imageSync===undefined?hasImageConsent():!!overrides.imageSync
-  const result=await directCall('setSyncPreferences',{textSync,imageSync:textSync&&imageSync})
-  serverPrefsSynced=true
-  return result
+  const current=await serverUsage().catch(()=>({}))
+  const textSync=overrides.textSync===undefined?!!current.textSyncConsent:!!overrides.textSync
+  const imageSync=overrides.imageSync===undefined?!!current.imageSyncConsent:!!overrides.imageSync
+  return directCall('setSyncPreferences',{textSync,imageSync:textSync&&imageSync})
 }
-async function ensureServerPreferences(){
-  if(!hasConsent())throw new Error('CLOUD_CONSENT_REQUIRED')
-  if(serverPrefsSynced)return true
-  await syncServerPreferences()
-  return true
-}
-function requestConsent(){
-  if(hasConsent())return ensureServerPreferences()
-  return requirePrivacyAuthorization().then(()=>new Promise((resolve,reject)=>{
+async function requestConsent(){
+  if(hasConsent()){
+    try{const usage=await serverUsage();if(usage&&usage.textSyncConsent)return true}catch(err){}
+    setConsent(false)
+  }
+  await requirePrivacyAuthorization()
+  return new Promise((resolve,reject)=>{
     wx.showModal({
       title:'启用文字云同步？',
       content:'显微日记默认本地使用。只有你明确同意后，Cell / Record 的文字与数值才会按当前微信身份免费同步到云端，并可在关联的网页端读取。这个授权不包含图片。',
       confirmText:'同意文字同步',cancelText:'仅本地使用',
       success:async r=>{
         if(!r.confirm)return reject(new Error('CLOUD_CONSENT_REQUIRED'))
-        setConsent(true)
-        try{await syncServerPreferences({textSync:true,imageSync:false});resolve(true)}
+        try{await syncServerPreferences({textSync:true});setConsent(true);resolve(true)}
         catch(err){setConsent(false);reject(err)}
       },fail:reject
     })
-  }))
-}
-function requestImageConsent(){
-  return requestConsent().then(()=>{
-    if(hasImageConsent())return ensureServerPreferences()
-    return new Promise((resolve,reject)=>wx.showModal({
-      title:'允许图片云同步？',
-      content:'图片默认只留在本机。只有你主动选择图片、明确同意图片同步，并且账号拥有有效云空间额度时才会上传。购买空间本身不会自动开启这个授权。',
-      confirmText:'允许所选图片',cancelText:'不上传图片',
-      success:async r=>{
-        if(!r.confirm)return reject(new Error('IMAGE_SYNC_CONSENT_REQUIRED'))
-        setImageConsent(true)
-        try{await syncServerPreferences({textSync:true,imageSync:true});resolve(true)}
-        catch(err){setImageConsent(false);reject(err)}
-      },fail:reject
-    }))
   })
+}
+async function requestImageConsent(){
+  await requestConsent()
+  if(hasImageConsent()){
+    try{const usage=await serverUsage();if(usage&&usage.imageSyncConsent)return true}catch(err){}
+    setImageConsent(false)
+  }
+  return new Promise((resolve,reject)=>wx.showModal({
+    title:'允许图片云同步？',
+    content:'图片默认只留在本机。只有你主动选择图片、明确同意图片同步，并且账号拥有有效云空间额度时才会上传。购买空间本身不会自动开启这个授权。',
+    confirmText:'允许所选图片',cancelText:'不上传图片',
+    success:async r=>{
+      if(!r.confirm)return reject(new Error('IMAGE_SYNC_CONSENT_REQUIRED'))
+      try{await syncServerPreferences({textSync:true,imageSync:true});setImageConsent(true);resolve(true)}
+      catch(err){setImageConsent(false);reject(err)}
+    },fail:reject
+  }))
 }
 async function revokeTextSync(){
   try{await syncServerPreferences({textSync:false,imageSync:false})}finally{setImageConsent(false);setConsent(false)}
 }
 async function revokeImageSync(){
-  try{await syncServerPreferences({textSync:hasConsent(),imageSync:false})}finally{setImageConsent(false)}
+  try{await syncServerPreferences({imageSync:false})}finally{setImageConsent(false)}
 }
 function consentGate(prompt){return hasConsent()?Promise.resolve(true):(prompt?requestConsent():Promise.reject(new Error('CLOUD_CONSENT_REQUIRED')))}
 function call(action,data={},options={}){
   const prompt=options.prompt!==false
-  return consentGate(prompt).then(()=>ensureServerPreferences()).then(()=>directCall(action,data))
+  return consentGate(prompt).then(()=>directCall(action,data)).catch(err=>{
+    const code=String(err&&err.message||'')
+    if(code==='TEXT_SYNC_CONSENT_REQUIRED')setConsent(false)
+    if(code==='IMAGE_SYNC_CONSENT_REQUIRED')setImageConsent(false)
+    throw err
+  })
 }
 async function checkText(items,scene=2){
   const content=(Array.isArray(items)?items:[items]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join('\n').slice(0,2400)
@@ -135,7 +137,10 @@ async function flush(){
 }
 async function seed(cells,records){return call('seed',{cells:(cells||[]).map(sanitizeCell),records:(records||[]).map(sanitizeRecord)})}
 async function createPairCode(){return call('createPairCode')}
-async function getUsage(){return call('usage',{}, {prompt:false})}
+async function getUsage(){
+  if(!hasConsent())return {usedBytes:0,quotaBytes:0,remainingBytes:0,plan:'free-text',planActive:false,textSyncConsent:false,imageSyncConsent:false,aiVisionConsent:false}
+  return serverUsage()
+}
 function fileSize(filePath){return new Promise((resolve,reject)=>wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject}))}
 function extension(filePath){const m=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/);const ext=m&&m[1]||'jpg';return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'}
 function compressImage(filePath){
