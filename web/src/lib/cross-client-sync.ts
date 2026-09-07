@@ -1,5 +1,5 @@
-import type { Cell, RecordEntry, RepositoryState } from "@/domain/models";
-import { adaptLegacySnapshot, type LegacyPairSnapshot } from "@/lib/api/legacy-pair-adapter";
+import type { Cell, RecordEntry, RepositoryState } from "../domain/models";
+import { adaptLegacySnapshot, type LegacyPairSnapshot } from "./api/legacy-pair-adapter";
 
 export type CloudTextSnapshot = LegacyPairSnapshot & {
   usage?: CloudSpaceUsage;
