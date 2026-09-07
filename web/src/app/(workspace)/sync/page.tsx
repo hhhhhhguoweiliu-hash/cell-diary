@@ -57,7 +57,15 @@ export default function SyncPage() {
     }
   }, []);
 
-  useEffect(() => { void refresh().catch(() => setStatus({ linked: false })); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      void refresh().catch(() => {
+        if (active) setStatus({ linked: false });
+      });
+    });
+    return () => { active = false; };
+  }, [refresh]);
 
   async function pull() {
     const payload = await postSync({ action: "snapshot" });
