@@ -2,6 +2,14 @@
 
 用途：夜班遇到不能安全自行决定的问题时写这里，然后继续其他 `READY` 任务。
 
+## BLOCK-WEB-PREVIEW — PR #52 远端预览验收
+- 状态：NEEDS_HUMAN_WHEN_RELEASING
+- 关联任务：TASK-WEB-002
+- 本地真实 TIFF 全流程和 CI 已通过，Vercel Preview 部署成功；实际浏览器访问跳转 Vercel 登录，不能视为远端业务已验证。
+- 已尝试：隔离浏览器访问、Vercel 连接器临时访问链接（失败）、部署查询（404）。未关闭保护，未上传私人样本。
+- 需要用户：使用项目所属 Vercel 账号打开 PR #52 的 Preview；或授权当前连接访问正确项目。此步骤不要求付费。
+- 生产合并仍待确认；预览与正式域名的本地数据隔离，切换前导出备份，不能承诺跨域自动迁移。
+
 ## BLOCK-001 — Web 扫码登录 / CloudBase 套餐限制
 - 范围：Web / Identity
 - 状态：PARKED

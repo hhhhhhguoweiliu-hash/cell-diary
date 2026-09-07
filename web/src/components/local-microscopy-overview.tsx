@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import styles from "./local-microscopy-overview.module.css";
 import { filterMicroscopyRecords, listMicroscopyRecords, type StoredMicroscopyRecord } from "@/lib/microscopy-records";
 
 export function LocalMicroscopyOverview() {
@@ -20,7 +21,7 @@ export function LocalMicroscopyOverview() {
     return () => { active = false; window.removeEventListener("focus", refresh); };
   }, []);
   const names = Array.from(new Set(records.map((record) => record.cellName)));
-  return <section aria-label="本机显微记录">
+  return <section className={styles.overview} aria-label="本机显微记录">
     {status && <p role="status">{status}</p>}
     <div className="metric-grid">
       <article><span>本机样本名称</span><strong>{names.length}</strong><small>同名记录归在一起</small></article>
