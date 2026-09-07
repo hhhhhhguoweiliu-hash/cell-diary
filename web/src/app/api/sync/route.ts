@@ -14,6 +14,11 @@ type SyncRequest = {
   records?: unknown;
 };
 
+type UsageConsent = {
+  imageSyncConsent?: boolean;
+  aiVisionConsent?: boolean;
+};
+
 async function sessionToken() {
   return (await cookies()).get(WEB_SESSION_COOKIE)?.value || "";
 }
@@ -57,7 +62,12 @@ export async function POST(request: Request) {
         maxAge: Math.max(60, Math.floor((linked.expiresAt - Date.now()) / 1000)),
       });
       try {
-        await callWebDiary("setPreferences", { textSync: true, imageSync: false, aiVision: false }, linked.sessionToken);
+        const current = await callWebDiary<UsageConsent>("spaceStatus", {}, linked.sessionToken);
+        await callWebDiary("setPreferences", {
+          textSync: true,
+          imageSync: Boolean(current.imageSyncConsent),
+          aiVision: Boolean(current.aiVisionConsent),
+        }, linked.sessionToken);
       } catch { /* staged deployment: old backend still supports read-only snapshot */ }
       return NextResponse.json({ success: true, linked: true, expiresAt: linked.expiresAt });
     }
