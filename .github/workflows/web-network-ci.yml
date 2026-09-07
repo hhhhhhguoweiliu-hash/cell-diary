@@ -4,17 +4,25 @@ on:
   pull_request:
     paths:
       - "web/**"
+      - "miniprogram/utils/cloud-sync.js"
       - "cloudfunctions/networkApi/**"
+      - "cloudfunctions/syncDiary/**"
+      - "cloudfunctions/webDiary/**"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
+      - "scripts/test-sync-entitlement-policy.js"
       - ".github/workflows/web-network-ci.yml"
   push:
     branches: [main]
     paths:
       - "web/**"
+      - "miniprogram/utils/cloud-sync.js"
       - "cloudfunctions/networkApi/**"
+      - "cloudfunctions/syncDiary/**"
+      - "cloudfunctions/webDiary/**"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
+      - "scripts/test-sync-entitlement-policy.js"
       - ".github/workflows/web-network-ci.yml"
   workflow_dispatch:
 
@@ -31,6 +39,14 @@ jobs:
 
       - name: Validate shared domain contract
         run: node scripts/validate-contracts.mjs
+
+      - name: Guard sync consent, quota and AI image policy
+        run: node scripts/test-sync-entitlement-policy.js
+
+      - name: Syntax-check cross-client CloudBase functions
+        run: |
+          node --check cloudfunctions/syncDiary/index.js
+          node --check cloudfunctions/webDiary/index.js
 
       - name: Test network API compatibility
         working-directory: cloudfunctions/networkApi
