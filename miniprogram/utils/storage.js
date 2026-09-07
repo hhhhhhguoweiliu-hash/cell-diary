@@ -119,16 +119,37 @@ function refreshCellSnapshot(cellId) {
   return updateCell(cellId,{passage:latest.passage,condition:latest.condition,medium:latest.medium,experimentGroup:latest.experimentGroup||getCell(cellId).experimentGroup||'',lastConfluence:latest.confluence,lastScore:latest.score,lastRecordAt:latest.createdAt})
 }
 
-function buildBackup(){
-  return {schemaVersion:3,app:'显微日记',version:'1.3.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}
-}
+function buildBackup(){return {schemaVersion:3,app:'显微日记',version:'1.3.0-beta',exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}}
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
-  saveCells(payload.cells)
-  saveRecords(payload.records)
-  wx.setStorageSync(MIGRATION_KEY,true)
+  saveCells(payload.cells);saveRecords(payload.records);wx.setStorageSync(MIGRATION_KEY,true)
   if(cloudSync.hasConsent())cloudSync.seed(payload.cells,payload.records).catch(err=>console.warn('Cloud seed skipped:',err&&err.message))
   return {cells:payload.cells.length,records:payload.records.length}
+}
+function freshness(value){return Math.max(0,Number(value&&value.updatedAt||0),Number(value&&value.createdAt||0))}
+function mergeCloudSnapshot(payload){
+  if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records))throw new Error('INVALID_CLOUD_SNAPSHOT')
+  const localCells=getCells(),localRecords=getAllRecords(),cellMap=new Map(localCells.map(x=>[String(x.id),x])),recordMap=new Map(localRecords.map(x=>[String(x.id),x]))
+  let cellsAdded=0,cellsUpdated=0,recordsAdded=0,recordsUpdated=0
+  for(const raw of payload.cells){
+    const id=String(raw&&raw.id||'');if(!id)continue
+    const local=cellMap.get(id)
+    if(!local){cellMap.set(id,Object.assign({},raw,{id}));cellsAdded++;continue}
+    if(freshness(raw)>freshness(local)){cellMap.set(id,Object.assign({},local,raw,{id,acquisitionSource:local.acquisitionSource||'',acquisitionAt:local.acquisitionAt||0}));cellsUpdated++}
+  }
+  for(const raw of payload.records){
+    const id=String(raw&&raw.id||'');if(!id)continue
+    const local=recordMap.get(id)
+    if(!local){recordMap.set(id,Object.assign({},raw,{id,images:[],tiffFiles:[],imageMeta:Array.isArray(raw.imageMeta)?raw.imageMeta:[]}));recordsAdded++;continue}
+    if(freshness(raw)>freshness(local)){
+      const localMeta=Array.isArray(local.imageMeta)?local.imageMeta:[],remoteMeta=Array.isArray(raw.imageMeta)?raw.imageMeta:[],count=Math.max(localMeta.length,remoteMeta.length),mergedMeta=[]
+      for(let i=0;i<count;i++)mergedMeta.push(Object.assign({},localMeta[i]||{},remoteMeta[i]||{}))
+      recordMap.set(id,Object.assign({},local,raw,{id,images:Array.isArray(local.images)?local.images:[],tiffFiles:Array.isArray(local.tiffFiles)?local.tiffFiles:[],imageMeta:mergedMeta}));recordsUpdated++
+    }
+  }
+  const cells=[...cellMap.values()].sort((a,b)=>freshness(b)-freshness(a)),records=[...recordMap.values()].sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0))
+  saveCells(cells);saveRecords(records);wx.setStorageSync(MIGRATION_KEY,true)
+  return {cellsAdded,cellsUpdated,recordsAdded,recordsUpdated,cells:cells.length,records:records.length}
 }
 
 function migrateLegacy() {
@@ -149,4 +170,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); if(cloudSync.hasConsent())setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeTiffFiles,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeTiffFiles,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,mergeCloudSnapshot,ensureData,clearAll }
