@@ -1,0 +1,125 @@
+import type { Cell, RecordEntry, RepositoryState } from "@/domain/models";
+import { adaptLegacySnapshot, type LegacyPairSnapshot } from "@/lib/api/legacy-pair-adapter";
+
+export type CloudTextSnapshot = LegacyPairSnapshot & {
+  usage?: CloudSpaceUsage;
+  syncPolicy?: {
+    textSyncConsent?: boolean;
+    imageSyncConsent?: boolean;
+    aiVisionConsent?: boolean;
+  };
+};
+
+export type CloudSpaceUsage = {
+  usedBytes: number;
+  quotaBytes: number;
+  remainingBytes: number;
+  plan: string;
+  planActive: boolean;
+  planExpiresAt?: number | null;
+  textSyncConsent?: boolean;
+  imageSyncConsent?: boolean;
+  aiVisionConsent?: boolean;
+};
+
+function mergeCell(local: Cell | undefined, remote: Cell) {
+  if (!local) return remote;
+  return {
+    ...local,
+    ...remote,
+    labId: local.labId,
+    coverAssetId: local.coverAssetId,
+    visibility: local.visibility,
+  };
+}
+
+function mergeRecord(local: RecordEntry | undefined, remote: RecordEntry) {
+  if (!local) return remote;
+  return {
+    ...local,
+    ...remote,
+    mediaAssetIds: local.mediaAssetIds,
+    visibility: local.visibility,
+  };
+}
+
+/**
+ * Merge a cloud Cell/Record snapshot into the browser repository without
+ * deleting browser-only entities. Pull is additive/replacing by stable ID;
+ * absence from the cloud is never treated as a tombstone.
+ */
+export function mergeCloudTextSnapshot(state: RepositoryState, snapshot: CloudTextSnapshot): RepositoryState {
+  const adapted = adaptLegacySnapshot(snapshot, state.activeUserId);
+  const localCells = new Map(state.cells.map((item) => [item.id, item]));
+  const localRecords = new Map(state.records.map((item) => [item.id, item]));
+
+  const remoteCellIds = new Set(adapted.cells.map((item) => item.id));
+  const remoteRecordIds = new Set(adapted.records.map((item) => item.id));
+
+  const cells = [
+    ...state.cells.filter((item) => !remoteCellIds.has(item.id)),
+    ...adapted.cells.map((item) => mergeCell(localCells.get(item.id), item)),
+  ].sort((a, b) => b.updatedAt - a.updatedAt);
+
+  const records = [
+    ...state.records.filter((item) => !remoteRecordIds.has(item.id)),
+    ...adapted.records.map((item) => mergeRecord(localRecords.get(item.id), item)),
+  ].sort((a, b) => b.observedAt - a.observedAt);
+
+  return { ...state, cells, records, revision: state.revision + 1 };
+}
+
+function miniCell(cell: Cell) {
+  return {
+    id: cell.legacyId || cell.id,
+    name: cell.cellLine,
+    alias: cell.displayName,
+    passage: cell.passage,
+    condition: cell.condition,
+    medium: cell.medium,
+    experimentGroup: cell.experimentGroup,
+    archived: cell.status === "archived",
+    lastConfluence: cell.latestConfluence ?? null,
+    lastScore: cell.status === "attention" ? "bad" : "good",
+    createdAt: cell.createdAt,
+    updatedAt: cell.updatedAt,
+  };
+}
+
+function miniRecord(record: RecordEntry, cell: Cell | undefined) {
+  return {
+    id: record.legacyId || record.id,
+    cellId: record.cellId,
+    cellName: cell?.displayName || cell?.cellLine || "未命名 Cell",
+    passage: record.passage,
+    confluence: record.confluence ?? 0,
+    morphology: record.morphology,
+    operation: record.operation,
+    operations: record.operation ? [record.operation] : [],
+    note: record.note,
+    createdAt: record.observedAt,
+    updatedAt: record.observedAt,
+    imageCount: record.mediaAssetIds.length,
+    imageMeta: [],
+  };
+}
+
+/**
+ * Serialize only overlapping Cell/Record text fields. Browser image URLs,
+ * binary previews and unrelated local entities never enter cross-client push.
+ */
+export function buildMiniProgramTextSnapshot(state: RepositoryState) {
+  const byId = new Map(state.cells.map((item) => [item.id, item]));
+  return {
+    cells: state.cells.map(miniCell),
+    records: state.records.map((item) => miniRecord(item, byId.get(item.cellId))),
+  };
+}
+
+export function bytesLabel(value: number) {
+  const bytes = Math.max(0, Number(value || 0));
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
