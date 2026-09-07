@@ -40,7 +40,7 @@ function canvasDataUrl(canvas: HTMLCanvasElement) {
 
 async function localPreview(file: File): Promise<LocalImage> {
   if (file.size > MAX_IMPORT_BYTES) throw new Error("图片文件超过 80 MB，请先压缩或导出较小视野。");
-  let canvas = document.createElement("canvas");
+  const canvas = document.createElement("canvas");
 
   if (isTiffName(file.name)) {
     const buffer = await file.arrayBuffer();
