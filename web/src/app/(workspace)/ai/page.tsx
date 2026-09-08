@@ -17,12 +17,24 @@ type Usage = {
   quotaBytes?: number;
   remainingBytes?: number;
   planActive?: boolean;
+  planExpiresAt?: number | null;
+  spaceState?: "free" | "active" | "grace" | "expired";
+  spaceGraceUntil?: number | null;
   imageSyncConsent?: boolean;
   aiVisionConsent?: boolean;
   aiCreditsBalance?: number;
+  aiCreditsBonusBalance?: number;
+  aiCreditsPaidBalance?: number;
   aiCreditsLifetimeEarned?: number;
   aiCreditsLifetimeSpent?: number;
-  aiCreditPolicy?: { textCost?: number; imageCostPerImage?: number; trainingRewardPerImage?: number };
+  aiCreditPolicy?: {
+    usageBased?: boolean;
+    inputCreditsPerMillion?: number;
+    outputCreditsPerMillion?: number;
+    minRequestCredits?: number;
+    trainingRewardPerImage?: number;
+    trainingRewardRequiresReview?: boolean;
+  };
 };
 
 const GUIDE_KEY = "microdiary.ai.guide.dismissed.v1";
@@ -104,7 +116,7 @@ function aiError(code: string) {
     AI_IMAGE_TOO_LARGE: "单张用于 AI 的图片超过 5 MB，请先缩小。",
     AI_IMAGE_TOTAL_TOO_LARGE: "本次本地图片预览总量超过 20 MB，请减少图片后重试。",
     AI_IMAGE_COUNT_EXCEEDED: `一次最多分析 ${MAX_AI_VISION_IMAGES} 张图片。`,
-    AI_CREDIT_EXHAUSTED: "AI 额度已用完，请到小程序购买额度，或自愿贡献已上传的云图获得返还额度。",
+    AI_CREDIT_EXHAUSTED: "AI 额度不足，请到小程序购买额度；贡献数据需通过质量审核后才会返还赠送额度。",
     AI_NOT_CONFIGURED: "AI 服务尚未配置。",
   };
   return map[code] || `AI 请求暂时失败（${code}）。实验记录本身没有被修改。`;
@@ -137,9 +149,6 @@ export default function AiAssistantPage() {
   );
   const selectedCloudImages = useMemo(() => cloudImages.filter((item) => selectedCloudFileIDs.includes(item.fileID)), [cloudImages, selectedCloudFileIDs]);
   const selectedImages = useMemo(() => [...localImages, ...selectedCloudImages], [localImages, selectedCloudImages]);
-  const imageCost = Number(usage?.aiCreditPolicy?.imageCostPerImage || 2);
-  const textCost = Number(usage?.aiCreditPolicy?.textCost || 1);
-  const estimatedCost = textCost + selectedImages.length * imageCost;
 
   useEffect(() => {
     if (window.localStorage.getItem(GUIDE_KEY) !== "1") queueMicrotask(() => setGuideOpen(true));
@@ -174,7 +183,7 @@ export default function AiAssistantPage() {
         setCloudImages(options);
         fetch("/api/ai/contributions", { cache: "no-store" })
           .then((result) => result.json())
-          .then((data: { success?: boolean; items?: Array<{ fileID: string; revokedAt: number }>; usage?: Usage }) => {
+          .then((data: { success?: boolean; items?: Array<{ fileID: string; revokedAt: number; reviewStatus?: string }>; usage?: Usage }) => {
             if (!active || !data.success) return;
             setContributedFileIDs((data.items || []).filter((item) => !item.revokedAt).map((item) => item.fileID));
             if (data.usage) setUsage(data.usage);
@@ -249,10 +258,11 @@ export default function AiAssistantPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: text, context, images }),
       });
-      const payload = await response.json() as { success?: boolean; answer?: string; error?: string; creditBalance?: number };
+      const payload = await response.json() as { success?: boolean; answer?: string; error?: string; creditBalance?: number; creditCost?: number };
       const answer = response.ok && payload.success ? (payload.answer || "AI 暂时没有返回可用文本。") : aiError(payload.error || `HTTP_${response.status}`);
       setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: answer }]);
       if (typeof payload.creditBalance === "number") setUsage((current) => ({ ...(current || {}), aiCreditsBalance: payload.creditBalance }));
+      if (response.ok && payload.success && typeof payload.creditCost === "number") setImageMessage(`本次实际消耗 ${payload.creditCost} credits；按模型实际 token 用量结算。`);
     } catch {
       setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: "AI 服务暂时不可达。你的本地 Cell / Record 没有受到影响。" }]);
     } finally { setBusy(false); }
@@ -263,12 +273,12 @@ export default function AiAssistantPage() {
     setContributionBusy(true); setContributionMessage("");
     try {
       const response = await fetch("/api/ai/contributions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "contribute", fileIDs: selectedCloudFileIDs }) });
-      const payload = await response.json() as { success?: boolean; error?: string; result?: { accepted?: number; rewardedCredits?: number; usage?: Usage } };
+      const payload = await response.json() as { success?: boolean; error?: string; result?: { accepted?: number; pending?: number; duplicates?: number; rewardedCredits?: number; usage?: Usage } };
       if (!response.ok || !payload.success) throw new Error(payload.error || "CONTRIBUTION_FAILED");
-      const reward = Number(payload.result?.rewardedCredits || 0);
       setContributedFileIDs((current) => [...new Set([...current, ...selectedCloudFileIDs])]);
       if (payload.result?.usage) setUsage(payload.result.usage);
-      setContributionMessage(reward ? `已获得 ${reward} AI credits。训练授权与普通 AI 分析授权彼此独立。` : "这些图片之前已经领取过贡献额度，本次不重复奖励。训练授权仍保持有效。");
+      const pending = Number(payload.result?.pending || 0), duplicates = Number(payload.result?.duplicates || 0);
+      setContributionMessage(`已提交 ${pending || payload.result?.accepted || 0} 张图片进入质量审核${duplicates ? `；其中 ${duplicates} 张内容已存在，将按内容去重` : ""}。审核通过后才会发放赠送 AI credits。`);
       setContributionOpen(false);
     } catch (error) {
       setContributionMessage(error instanceof Error ? `贡献失败：${error.message}` : "贡献失败，请稍后重试。");
@@ -285,7 +295,7 @@ export default function AiAssistantPage() {
       const payload = await response.json() as { success?: boolean; error?: string };
       if (!response.ok || !payload.success) throw new Error(payload.error || "REVOKE_FAILED");
       setContributedFileIDs((current) => current.filter((id) => !fileIDs.includes(id)));
-      setContributionMessage(`已撤回 ${fileIDs.length} 张图片的训练授权。已发放的历史额度不倒扣。`);
+      setContributionMessage(`已撤回 ${fileIDs.length} 张图片的训练/产品改进授权。原实验记录和云图不受影响。`);
     } catch (error) {
       setContributionMessage(error instanceof Error ? `撤回失败：${error.message}` : "撤回失败，请稍后重试。");
     } finally { setContributionBusy(false); }
@@ -311,8 +321,9 @@ export default function AiAssistantPage() {
         <div className="ai-credit-bar">
           <span className="ai-credit-pill">AI额度 <strong>{linked ? usage?.aiCreditsBalance ?? "--" : "未关联"}</strong></span>
           <span className="ai-credit-pill">空间剩余 <strong>{linked ? formatBytes(usage?.remainingBytes) : "--"}</strong></span>
-          <span className="ai-credit-pill">本次预计 <strong>{estimatedCost} credits</strong></span>
+          <span className="ai-credit-pill">计费 <strong>按实际 token 用量</strong></span>
         </div>
+        {linked && (usage?.aiCreditsBonusBalance != null || usage?.aiCreditsPaidBalance != null) ? <small>AI 额度构成：赠送 {usage?.aiCreditsBonusBalance ?? 0} · 购买 {usage?.aiCreditsPaidBalance ?? 0}。赠送额度优先消耗。</small> : null}
 
         <label className="field-label">电脑本地图片 / TIFF
           <input type="file" multiple accept="image/*,.tif,.tiff" onChange={(event) => void onLocalFiles(event)} />
@@ -325,7 +336,7 @@ export default function AiAssistantPage() {
               const selected = selectedCloudFileIDs.includes(item.fileID);
               return <button type="button" className={`ai-image-choice${selected ? " selected" : ""}`} key={item.fileID} onClick={() => toggleCloudImage(item.fileID)}>
                 <span className="thumb" style={{ backgroundImage: `url(${item.url})` }} />
-                <span className="meta"><strong>{item.name}</strong><small>{contributedFileIDs.includes(item.fileID) ? "已授权训练贡献" : "云端图片"}</small></span>
+                <span className="meta"><strong>{item.name}</strong><small>{contributedFileIDs.includes(item.fileID) ? "已提交贡献审核" : "云端图片"}</small></span>
                 <span className="check">{selected ? "✓" : "+"}</span>
               </button>;
             })}
@@ -340,11 +351,11 @@ export default function AiAssistantPage() {
           </div>
         </> : null}
 
-        {selectedCloudFileIDs.length ? <div className="purchase-handoff"><p><strong>贡献数据可返还 AI 额度</strong>只有你另行明确授权的云图才进入训练/产品改进候选；普通 AI 分析不会自动用于训练。</p><div className="inline-actions"><button className="button secondary" type="button" onClick={() => setContributionOpen(true)}>贡献所选云图</button>{selectedCloudFileIDs.some((id) => contributedFileIDs.includes(id)) ? <button className="text-button" type="button" onClick={() => void revokeSelectedContribution()}>撤回训练授权</button> : null}</div></div> : null}
+        {selectedCloudFileIDs.length ? <div className="purchase-handoff"><p><strong>贡献数据可返还 AI 额度</strong>只有你另行明确授权的云图才进入训练/产品改进候选；提交后先做内容去重和质量审核，审核通过才发赠送额度。</p><div className="inline-actions"><button className="button secondary" type="button" onClick={() => setContributionOpen(true)}>贡献所选云图</button>{selectedCloudFileIDs.some((id) => contributedFileIDs.includes(id)) ? <button className="text-button" type="button" onClick={() => void revokeSelectedContribution()}>撤回训练授权</button> : null}</div></div> : null}
         {contributionMessage ? <p role="status">{contributionMessage}</p> : null}
         {imageMessage ? <p role="status">{imageMessage}</p> : null}
 
-        <div className="purchase-handoff" id="ai-purchase"><p><strong>额度不足？</strong>Web 负责使用与展示额度；购买入口由同一微信身份的小程序承接，支付成功后 Web 刷新即生效。</p><Link className="button secondary" href="/sync#purchase">额度与购买</Link></div>
+        <div className="purchase-handoff" id="ai-purchase"><p><strong>额度不足？</strong>Web 只负责使用与展示额度；付费统一由同一微信身份的小程序虚拟支付承接，支付成功后 Web 刷新即生效。</p><Link className="button secondary" href="/sync#purchase">额度与购买</Link></div>
       </aside>
 
       <section className="panel-card ai-chat-panel">
@@ -361,8 +372,8 @@ export default function AiAssistantPage() {
       </section>
     </section>
 
-    {guideOpen ? <div className="coachmark" role="dialog" aria-modal="true" aria-label="AI 识图说明"><div className="coachmark-card"><h2>AI 识图现在更直接</h2><p>先在“跨端同步”开启一次 AI 识图授权。之后你主动选择图片并点击“发送给 AI”，就代表本次发送，不再重复勾选确认。一次最多 8 张；训练/产品改进授权完全独立，默认关闭。</p><div className="coachmark-actions"><button className="button secondary" type="button" onClick={() => setGuideOpen(false)}>这次关闭</button><button className="button primary" type="button" onClick={() => { window.localStorage.setItem(GUIDE_KEY, "1"); setGuideOpen(false); }}>关闭后不再提示</button></div></div></div> : null}
+    {guideOpen ? <div className="coachmark" role="dialog" aria-modal="true" aria-label="AI 识图说明"><div className="coachmark-card"><h2>AI 识图现在更直接</h2><p>先在“跨端同步”开启一次 AI 识图授权。之后你主动选择图片并点击“发送给 AI”，就代表本次发送，不再重复勾选确认。一次最多 8 张；训练/产品改进授权完全独立，默认关闭。AI credits 按实际模型 token 用量结算，而不是固定按“问一次”扣费。</p><div className="coachmark-actions"><button className="button secondary" type="button" onClick={() => setGuideOpen(false)}>这次关闭</button><button className="button primary" type="button" onClick={() => { window.localStorage.setItem(GUIDE_KEY, "1"); setGuideOpen(false); }}>关闭后不再提示</button></div></div></div> : null}
 
-    {contributionOpen ? <div className="coachmark" role="dialog" aria-modal="true" aria-label="训练贡献授权"><div className="coachmark-card"><h2>贡献所选云图并获得 AI 额度</h2><p>仅本次明确选择的 {selectedCloudFileIDs.length} 张云图会加入模型训练/产品改进候选。普通同步、普通 AI 分析和此授权互不等同。授权可撤回；每张图片首次贡献可获得 {usage?.aiCreditPolicy?.trainingRewardPerImage ?? 2} credits，重复授权不重复奖励。</p><div className="coachmark-actions"><button className="button secondary" type="button" disabled={contributionBusy} onClick={() => setContributionOpen(false)}>取消</button><button className="button primary" type="button" disabled={contributionBusy} onClick={() => void contributeSelected()}>{contributionBusy ? "处理中…" : "同意贡献并领取额度"}</button></div></div></div> : null}
+    {contributionOpen ? <div className="coachmark" role="dialog" aria-modal="true" aria-label="训练贡献授权"><div className="coachmark-card"><h2>贡献所选云图并申请 AI 额度返还</h2><p>仅本次明确选择的 {selectedCloudFileIDs.length} 张云图会加入模型训练/产品改进候选。普通同步、普通 AI 分析和此授权互不等同。提交后会先按图片内容哈希去重并进入质量审核；审核通过后每张合格图片预计可获得最多 {usage?.aiCreditPolicy?.trainingRewardPerImage ?? 2} 个赠送 credits。重复上传同一内容不会重复领奖，授权可撤回。</p><div className="coachmark-actions"><button className="button secondary" type="button" disabled={contributionBusy} onClick={() => setContributionOpen(false)}>取消</button><button className="button primary" type="button" disabled={contributionBusy} onClick={() => void contributeSelected()}>{contributionBusy ? "处理中…" : "同意贡献并提交审核"}</button></div></div></div> : null}
   </>;
 }
