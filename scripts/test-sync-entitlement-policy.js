@@ -27,7 +27,12 @@ if (/quotaCheck\([^)]*\)[^{]*\{[^}]*allowed\s*:\s*true/s.test(syncDiary)) throw 
 
 const requestConsentBlock = miniSync.slice(miniSync.indexOf('async function requestConsent(){'), miniSync.indexOf('async function requestImageConsent(){'))
 expectText(requestConsentBlock, "title:'启用文字云同步？'", 'Mini text sync has its own explicit product consent dialog')
+expectText(requestConsentBlock, "confirmText:'同意同步'", 'Mini text sync confirm label stays within WeChat modal limit')
+expectText(requestConsentBlock, "cancelText:'仅本地'", 'Mini text sync cancel label stays within WeChat modal limit')
 if (requestConsentBlock.includes('requirePrivacyAuthorization()')) throw new Error('Text sync consent must not be blocked by wx.requirePrivacyAuthorize before its own explicit dialog')
+const requestImageConsentBlock = miniSync.slice(miniSync.indexOf('async function requestImageConsent(){'), miniSync.indexOf('async function revokeTextSync(){'))
+expectText(requestImageConsentBlock, "confirmText:'同意上传'", 'Mini image sync confirm label stays within WeChat modal limit')
+expectText(requestImageConsentBlock, "cancelText:'不上传'", 'Mini image sync cancel label stays within WeChat modal limit')
 expectText(miniSync, "await requestImageConsent()", 'Mini image upload requires distinct image consent')
 expectOrder(miniSync, 'await requestImageConsent()', "const quota=await call('quotaCheck'", 'Consent happens before quota/upload')
 expectOrder(miniSync, "const quota=await call('quotaCheck'", 'wx.cloud.uploadFile', 'Quota check happens before binary upload')
