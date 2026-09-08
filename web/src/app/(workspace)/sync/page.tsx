@@ -120,7 +120,7 @@ export default function SyncPage() {
 
   async function pull() {
     await loadAndMergeCloudSnapshot();
-    setMessage("已把小程序的 Cell / Record 文字、数值和已上传云图同步到网页；云图会归回原来的 Record，不会另建一套图片记录。网页本机独有内容没有被删除。");
+    setMessage("已把小程序的 Cell / Record 文字、数值和已上传云图同步到网页；云图会归回原来的 Record，不会另建一套图片记录。");
     await refresh();
   }
 
@@ -152,7 +152,7 @@ export default function SyncPage() {
     setBusy(true); setMessage("");
     try {
       await loadAndMergeCloudSnapshot();
-      setMessage("已刷新云端图片，并自动把它们放回各自原来的 Cell / Record。去 Cell Diary 就能按原记录顺序查看。");
+      setMessage("已刷新云端图片，并自动把它们放回各自原来的 Cell / Record。");
       await refresh();
     } catch (error) { setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED")); }
     finally { setBusy(false); }
@@ -163,7 +163,7 @@ export default function SyncPage() {
     try {
       await postSync({ action: "consent", textSync: true, imageSync: nextImage, aiVision: nextAi });
       setImageConsent(nextImage); setAiConsent(nextAi);
-      setMessage("授权设置已更新。购买空间、图片同步和 AI 识图仍是彼此独立的条件。解除授权不会自动删除既有云端图片。");
+      setMessage("授权设置已更新。购买空间、图片同步、AI 识图和训练贡献仍是彼此独立的条件。");
       await refresh();
     } catch (error) { setMessage(errorText(error instanceof Error ? error.message : "CONSENT_FAILED")); }
     finally { setBusy(false); }
@@ -180,6 +180,10 @@ export default function SyncPage() {
     finally { setBusy(false); }
   }
 
+  function showMiniProgramPurchase() {
+    window.alert("请打开微信里的“显微日记”小程序 → 数据与设置 → 额度中心。\n\nWeb 与小程序使用同一微信身份，虚拟支付成功后回到网页刷新即可同步 AI/空间额度。当前若小程序支付尚未开通，购买按钮会明确显示为未配置，不会伪造支付成功。");
+  }
+
   const usage = status.usage;
   const planActive = Boolean(usage?.planActive);
   const cloudRecordCount = new Set(cloudImages.map((item) => item.recordId)).size;
@@ -188,70 +192,71 @@ export default function SyncPage() {
     <PageHeader
       eyebrow="MINI PROGRAM × WEB"
       title="跨端同步"
-      description="小程序和网页使用同一份云端身份。文字同步免费，但只有在你明确授权后才发生；图片上传还必须同时拥有有效空间额度。"
+      description="同一微信身份连接小程序和网页；文字免费同步，图片空间与 AI credits 独立计量。"
       action={<span className={`ai-status ${status.linked ? "ready" : ""}`}>{status.linked ? "已关联小程序" : "尚未关联"}</span>}
     />
 
     {!status.linked ? <section className="panel-card" style={{ maxWidth: 760 }}>
       <span className="card-kicker">LINK ACCOUNT</span>
       <h2>用小程序连接这台电脑</h2>
-      <p className="muted">在小程序「数据与设置 → 电脑网页版」生成 6 位连接码。连接码只用于把这台网页设备绑定到当前微信身份，不会因为绑定本身上传图片。</p>
+      <p className="muted">在小程序「数据与设置 → 电脑网页版」生成 6 位连接码。</p>
       <form onSubmit={link} className="stack-form">
         <label className="field-label">6 位连接码
           <input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
         </label>
-        <label className="consent-row"><input type="checkbox" checked={textConsent} onChange={(event) => setTextConsent(event.target.checked)} /><span><strong>我同意文字云同步</strong><small>允许 Cell / Record 的文字与数值在小程序和网页之间共享。不同意时仍可继续本地使用。</small></span></label>
+        <label className="consent-row"><input type="checkbox" checked={textConsent} onChange={(event) => setTextConsent(event.target.checked)} /><span><strong>我同意文字云同步</strong><small>允许 Cell / Record 的文字与数值在小程序和网页之间共享。</small></span></label>
         <button className="button primary" type="submit" disabled={busy || code.length !== 6 || !textConsent}>{busy ? "连接中…" : "关联并同步文字"}</button>
       </form>
     </section> : <div className="workspace-grid two-col">
       <section className="panel-card">
         <span className="card-kicker">TEXT SYNC · FREE</span>
         <h2>文字与记录同步</h2>
-        <p className="muted">Cell / Record 的文字与数值不占用你的付费图片空间。云端图片也沿用原来的 Cell → Record 关系，不会为了同步另外生成一套图片记录。</p>
         <div className="inline-actions">
           <button className="button primary" type="button" disabled={busy} onClick={() => { setBusy(true); setMessage(""); void pull().catch((error) => setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED"))).finally(() => setBusy(false)); }}>刷新小程序记录</button>
           <button className="button secondary" type="button" disabled={busy} onClick={() => void push()}>把网页文字同步到云端</button>
         </div>
-        <p className="muted">刷新后，已上传的显微图片会自动回到对应 Record。同步采用稳定 ID 合并，不会因为云端缺少某条本机数据就自动删除它。</p>
       </section>
 
-      <section className="panel-card">
-        <span className="card-kicker">CLOUD SPACE</span>
-        <h2>图片空间</h2>
-        <div className="metric-row"><strong>{usage ? bytesLabel(usage.usedBytes) : "—"}</strong><span>已使用</span></div>
-        <div className="metric-row"><strong>{usage && usage.quotaBytes > 0 ? bytesLabel(usage.quotaBytes) : "未开通"}</strong><span>空间额度</span></div>
-        <p className="muted">{planActive ? `当前空间套餐：${usage?.plan || "space"}` : "当前为免费文字同步；没有有效图片空间时，服务端会拒绝新增图片上传。"}</p>
-        <div className="privacy-callout"><strong>付费 ≠ 授权</strong><span>即使以后购买了空间，也不会自动同步任何图片。空间购买入口与价格需要接入正式支付后再开放，当前不会伪造购买成功。</span></div>
+      <section className="panel-card" id="purchase">
+        <span className="card-kicker">QUOTA CENTER</span>
+        <h2>额度中心</h2>
+        <div className="ai-credit-bar">
+          <span className="ai-credit-pill">AI credits <strong>{usage?.aiCreditsBalance ?? "—"}</strong></span>
+          <span className="ai-credit-pill">已获返还 <strong>{usage?.aiCreditsLifetimeEarned ?? 0}</strong></span>
+          <span className="ai-credit-pill">累计消耗 <strong>{usage?.aiCreditsLifetimeSpent ?? 0}</strong></span>
+        </div>
+        <div className="ai-credit-bar">
+          <span className="ai-credit-pill">空间已用 <strong>{usage ? bytesLabel(usage.usedBytes) : "—"}</strong></span>
+          <span className="ai-credit-pill">空间额度 <strong>{usage && usage.quotaBytes > 0 ? bytesLabel(usage.quotaBytes) : "未开通"}</strong></span>
+          <span className="ai-credit-pill">剩余 <strong>{usage ? bytesLabel(usage.remainingBytes) : "—"}</strong></span>
+        </div>
+        <div className="purchase-handoff"><p><strong>购买由小程序虚拟支付承接</strong>Web 不伪造数字服务付款。支付成功后同一微信身份的额度会在这里刷新。</p><button className="button primary" type="button" onClick={showMiniProgramPurchase}>去小程序购买</button></div>
       </section>
 
       <section className="panel-card">
         <span className="card-kicker">IMAGE CONSENT</span>
         <h2>图片云同步授权</h2>
-        <p className="muted">只有“有有效空间额度”并且“你明确打开图片同步授权”两项同时满足时，才能新增云端图片。电脑本地选图、TIFF 解码与预览仍然免费。</p>
         <label className="consent-row"><input type="checkbox" checked={imageConsent} disabled={busy} onChange={(event) => void saveConsent(event.target.checked, aiConsent)} /><span><strong>允许我主动选择的图片同步到云端</strong><small>不会后台扫描或自动上传本地文件。</small></span></label>
+        <p className="muted">{planActive ? `当前空间套餐：${usage?.plan || "space"}` : "没有有效图片空间时，服务端会拒绝新增图片上传。"}</p>
       </section>
 
       <section className="panel-card">
         <span className="card-kicker">AI VISION CONSENT</span>
         <h2>AI 识图授权</h2>
-        <p className="muted">Web AI 识图需要有效空间、图片同步授权、AI 授权，以及每次分析前对具体图片的再次确认。同步授权不等于模型训练授权。</p>
-        <label className="consent-row"><input type="checkbox" checked={aiConsent} disabled={busy} onChange={(event) => void saveConsent(imageConsent, event.target.checked)} /><span><strong>允许我主动选择的云端图片发送给 AI 分析</strong><small>仅用于当前功能；不代表同意用于训练。</small></span></label>
+        <label className="consent-row"><input type="checkbox" checked={aiConsent} disabled={busy} onChange={(event) => void saveConsent(imageConsent, event.target.checked)} /><span><strong>允许我主动选择的云端图片发送给 AI 分析</strong><small>开启一次后，AI 页面中主动选择图片并点击发送即代表本次发送；不等于同意用于训练。</small></span></label>
       </section>
 
       <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
         <div className="section-row"><div><span className="card-kicker">CLOUD IMAGE INDEX</span><h2>云图仍归属于原记录</h2></div><button className="button secondary" type="button" disabled={busy} onClick={() => void refreshCloudGallery()}>刷新并归档</button></div>
-        <p className="muted">这里仅作为同步索引，不改变你的使用习惯。真正查看图片仍去 Cell Diary：图片会跟着原来的时间、Cell 和 Record 排在对应记录卡片里。</p>
         <div className="metric-grid cloud-image-summary">
           <article><span>已同步云图</span><strong>{cloudImages.length}</strong><small>张</small></article>
           <article><span>涉及记录</span><strong>{cloudRecordCount}</strong><small>条 Record</small></article>
         </div>
         {cloudImages.length ? <div className="compact-list">{cloudImages.slice(0, 12).map((image) => <Link key={image.fileID} href={image.cellId ? `/cells/${encodeURIComponent(image.cellId)}#record-${encodeURIComponent(image.recordId)}` : "/cells"}><span className="record-icon">图</span><div><strong>{image.cellName}</strong><small>{image.recordLabel} · 已归入原记录</small></div><span className="text-link">查看原记录 →</span></Link>)}</div> : <div className="empty-state"><strong>还没有读到云端图片</strong><p>如果小程序刚上传成功，请点“刷新并归档”。</p></div>}
-        {cloudImages.length > 12 ? <p className="muted">这里只列最近 12 张作为入口；完整分布请在各自 Cell Diary 的 Record 中查看。</p> : null}
       </section>
 
       <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
         <h2>设备关联</h2>
-        <p className="muted">当前网页会话与生成连接码的微信身份绑定。解除关联不会清空任何一端的数据。</p>
         <button className="button secondary" type="button" disabled={busy} onClick={() => void unlink()}>解除这台电脑的关联</button>
       </section>
     </div>}

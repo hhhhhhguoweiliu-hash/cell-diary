@@ -20,6 +20,15 @@ export type CloudSpaceUsage = {
   textSyncConsent?: boolean;
   imageSyncConsent?: boolean;
   aiVisionConsent?: boolean;
+  aiCreditsBalance?: number;
+  aiCreditsLifetimeEarned?: number;
+  aiCreditsLifetimeSpent?: number;
+  aiCreditPolicy?: {
+    textCost?: number;
+    imageCostPerImage?: number;
+    freeInitialCredits?: number;
+    trainingRewardPerImage?: number;
+  };
 };
 
 function mergeCell(local: Cell | undefined, remote: Cell) {
@@ -98,37 +107,38 @@ function miniCell(cell: Cell) {
 function miniRecord(record: RecordEntry, cell: Cell | undefined) {
   return {
     id: record.legacyId || record.id,
-    cellId: record.cellId,
-    cellName: cell?.displayName || cell?.cellLine || "未命名 Cell",
-    passage: record.passage,
-    confluence: record.confluence ?? 0,
-    morphology: record.morphology,
-    operation: record.operation,
-    operations: record.operation ? [record.operation] : [],
-    note: record.note,
+    cellId: cell?.legacyId || cell?.id || record.cellId,
+    cellName: cell?.cellLine || "",
     createdAt: record.observedAt,
     updatedAt: record.observedAt,
-    imageCount: record.mediaAssetIds.length,
-    imageMeta: [],
+    confluence: record.confluence ?? null,
+    passage: record.passage || cell?.passage || "",
+    condition: cell?.condition || "",
+    medium: cell?.medium || "",
+    morphology: record.morphology || "",
+    operation: record.operation || "",
+    note: record.note || "",
+    experimentGroup: cell?.experimentGroup || "",
   };
 }
 
 /**
  * Serialize only overlapping Cell/Record text fields. Browser image URLs,
- * binary previews and unrelated local entities never enter cross-client push.
+ * mediaAssetIds, TIFF previews and cloud image metadata are intentionally
+ * omitted so a text push can never clear or replace Mini Program images.
  */
 export function buildMiniProgramTextSnapshot(state: RepositoryState) {
-  const byId = new Map(state.cells.map((item) => [item.id, item]));
+  const cellMap = new Map(state.cells.map((item) => [item.id, item]));
   return {
     cells: state.cells.map(miniCell),
-    records: state.records.map((item) => miniRecord(item, byId.get(item.cellId))),
+    records: state.records.map((record) => miniRecord(record, cellMap.get(record.cellId))),
   };
 }
 
 export function bytesLabel(value: number) {
   const bytes = Math.max(0, Number(value || 0));
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
 }

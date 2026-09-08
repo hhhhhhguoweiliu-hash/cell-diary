@@ -10,6 +10,7 @@ on:
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
       - "cloudfunctions/reminderService/**"
+      - "cloudfunctions/aiAccount/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -23,6 +24,7 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
+      - "scripts/test-sync-entitlement-policy.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
       - ".github/workflows/mini-program-ci.yml"
@@ -36,6 +38,7 @@ on:
       - "cloudfunctions/accountProfile/**"
       - "cloudfunctions/contentCheck/**"
       - "cloudfunctions/reminderService/**"
+      - "cloudfunctions/aiAccount/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -49,6 +52,7 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
+      - "scripts/test-sync-entitlement-policy.js"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
       - ".github/workflows/mini-program-ci.yml"
@@ -94,6 +98,9 @@ jobs:
       - name: Test Failure Diary outcome semantics
         run: node scripts/test-failure-diary.js
 
+      - name: Guard sync, AI credits and virtual-payment policy
+        run: node scripts/test-sync-entitlement-policy.js
+
       - name: Syntax-check mini-program JavaScript
         shell: bash
         run: |
@@ -106,3 +113,4 @@ jobs:
           node --check cloudfunctions/accountProfile/index.js
           node --check cloudfunctions/contentCheck/index.js
           node --check cloudfunctions/reminderService/index.js
+          node --check cloudfunctions/aiAccount/index.js

@@ -3,6 +3,7 @@ import { DataProvider } from "@/components/data-provider";
 import "./globals.css";
 import "./feature-additions.css";
 import "./form-controls.css";
+import "./product-ux.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://cell-diary.vercel.app"),
