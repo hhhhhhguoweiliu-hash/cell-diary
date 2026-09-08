@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { DataProvider } from "@/components/data-provider";
 import "./globals.css";
 import "./feature-additions.css";
+import "./form-controls.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://cell-diary.vercel.app"),
