@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { MAX_AI_VISION_BYTES, MAX_AI_VISION_IMAGES, MAX_AI_VISION_TOTAL_BYTES, normalizeVisionImages, parseImageDataUrl, type VisionImage } from "@/lib/ai-vision";
+import { creditsFromTokens, estimateActualUsageFallback, estimateAiCreditReserve, extractAiTokenUsage } from "@/lib/ai-credit-meter";
 import { callWebDiary, safeErrorCode, WEB_SESSION_COOKIE } from "@/lib/server/web-diary";
 
 export const runtime = "nodejs";
@@ -34,10 +35,16 @@ type AiConfig = {
   provider: string;
 };
 
-type AiCharge = {
+type AiReservation = {
   chargeId: string;
-  cost: number;
+  reservedCost: number;
   balance: number;
+};
+
+type AiSettlement = {
+  cost: number;
+  usage?: { aiCreditsBalance?: number };
+  pricingCapped?: boolean;
 };
 
 type SnapshotRecord = {
@@ -183,13 +190,14 @@ async function prepareVisionImage(image: VisionImage, sessionToken: string) {
   }
 
   const parsed = parseImageDataUrl(image.dataUrl);
-  const result = await callWebDiary<{ assetId: string }>("prepareVisionImage", {
+  const result = await callWebDiary<{ assetId: string; url: string }>("prepareVisionImage", {
     name: image.name,
     mime: parsed.mime,
     base64: parsed.base64,
     size: parsed.size,
   }, sessionToken);
-  return { imageUrl: image.dataUrl, cleanupAssetId: result.assetId || "" };
+  if (!result.url) throw new Error("AI_CLOUD_IMAGE_URL_MISSING");
+  return { imageUrl: result.url, cleanupAssetId: result.assetId || "" };
 }
 
 async function cleanupVisionAssets(assetIds: string[], sessionToken: string) {
@@ -202,6 +210,19 @@ async function refundCharge(chargeId: string, sessionToken: string) {
   await callWebDiary("refundAiCredits", { chargeId }, sessionToken).catch(() => undefined);
 }
 
+async function settleCharge(chargeId: string, sessionToken: string, actualCost: number, inputTokens: number, outputTokens: number) {
+  if (!chargeId || !sessionToken) throw new Error("AI_CHARGE_REQUIRED");
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await callWebDiary<AiSettlement>("settleAiCredits", { chargeId, actualCost, inputTokens, outputTokens }, sessionToken);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("AI_BILLING_SETTLE_FAILED");
+}
+
 export async function GET() {
   const config = getConfig();
   return NextResponse.json({
@@ -211,6 +232,7 @@ export async function GET() {
     model: config.model,
     imageInputEnabled: true,
     maxImages: MAX_AI_VISION_IMAGES,
+    billingPolicy: "usage-based-credits",
     contextPolicy: "explicit-text-and-explicit-image-selection",
   });
 }
@@ -237,17 +259,16 @@ export async function POST(request: Request) {
   const cleanupAssetIds: string[] = [];
   let sessionToken = "";
   let chargeId = "";
-  let creditCost = 0;
-  let creditBalance: number | null = null;
+  let reservedCost = 0;
   try {
     sessionToken = await getSessionToken();
     if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
     await assertCombinedImageBytes(images, sessionToken);
 
-    const charge = await callWebDiary<AiCharge>("consumeAiCredits", { imageCount: images.length }, sessionToken);
-    chargeId = charge.chargeId;
-    creditCost = charge.cost;
-    creditBalance = charge.balance;
+    const maxOutputTokens = images.length ? 2200 : 1400;
+    reservedCost = estimateAiCreditReserve(question, context, images.length, maxOutputTokens);
+    const reservation = await callWebDiary<AiReservation>("reserveAiCredits", { reserveCost: reservedCost, imageCount: images.length }, sessionToken);
+    chargeId = reservation.chargeId;
 
     const imageUrls: string[] = [];
     for (const image of images) {
@@ -273,7 +294,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "AI_EMPTY_RESPONSE" }, { status: 502 });
     }
 
+    const tokenUsage = extractAiTokenUsage(payload) || estimateActualUsageFallback(question, context, answer, images.length);
+    const requestedActualCost = creditsFromTokens(tokenUsage);
+    const settlement = await settleCharge(chargeId, sessionToken, requestedActualCost, tokenUsage.inputTokens, tokenUsage.outputTokens);
     await cleanupVisionAssets(cleanupAssetIds, sessionToken);
+
     return NextResponse.json({
       success: true,
       answer,
@@ -281,8 +306,11 @@ export async function POST(request: Request) {
       model: config.model,
       imageInputEnabled: true,
       imageCount: images.length,
-      creditCost,
-      creditBalance,
+      creditCost: settlement.cost,
+      creditReserved: reservedCost,
+      creditBalance: settlement.usage?.aiCreditsBalance ?? reservation.balance,
+      pricingCapped: Boolean(settlement.pricingCapped),
+      tokenUsage,
       localImageCloudCopyRetained: false,
     });
   } catch (error) {
