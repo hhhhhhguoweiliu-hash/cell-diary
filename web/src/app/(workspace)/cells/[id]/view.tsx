@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useData } from "@/components/data-provider";
 import { BackLink, MediaImage, StatusBadge, VisibilityBadge, formatDate } from "@/components/ui";
+import styles from "./view.module.css";
 
 export function CellDiaryView({ id }: { id: string }) {
   const { state } = useData();
@@ -21,7 +22,7 @@ export function CellDiaryView({ id }: { id: string }) {
     {help ? <section className="attention-strip"><div><span className="card-kicker">ACTIVE HELP CASE</span><strong>{help.question}</strong><p>{help.appliedAction?.summary ?? "正在等待课题组回复"}</p></div><Link className="button secondary" href={`/help/${help.id}`}>继续求助闭环</Link></section> : null}
     <section className="timeline-section"><div className="section-row"><div><span className="card-kicker">LIVING TIMELINE</span><h2>这批 Cell 的连续培养过程</h2></div><span className="muted-copy">和小程序一样：图片跟着原 Record</span></div><div className="timeline">{records.map((record) => {
       const media = record.mediaAssetIds.map((assetId) => state.mediaAssets.find((asset) => asset.id === assetId)).filter(Boolean);
-      return <article className="timeline-item" id={`record-${record.id}`} key={record.id}><div className="timeline-rail"><span /><i /></div><div className="timeline-card"><header><div><time>{formatDate(record.observedAt, true)}</time><h3>{record.operation}</h3></div><div className="record-badge-stack"><span className="record-kind">{record.kind}</span>{media.length ? <span className="count-pill">{media.length} 图</span> : null}</div></header><div className="record-metrics"><span>汇合 <b>{record.confluence ?? "—"}%</b></span><span>Passage <b>P{record.passage}</b></span><span>形态 <b>{record.morphology}</b></span></div><p>{record.note}</p>{media.length ? <div className={`record-media-grid count-${Math.min(media.length, 4)}`}>{media.map((asset) => asset ? <MediaImage asset={asset} key={asset.id} sizes="(max-width: 760px) 100vw, 34vw" /> : null)}</div> : null}</div></article>;
+      return <article className={`timeline-item ${styles.recordAnchor}`} id={`record-${record.id}`} key={record.id}><div className="timeline-rail"><span /><i /></div><div className="timeline-card"><header><div><time>{formatDate(record.observedAt, true)}</time><h3>{record.operation}</h3></div><div className={styles.recordBadges}><span className="record-kind">{record.kind}</span>{media.length ? <span className="count-pill">{media.length} 图</span> : null}</div></header><div className="record-metrics"><span>汇合 <b>{record.confluence ?? "—"}%</b></span><span>Passage <b>P{record.passage}</b></span><span>形态 <b>{record.morphology}</b></span></div><p>{record.note}</p>{media.length ? <div className={`${styles.mediaGrid} ${media.length === 1 ? styles.single : ""}`}>{media.map((asset) => asset ? <MediaImage asset={asset} key={asset.id} sizes="(max-width: 760px) 100vw, 34vw" /> : null)}</div> : null}</div></article>;
     })}</div></section>
   </>;
 }
