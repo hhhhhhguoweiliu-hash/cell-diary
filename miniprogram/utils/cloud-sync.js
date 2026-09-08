@@ -40,6 +40,11 @@ function directCall(action,data={}){
   })
 }
 async function serverUsage(){return directCall('usage',{})}
+function applyServerConsent(usage){
+  const textEnabled=!!(usage&&usage.textSyncConsent),imageEnabled=textEnabled&&!!(usage&&usage.imageSyncConsent)
+  setConsent(textEnabled);setImageConsent(imageEnabled)
+  return usage
+}
 async function syncServerPreferences(overrides={}){
   const current=await serverUsage().catch(()=>({}))
   const textSync=overrides.textSync===undefined?!!current.textSyncConsent:!!overrides.textSync
@@ -47,9 +52,12 @@ async function syncServerPreferences(overrides={}){
   return directCall('setSyncPreferences',{textSync,imageSync:textSync&&imageSync})
 }
 async function requestConsent(){
-  if(hasConsent()){
-    try{const usage=await serverUsage();if(usage&&usage.textSyncConsent)return true}catch(err){}
-    setConsent(false)
+  try{
+    const usage=await serverUsage()
+    if(usage&&usage.textSyncConsent){applyServerConsent(usage);return true}
+    if(hasConsent())setConsent(false)
+  }catch(err){
+    if(hasConsent())return true
   }
   return new Promise((resolve,reject)=>{
     wx.showModal({
@@ -58,7 +66,7 @@ async function requestConsent(){
       confirmText:'同意同步',cancelText:'仅本地',
       success:async r=>{
         if(!r.confirm)return reject(new Error('CLOUD_CONSENT_REQUIRED'))
-        try{await syncServerPreferences({textSync:true});setConsent(true);resolve(true)}
+        try{const usage=await syncServerPreferences({textSync:true});applyServerConsent(usage);resolve(true)}
         catch(err){setConsent(false);reject(err)}
       },fail:reject
     })
@@ -66,9 +74,12 @@ async function requestConsent(){
 }
 async function requestImageConsent(){
   await requestConsent()
-  if(hasImageConsent()){
-    try{const usage=await serverUsage();if(usage&&usage.imageSyncConsent)return true}catch(err){}
-    setImageConsent(false)
+  try{
+    const usage=await serverUsage()
+    if(usage&&usage.imageSyncConsent){applyServerConsent(usage);return true}
+    if(hasImageConsent())setImageConsent(false)
+  }catch(err){
+    if(hasImageConsent())return true
   }
   return new Promise((resolve,reject)=>wx.showModal({
     title:'允许图片云同步？',
@@ -76,7 +87,7 @@ async function requestImageConsent(){
     confirmText:'同意上传',cancelText:'不上传',
     success:async r=>{
       if(!r.confirm)return reject(new Error('IMAGE_SYNC_CONSENT_REQUIRED'))
-      try{await syncServerPreferences({textSync:true,imageSync:true});setImageConsent(true);resolve(true)}
+      try{const usage=await syncServerPreferences({textSync:true,imageSync:true});applyServerConsent(usage);resolve(true)}
       catch(err){setImageConsent(false);reject(err)}
     },fail:reject
   }))
@@ -137,8 +148,11 @@ async function flush(){
 async function seed(cells,records){return call('seed',{cells:(cells||[]).map(sanitizeCell),records:(records||[]).map(sanitizeRecord)})}
 async function createPairCode(){return call('createPairCode')}
 async function getUsage(){
-  if(!hasConsent())return {usedBytes:0,quotaBytes:0,remainingBytes:0,plan:'free-text',planActive:false,textSyncConsent:false,imageSyncConsent:false,aiVisionConsent:false}
-  return serverUsage()
+  try{return applyServerConsent(await serverUsage())}
+  catch(err){
+    if(!hasConsent())return {usedBytes:0,quotaBytes:0,remainingBytes:0,plan:'free-text',planActive:false,textSyncConsent:false,imageSyncConsent:false,aiVisionConsent:false}
+    throw err
+  }
 }
 function fileSize(filePath){return new Promise((resolve,reject)=>wx.getFileInfo({filePath,success:r=>resolve(Number(r.size||0)),fail:reject}))}
 function extension(filePath){const m=String(filePath||'').toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/);const ext=m&&m[1]||'jpg';return ['jpg','jpeg','png','webp'].includes(ext)?ext:'jpg'}
