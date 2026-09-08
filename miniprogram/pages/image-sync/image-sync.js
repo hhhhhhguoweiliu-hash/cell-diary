@@ -46,23 +46,26 @@ Page({
   },
   rebuildSelection(next){this.setData({selectedKeys:[...next]});this.load()},
   toggleImage(e){
-    if(this.data.uploading)return
+    if(this.data.uploading||e.currentTarget.dataset.synced)return
     const key=e.currentTarget.dataset.key;if(!key)return
     const next=new Set(this.data.selectedKeys||[]);next.has(key)?next.delete(key):next.add(key);this.rebuildSelection(next)
   },
   toggleRecord(e){
     if(this.data.uploading)return
-    const id=e.currentTarget.dataset.id,record=this.data.groups.flatMap(g=>g.records).find(r=>r.id===id);if(!record)return
+    const id=e.currentTarget.dataset.id;let record=null
+    for(const group of this.data.groups){record=group.records.find(r=>r.id===id);if(record)break}
+    if(!record)return
     const keys=record.images.filter(x=>!x.synced).map(x=>x.key),next=new Set(this.data.selectedKeys||[]),all=keys.length&&keys.every(k=>next.has(k));keys.forEach(k=>all?next.delete(k):next.add(k));this.rebuildSelection(next)
   },
   toggleGroup(e){
     if(this.data.uploading)return
     const name=e.currentTarget.dataset.name,group=this.data.groups.find(g=>g.name===name);if(!group)return
-    const keys=group.records.flatMap(r=>r.images).filter(x=>!x.synced).map(x=>x.key),next=new Set(this.data.selectedKeys||[]),all=keys.length&&keys.every(k=>next.has(k));keys.forEach(k=>all?next.delete(k):next.add(k));this.rebuildSelection(next)
+    const keys=[];group.records.forEach(r=>r.images.forEach(x=>{if(!x.synced)keys.push(x.key)}))
+    const next=new Set(this.data.selectedKeys||[]),all=keys.length&&keys.every(k=>next.has(k));keys.forEach(k=>all?next.delete(k):next.add(k));this.rebuildSelection(next)
   },
   selectAll(){
     if(this.data.uploading)return
-    const keys=this.data.groups.flatMap(g=>g.records).flatMap(r=>r.images).filter(x=>!x.synced).map(x=>x.key);this.rebuildSelection(new Set(keys))
+    const keys=[];this.data.groups.forEach(g=>g.records.forEach(r=>r.images.forEach(x=>{if(!x.synced)keys.push(x.key)})));this.rebuildSelection(new Set(keys))
   },
   clearSelection(){if(!this.data.uploading)this.rebuildSelection(new Set())},
   async uploadSelected(){
