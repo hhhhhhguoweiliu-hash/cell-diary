@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { normalizeVisionImage, parseImageDataUrl, requireVisionConsent, type VisionImage } from "@/lib/ai-vision";
+import { MAX_AI_VISION_IMAGES, normalizeVisionImages, parseImageDataUrl, type VisionImage } from "@/lib/ai-vision";
 import { callWebDiary, safeErrorCode, WEB_SESSION_COOKIE } from "@/lib/server/web-diary";
 
 export const runtime = "nodejs";
@@ -12,18 +12,19 @@ const SYSTEM_INSTRUCTIONS = `你是“显微日记”的科研记录助手。你
 必须遵守：
 1. 只把 CONTEXT 中的内容当作用户提供的实验事实，不得补造实验结果、文献或数值。
 2. 如果收到图片，必须严格区分“图片中直接可见的事实 / 可能解释 / 建议验证”。不要把形态变化直接等同于异常。
-3. 不根据单张图片诊断污染、支原体、细胞系身份、疾病，也不宣布实验成功或失败；可以描述颗粒样结构、圆缩、漂浮、碎片样结构、分布不均等可见现象。
-4. 汇合度只能作为视觉估计，并说明单视野、倍率、曝光、焦平面等限制；不能伪装成自动定量结果。
+3. 不根据单张或多张图片诊断污染、支原体、细胞系身份、疾病，也不宣布实验成功或失败；可以描述颗粒样结构、圆缩、漂浮、碎片样结构、分布不均等可见现象。
+4. 汇合度只能作为视觉估计，并说明视野选择、倍率、曝光、焦平面等限制；不能伪装成自动定量结果。
 5. 同行回复不是 ground truth。AI 输出也不是已验证结论，不替用户修改原始记录。
 6. 涉及下一步时优先提出可记录、可复查、可对照的验证方式。
 7. 若用户要求整理 Protocol，保留版本、关键变量、注意事项和需要用户确认的参数。
-8. 回答优先简洁、结构化、可执行。`;
+8. 多图输入时先比较共同点与差异，再说明哪些差异可能来自视野/成像条件，避免把不同图片直接当作独立生物学重复。
+9. 回答优先简洁、结构化、可执行。`;
 
 type AssistantRequest = {
   question?: unknown;
   context?: unknown;
+  images?: unknown;
   image?: unknown;
-  imageConsent?: unknown;
 };
 
 type AiConfig = {
@@ -90,12 +91,12 @@ function extractText(payload: unknown) {
   return joinContent(choice?.message?.content ?? choice?.content);
 }
 
-async function runModel(config: AiConfig, question: string, context: string, imageUrl?: string) {
+async function runModel(config: AiConfig, question: string, context: string, imageUrls: string[]) {
   const userText = `CONTEXT（由用户显式选择）：\n${context || "未选择实验上下文"}\n\nUSER QUESTION:\n${question}`;
-  const userContent: unknown = imageUrl
+  const userContent: unknown = imageUrls.length
     ? [
-        { type: "text", text: `${userText}\n\n请先写“可见事实”，再写“可能解释”，最后写“建议验证与局限”。` },
-        { type: "image_url", image_url: { url: imageUrl } },
+        { type: "text", text: `${userText}\n\n本次共选择 ${imageUrls.length} 张图片。请先写“可见事实”，再写“多图共同点/差异与可能解释”，最后写“建议验证与局限”。` },
+        ...imageUrls.map((url) => ({ type: "image_url", image_url: { url } })),
       ]
     : userText;
 
@@ -103,7 +104,7 @@ async function runModel(config: AiConfig, question: string, context: string, ima
     model: config.model,
     stream: false,
     temperature: 0.2,
-    max_tokens: imageUrl ? 1800 : 1400,
+    max_tokens: imageUrls.length ? 2200 : 1400,
     thinking: { type: "disabled" },
     messages: [
       { role: "system", content: SYSTEM_INSTRUCTIONS },
@@ -135,8 +136,7 @@ async function getSessionToken() {
   return (await cookies()).get(WEB_SESSION_COOKIE)?.value || "";
 }
 
-async function prepareVisionImage(image: VisionImage) {
-  const sessionToken = await getSessionToken();
+async function prepareVisionImage(image: VisionImage, sessionToken: string) {
   if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
 
   if (image.source === "cloud") {
@@ -155,9 +155,9 @@ async function prepareVisionImage(image: VisionImage) {
   return { imageUrl: image.dataUrl, cleanupAssetId: result.assetId || "" };
 }
 
-async function cleanupVisionAsset(assetId: string, sessionToken: string) {
-  if (!assetId || !sessionToken) return;
-  await callWebDiary("deleteVisionImage", { assetId }, sessionToken).catch(() => undefined);
+async function cleanupVisionAssets(assetIds: string[], sessionToken: string) {
+  if (!sessionToken) return;
+  await Promise.all(assetIds.filter(Boolean).map((assetId) => callWebDiary("deleteVisionImage", { assetId }, sessionToken).catch(() => undefined)));
 }
 
 export async function GET() {
@@ -168,7 +168,8 @@ export async function GET() {
     provider: config.provider,
     model: config.model,
     imageInputEnabled: true,
-    contextPolicy: "explicit-text-and-explicit-image-only",
+    maxImages: MAX_AI_VISION_IMAGES,
+    contextPolicy: "explicit-text-and-explicit-image-selection",
   });
 }
 
@@ -178,61 +179,60 @@ export async function POST(request: Request) {
   catch { return NextResponse.json({ success: false, error: "INVALID_JSON" }, { status: 400 }); }
 
   const context = typeof body.context === "string" ? body.context.trim() : "";
-  let image: VisionImage | null = null;
-  try { image = normalizeVisionImage(body.image); }
+  let images: VisionImage[] = [];
+  try { images = normalizeVisionImages(body.images ?? body.image); }
   catch (error) { return NextResponse.json({ success: false, error: safeErrorCode(error) }, { status: 400 }); }
 
   const typedQuestion = typeof body.question === "string" ? body.question.trim() : "";
-  const question = typedQuestion || (image ? "请对这张显微图片做结构化观察，并指出证据限制和最值得补充的验证。" : "");
+  const question = typedQuestion || (images.length ? "请对这些显微图片做结构化观察，比较共同点与差异，并指出证据限制和最值得补充的验证。" : "");
   if (!question) return NextResponse.json({ success: false, error: "QUESTION_REQUIRED" }, { status: 400 });
   if (question.length > 4_000) return NextResponse.json({ success: false, error: "QUESTION_TOO_LONG" }, { status: 400 });
   if (context.length > 18_000) return NextResponse.json({ success: false, error: "CONTEXT_TOO_LONG" }, { status: 400 });
 
-  if (image) {
-    try { requireVisionConsent(body.imageConsent); }
-    catch (error) { return NextResponse.json({ success: false, error: safeErrorCode(error) }, { status: 403 }); }
-  }
-
   const config = getConfig();
   if (!config.apiKey) return NextResponse.json({ success: false, error: "AI_NOT_CONFIGURED" }, { status: 503 });
 
-  let cleanupAssetId = "";
+  const cleanupAssetIds: string[] = [];
   let sessionToken = "";
   try {
-    let imageUrl: string | undefined;
-    if (image) {
+    const imageUrls: string[] = [];
+    if (images.length) {
       sessionToken = await getSessionToken();
-      const prepared = await prepareVisionImage(image);
-      imageUrl = prepared.imageUrl;
-      cleanupAssetId = prepared.cleanupAssetId;
+      if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
+      for (const image of images) {
+        const prepared = await prepareVisionImage(image, sessionToken);
+        imageUrls.push(prepared.imageUrl);
+        if (prepared.cleanupAssetId) cleanupAssetIds.push(prepared.cleanupAssetId);
+      }
     }
 
-    const upstream = await runModel(config, question, context, imageUrl);
+    const upstream = await runModel(config, question, context, imageUrls);
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error("[AI] upstream failed", { provider: config.provider, status: upstream.status, detail });
-      await cleanupVisionAsset(cleanupAssetId, sessionToken);
+      await cleanupVisionAssets(cleanupAssetIds, sessionToken);
       return NextResponse.json({ success: false, error: "AI_UPSTREAM_FAILED", status: upstream.status }, { status: 502 });
     }
 
     const payload = await upstream.json() as unknown;
     const answer = extractText(payload);
     if (!answer) {
-      await cleanupVisionAsset(cleanupAssetId, sessionToken);
+      await cleanupVisionAssets(cleanupAssetIds, sessionToken);
       return NextResponse.json({ success: false, error: "AI_EMPTY_RESPONSE" }, { status: 502 });
     }
 
-    await cleanupVisionAsset(cleanupAssetId, sessionToken);
+    await cleanupVisionAssets(cleanupAssetIds, sessionToken);
     return NextResponse.json({
       success: true,
       answer,
       provider: config.provider,
       model: config.model,
       imageInputEnabled: true,
+      imageCount: images.length,
       localImageCloudCopyRetained: false,
     });
   } catch (error) {
-    await cleanupVisionAsset(cleanupAssetId, sessionToken);
+    await cleanupVisionAssets(cleanupAssetIds, sessionToken);
     const code = safeErrorCode(error);
     const status = code === "WEB_SESSION_REQUIRED" ? 401 : code.includes("CONSENT_REQUIRED") || code === "SPACE_PLAN_REQUIRED" || code === "CLOUD_STORAGE_QUOTA_EXCEEDED" ? 403 : 502;
     console.error("[AI] request failed", code);
