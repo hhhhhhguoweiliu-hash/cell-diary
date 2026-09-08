@@ -7,6 +7,7 @@ import { STORAGE_KEY } from "@/domain/repository";
 const navigation = [
   { href: "/", label: "今日工作台", icon: "⌁" },
   { href: "/cells", label: "Cell Diary", icon: "◉" },
+  { href: "/sync", label: "跨端同步", icon: "⇄" },
   { href: "/community", label: "社区", icon: "◎" },
   { href: "/help", label: "帮我看看", icon: "?" },
   { href: "/labs", label: "课题组", icon: "⌂" },
@@ -15,7 +16,7 @@ const navigation = [
   { href: "/microscopy-import", label: "显微图片", icon: "⌗" },
 ];
 
-const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/community", "/protocols", "/ai"].includes(item.href));
+const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/sync", "/protocols", "/ai"].includes(item.href));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { state, source } = useData();
@@ -47,18 +48,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="sidebar-note">
           <span className="pulse-dot" aria-hidden="true" />
-          本地工作台 · 云同步尚未连接
-
+          本地优先 · 云同步需授权
         </div>
       </aside>
       <div className="workspace-main">
         <header className="dev-banner">
           <div>
             <strong>{user?.displayName ?? "本地用户"}</strong>
-            <span>{source === "legacy" || source === "recovered" ? "旧版数据保留在本机，尚未迁移；请先导出备份。" : "无需登录，可免费在本机记录显微图片。"}</span>
+            <span>{source === "legacy" || source === "recovered" ? "旧版数据保留在本机，尚未迁移；请先导出备份。" : source === "cloud" ? "已把授权的云端文字合并到本机工作区。" : "无需登录，可免费在本机记录；跨端同步需要单独授权。"}</span>
           </div>
           {source === "legacy" || source === "recovered" ? <button className="text-button" type="button" onClick={exportPreservedData}>导出保留的旧版数据</button> : null}
-
         </header>
         <main className="page-frame">{children}</main>
         <nav className="mobile-nav" aria-label="移动端主导航">

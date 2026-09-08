@@ -3,6 +3,7 @@ const crypto=require('crypto')
 
 const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV})
 const db=app.database()
+const _=db.command
 
 const CELLS='cell_diary_cells'
 const RECORDS='cell_diary_records'
@@ -10,11 +11,13 @@ const PAIRS='cell_diary_pair_codes'
 const SESSIONS='cell_diary_web_sessions'
 const ATTEMPTS='cell_diary_web_pair_attempts'
 const USAGE='cell_diary_storage_usage'
-const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE]
+const AI_ASSETS='cell_diary_ai_assets'
+const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE,AI_ASSETS]
 const SESSION_MS=30*24*60*60*1000
 const ATTEMPT_WINDOW_MS=10*60*1000
 const ATTEMPT_LIMIT=12
-const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot'])
+const MAX_VISION_BYTES=5*1024*1024
+const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot','pushSnapshot','spaceStatus','setPreferences','prepareVisionImage','authorizeVisionImage','deleteVisionImage'])
 let collectionsReady=false
 let collectionsReadyPromise=null
 
@@ -40,6 +43,18 @@ async function ensureCollections(){
   try{await collectionsReadyPromise}finally{collectionsReadyPromise=null}
 }
 function stripServer(item){const x=clone(item);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.cloudUpdatedAt;delete x.localId;return x}
+function safeCell(raw){
+  const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images;delete x.mediaAssets
+  x.id=clean(x.id||x.legacyId,160);if(!x.id)throw new Error('LOCAL_ID_REQUIRED')
+  return x
+}
+function safeRecordText(raw){
+  const x=clone(raw);delete x._id;delete x._openid;delete x.ownerOpenId;delete x.images;delete x.mediaAssets;delete x.mediaAssetIds;delete x.imageMeta
+  x.id=clean(x.id||x.legacyId,160);if(!x.id)throw new Error('LOCAL_ID_REQUIRED')
+  return x
+}
+function usageDocId(owner){return legacyHash(owner)}
+function visionAssetDocId(owner,assetId){return `${legacyHash(owner).slice(0,12)}_${hash(assetId).slice(0,20)}`}
 
 function parseTextBody(value,isBase64){
   if(typeof value!=='string')return null
@@ -48,72 +63,31 @@ function parseTextBody(value,isBase64){
   if(isBase64){try{text=Buffer.from(text,'base64').toString('utf8').trim()}catch(e){}}
   try{return JSON.parse(text)}catch(e){}
   if(!isBase64){
-    try{
-      const decoded=Buffer.from(text,'base64').toString('utf8').trim()
-      if(decoded&&decoded[0]==='{')return JSON.parse(decoded)
-    }catch(e){}
+    try{const decoded=Buffer.from(text,'base64').toString('utf8').trim();if(decoded&&decoded[0]==='{')return JSON.parse(decoded)}catch(e){}
   }
-  try{
-    const params=new URLSearchParams(text),out={}
-    for(const [k,v] of params.entries())out[k]=v
-    if(Object.keys(out).length)return out
-  }catch(e){}
+  try{const params=new URLSearchParams(text),out={};for(const [k,v] of params.entries())out[k]=v;if(Object.keys(out).length)return out}catch(e){}
   return null
 }
 function isActionPayload(value){return !!(value&&typeof value==='object'&&ACTIONS.has(clean(value.action,40)))}
 function findActionPayload(value,depth=0,seen=new Set()){
   if(value==null||depth>5)return null
-  if(Buffer.isBuffer(value)){
-    const parsed=parseTextBody(value.toString('utf8'),false)
-    return parsed?findActionPayload(parsed,depth+1,seen):null
-  }
-  if(typeof value==='string'){
-    const parsed=parseTextBody(value,false)
-    return parsed?findActionPayload(parsed,depth+1,seen):null
-  }
-  if(typeof value!=='object')return null
-  if(seen.has(value))return null
+  if(Buffer.isBuffer(value)){const parsed=parseTextBody(value.toString('utf8'),false);return parsed?findActionPayload(parsed,depth+1,seen):null}
+  if(typeof value==='string'){const parsed=parseTextBody(value,false);return parsed?findActionPayload(parsed,depth+1,seen):null}
+  if(typeof value!=='object'||seen.has(value))return null
   seen.add(value)
   if(isActionPayload(value))return value
-  if(Array.isArray(value)){
-    for(const item of value.slice(0,20)){
-      const found=findActionPayload(item,depth+1,seen)
-      if(found)return found
-    }
-    return null
-  }
-  for(const key of Object.keys(value).slice(0,60)){
-    if(String(key).toLowerCase()==='headers')continue
-    const found=findActionPayload(value[key],depth+1,seen)
-    if(found)return found
-  }
+  if(Array.isArray(value)){for(const item of value.slice(0,20)){const found=findActionPayload(item,depth+1,seen);if(found)return found}return null}
+  for(const key of Object.keys(value).slice(0,60)){if(String(key).toLowerCase()==='headers')continue;const found=findActionPayload(value[key],depth+1,seen);if(found)return found}
   return null
 }
 function parseBody(event,context){
-  const direct=findActionPayload(event)
-  if(direct)return direct
-  const fromContext=findActionPayload(context)
-  if(fromContext)return fromContext
-
+  const direct=findActionPayload(event);if(direct)return direct
+  const fromContext=findActionPayload(context);if(fromContext)return fromContext
   if(!event)return {}
-  if(Buffer.isBuffer(event)){
-    const parsed=parseTextBody(event.toString('utf8'),false)
-    return parsed&&typeof parsed==='object'?parsed:{}
-  }
-  if(typeof event==='string'){
-    const parsed=parseTextBody(event,false)
-    return parsed&&typeof parsed==='object'?parsed:{}
-  }
+  if(Buffer.isBuffer(event)){const parsed=parseTextBody(event.toString('utf8'),false);return parsed&&typeof parsed==='object'?parsed:{}}
+  if(typeof event==='string'){const parsed=parseTextBody(event,false);return parsed&&typeof parsed==='object'?parsed:{}}
   if(typeof event!=='object')return {}
-
-  const candidates=[
-    [event.body,!!event.isBase64Encoded],
-    [event.data,false],
-    [event.payload,false],
-    [event.requestBody,false],
-    [event.request&&event.request.body,false],
-    [context&&context.httpContext&&context.httpContext.body,false]
-  ]
+  const candidates=[[event.body,!!event.isBase64Encoded],[event.data,false],[event.payload,false],[event.requestBody,false],[event.request&&event.request.body,false],[context&&context.httpContext&&context.httpContext.body,false]]
   for(const [candidate,isBase64] of candidates){
     if(candidate==null)continue
     if(candidate&&typeof candidate==='object'&&!Buffer.isBuffer(candidate))return candidate
@@ -130,32 +104,15 @@ function shape(value,depth=0,seen=new Set()){
   if(seen.has(value))return {type:'circular'}
   seen.add(value)
   if(Array.isArray(value))return {type:'array',length:value.length,first:value.length&&depth<2?shape(value[0],depth+1,seen):undefined}
-  const keys=Object.keys(value).slice(0,40)
-  const out={type:'object',keys}
-  if(depth<2){
-    out.children={}
-    for(const key of keys.slice(0,20)){
-      const lower=String(key).toLowerCase()
-      if(lower.includes('token')||lower.includes('code')||lower.includes('authorization')||lower.includes('cookie')){
-        out.children[key]={type:typeof value[key],redacted:true}
-      }else{
-        out.children[key]=shape(value[key],depth+1,seen)
-      }
-    }
-  }
+  const keys=Object.keys(value).slice(0,40),out={type:'object',keys}
+  if(depth<2){out.children={};for(const key of keys.slice(0,20)){const lower=String(key).toLowerCase();out.children[key]=(lower.includes('token')||lower.includes('code')||lower.includes('authorization')||lower.includes('cookie'))?{type:typeof value[key],redacted:true}:shape(value[key],depth+1,seen)}}
   return out
 }
-function headerMap(event,context){
-  const raw=Object.assign({},event&&event.headers||{},context&&context.httpContext&&context.httpContext.headers||{})
-  const out={};Object.keys(raw).forEach(k=>{out[String(k).toLowerCase()]=raw[k]});return out
-}
+function headerMap(event,context){const raw=Object.assign({},event&&event.headers||{},context&&context.httpContext&&context.httpContext.headers||{}),out={};Object.keys(raw).forEach(k=>{out[String(k).toLowerCase()]=raw[k]});return out}
 function clientFingerprint(event,context,body){
-  const h=headerMap(event,context)
-  const forwarded=clean(h['x-forwarded-for']||h['x-real-ip']||'',200).split(',')[0]
+  const h=headerMap(event,context),forwarded=clean(h['x-forwarded-for']||h['x-real-ip']||'',200).split(',')[0]
   const ip=forwarded||clean(context&&context.httpContext&&(context.httpContext.clientIp||context.httpContext.clientIP),120)||clean(event&&event.requestContext&&event.requestContext.identity&&event.requestContext.identity.sourceIp,120)
-  const ua=clean(h['user-agent'],300)
-  const deviceId=clean(body&&body.deviceId,160)
-  return hash(`${ip}|${ua}|${deviceId}`).slice(0,40)
+  return hash(`${ip}|${clean(h['user-agent'],300)}|${clean(body&&body.deviceId,160)}`).slice(0,40)
 }
 function httpJson(statusCode,data){return {statusCode,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:JSON.stringify(data)}}
 async function rateLimitPair(key){
@@ -167,8 +124,7 @@ async function rateLimitPair(key){
   await db.collection(ATTEMPTS).doc(id).set(Object.assign({},next,{updatedAt:db.serverDate(),expiresAt:t+ATTEMPT_WINDOW_MS}))
 }
 async function createSession(owner,body){
-  const token=crypto.randomBytes(32).toString('base64url')
-  const id=hash(token),expiresAt=now()+SESSION_MS
+  const token=crypto.randomBytes(32).toString('base64url'),id=hash(token),expiresAt=now()+SESSION_MS
   await db.collection(SESSIONS).doc(id).set({ownerOpenId:owner,tokenHash:id,deviceId:clean(body&&body.deviceId,160),label:clean(body&&body.deviceLabel||'Web Desktop',80),createdAt:db.serverDate(),lastSeenAt:db.serverDate(),expiresAt,revoked:false})
   return {sessionToken:token,expiresAt}
 }
@@ -176,10 +132,7 @@ async function getSession(token){
   token=clean(token,500);if(token.length<20)return null
   let row=null;try{row=firstDoc(await db.collection(SESSIONS).doc(hash(token)).get())}catch(e){}
   if(!row||row.revoked||!row.ownerOpenId)return null
-  if(Number(row.expiresAt||0)<now()){
-    await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{})
-    return null
-  }
+  if(Number(row.expiresAt||0)<now()){await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{});return null}
   return row
 }
 async function requireSession(token){const row=await getSession(token);if(!row)throw new Error('WEB_SESSION_REQUIRED');return row}
@@ -196,29 +149,142 @@ async function redeem(code,body,event,context){
 }
 async function status(token){const row=await getSession(token);return {linked:!!row,expiresAt:row&&row.expiresAt||null}}
 async function unlink(token){token=clean(token,500);if(token.length>=20)await db.collection(SESSIONS).doc(hash(token)).remove().catch(()=>{});return {unlinked:true}}
-async function loadUsage(owner){try{const x=firstDoc(await db.collection(USAGE).doc(legacyHash(owner)).get());return {usedBytes:Number(x&&x.usedBytes||0),quotaBytes:null,plan:'beta-manual-upload'}}catch(e){return {usedBytes:0,quotaBytes:null,plan:'beta-manual-upload'}}}
+
+async function rawUsage(owner){
+  let row=null;try{row=firstDoc(await db.collection(USAGE).doc(usageDocId(owner)).get())}catch(e){}
+  return row||{}
+}
+function shapeUsage(row){
+  const usedBytes=Math.max(0,Number(row&&row.usedBytes||0)),quotaBytes=Math.max(0,Number(row&&row.quotaBytes||0)),planExpiresAt=Number(row&&row.planExpiresAt||0)||null
+  const planActive=quotaBytes>0&&(!planExpiresAt||planExpiresAt>now())
+  return {
+    usedBytes,quotaBytes,remainingBytes:Math.max(0,quotaBytes-usedBytes),plan:clean(row&&row.plan,80)||'free-text',planActive,planExpiresAt,
+    textSyncConsent:!!Number(row&&row.textSyncConsentAt||0),imageSyncConsent:!!Number(row&&row.imageSyncConsentAt||0),aiVisionConsent:!!Number(row&&row.aiVisionConsentAt||0),
+    imageAutoUpload:false
+  }
+}
+async function loadUsage(owner){return shapeUsage(await rawUsage(owner))}
+async function patchUsage(owner,patch){
+  const id=usageDocId(owner),current=await rawUsage(owner),base=Object.assign({ownerOpenId:owner,usedBytes:Number(current.usedBytes||0),quotaBytes:Number(current.quotaBytes||0),plan:current.plan||'free-text',createdAt:current.createdAt||db.serverDate()},current,patch,{updatedAt:db.serverDate()})
+  delete base._id;delete base._openid
+  await db.collection(USAGE).doc(id).set(base)
+  return shapeUsage(base)
+}
+async function setPreferences(token,body){
+  const session=await requireSession(token),t=now(),current=await rawUsage(session.ownerOpenId)
+  const patch={
+    textSyncConsentAt:body.textSync===true?(Number(current.textSyncConsentAt||0)||t):0,
+    imageSyncConsentAt:body.imageSync===true?(Number(current.imageSyncConsentAt||0)||t):0,
+    aiVisionConsentAt:body.aiVision===true?(Number(current.aiVisionConsentAt||0)||t):0
+  }
+  return patchUsage(session.ownerOpenId,patch)
+}
+function requireTextConsent(usage){if(!usage.textSyncConsent)throw new Error('TEXT_SYNC_CONSENT_REQUIRED')}
+function requireImageAccess(usage,extraBytes=0){
+  if(!usage.imageSyncConsent)throw new Error('IMAGE_SYNC_CONSENT_REQUIRED')
+  if(!usage.planActive)throw new Error('SPACE_PLAN_REQUIRED')
+  if(Math.max(0,Number(extraBytes||0))>usage.remainingBytes)throw new Error('CLOUD_STORAGE_QUOTA_EXCEEDED')
+}
+function requireAiAccess(usage){
+  if(!usage.imageSyncConsent)throw new Error('IMAGE_SYNC_CONSENT_REQUIRED')
+  if(!usage.aiVisionConsent)throw new Error('AI_VISION_CONSENT_REQUIRED')
+  if(!usage.planActive)throw new Error('SPACE_PLAN_REQUIRED')
+}
+async function addUsage(owner,delta){
+  const value=Number(delta||0);if(!value)return loadUsage(owner)
+  const id=usageDocId(owner),row=await rawUsage(owner)
+  if(Object.keys(row).length){
+    await db.collection(USAGE).doc(id).update({usedBytes:_.inc(value),updatedAt:db.serverDate()})
+  }else{
+    await db.collection(USAGE).doc(id).set({ownerOpenId:owner,usedBytes:Math.max(0,value),quotaBytes:0,plan:'free-text',createdAt:db.serverDate(),updatedAt:db.serverDate()})
+  }
+  const latest=await rawUsage(owner)
+  if(Number(latest.usedBytes||0)<0)await db.collection(USAGE).doc(id).update({usedBytes:0,updatedAt:db.serverDate()})
+  return loadUsage(owner)
+}
+
 async function resolveImageUrls(records){
   const fileIDs=[]
   for(const r of records){for(const item of (Array.isArray(r.imageMeta)?r.imageMeta:[])){if(item&&item.cloudFileID&&!fileIDs.includes(item.cloudFileID))fileIDs.push(item.cloudFileID)}}
   if(!fileIDs.length)return {}
   const map={}
-  try{
-    const res=await app.getTempFileURL({fileList:fileIDs})
-    for(const item of (res&&res.fileList)||[]){if(item&&item.fileID)map[item.fileID]=item.tempFileURL||item.download_url||''}
-  }catch(err){console.warn('[webDiary] temp URL failed',err&&err.message)}
+  try{const res=await app.getTempFileURL({fileList:fileIDs});for(const item of (res&&res.fileList)||[]){if(item&&item.fileID)map[item.fileID]=item.tempFileURL||item.download_url||''}}catch(err){console.warn('[webDiary] temp URL failed',err&&err.message)}
   return map
 }
 async function snapshot(token){
-  const session=await requireSession(token),owner=session.ownerOpenId
-  const [cellsRes,recordsRes,usage]=await Promise.all([
-    db.collection(CELLS).where({ownerOpenId:owner}).limit(1000).get(),
-    db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get(),
-    loadUsage(owner)
-  ])
+  const session=await requireSession(token),owner=session.ownerOpenId,usage=await loadUsage(owner);requireTextConsent(usage)
+  const [cellsRes,recordsRes]=await Promise.all([db.collection(CELLS).where({ownerOpenId:owner}).limit(1000).get(),db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get()])
   await db.collection(SESSIONS).doc(session.tokenHash).update({lastSeenAt:db.serverDate()}).catch(()=>{})
-  const cells=(cellsRes.data||[]).map(stripServer),records=(recordsRes.data||[]).map(stripServer)
-  const imageUrls=await resolveImageUrls(records)
-  return {cells,records,imageUrls,usage,imagePolicy:{localByDefault:true,manualCloudUpload:true,webShowsCloudOnly:true}}
+  const cells=(cellsRes.data||[]).map(stripServer),records=(recordsRes.data||[]).map(stripServer),imageUrls=await resolveImageUrls(records)
+  return {cells,records,imageUrls,usage,syncPolicy:{textSyncConsent:usage.textSyncConsent,imageSyncConsent:usage.imageSyncConsent,aiVisionConsent:usage.aiVisionConsent},imagePolicy:{localByDefault:true,manualCloudUpload:true,webShowsCloudOnly:true}}
+}
+async function pushSnapshot(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,usage=await loadUsage(owner);requireTextConsent(usage)
+  const cells=Array.isArray(body.cells)?body.cells.slice(0,500):[],records=Array.isArray(body.records)?body.records.slice(0,1000):[]
+  for(const raw of cells){
+    const safe=safeCell(raw),id=safe.id
+    await db.collection(CELLS).doc(`${legacyHash(owner).slice(0,12)}_${legacyHash(id).slice(0,20)}`).set(Object.assign({},safe,{ownerOpenId:owner,localId:id,cloudUpdatedAt:db.serverDate(),clientUpdatedAt:Number(safe.updatedAt||safe.createdAt||now())}))
+  }
+  for(const raw of records){
+    const safe=safeRecordText(raw),id=safe.id,docId=`${legacyHash(owner).slice(0,12)}_${legacyHash(id).slice(0,20)}`;let existing={}
+    try{existing=firstDoc(await db.collection(RECORDS).doc(docId).get())||{}}catch(e){}
+    const preserved={imageMeta:Array.isArray(existing.imageMeta)?existing.imageMeta:[],tiffFiles:Array.isArray(existing.tiffFiles)?existing.tiffFiles:[]}
+    const cleanExisting=clone(existing);delete cleanExisting._id;delete cleanExisting._openid
+    await db.collection(RECORDS).doc(docId).set(Object.assign({},cleanExisting,safe,preserved,{ownerOpenId:owner,localId:id,cloudUpdatedAt:db.serverDate(),clientUpdatedAt:Number(safe.updatedAt||safe.createdAt||now())}))
+  }
+  return {cells:cells.length,records:records.length,imagesUploaded:0}
+}
+async function spaceStatus(token){const session=await requireSession(token);return loadUsage(session.ownerOpenId)}
+
+function parseVisionPayload(body){
+  const mime=clean(body&&body.mime,80),base64=clean(body&&body.base64,8*1024*1024),name=clean(body&&body.name,180)||'microscopy-image'
+  if(!/^image\/(jpeg|png|webp)$/.test(mime))throw new Error('AI_IMAGE_FORMAT_UNSUPPORTED')
+  if(!/^[A-Za-z0-9+/=]+$/.test(base64))throw new Error('AI_IMAGE_FORMAT_UNSUPPORTED')
+  const bytes=Buffer.from(base64,'base64')
+  if(!bytes.length)throw new Error('AI_IMAGE_EMPTY')
+  if(bytes.length>MAX_VISION_BYTES)throw new Error('AI_IMAGE_TOO_LARGE')
+  const declared=Math.max(0,Number(body&&body.size||0));if(declared&&Math.abs(declared-bytes.length)>8)throw new Error('AI_IMAGE_SIZE_MISMATCH')
+  return {mime,bytes,size:bytes.length,name}
+}
+async function prepareVisionImage(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,usage=await loadUsage(owner),image=parseVisionPayload(body)
+  requireAiAccess(usage);requireImageAccess(usage,image.size)
+  const ext=image.mime==='image/png'?'png':image.mime==='image/webp'?'webp':'jpg',assetId=`ai_${now()}_${crypto.randomBytes(6).toString('hex')}`,cloudPath=`cell-diary-ai/${legacyHash(owner).slice(0,16)}/${assetId}.${ext}`
+  let fileID=''
+  try{
+    const uploaded=await app.uploadFile({cloudPath,fileContent:image.bytes});fileID=clean(uploaded&&uploaded.fileID,1000)
+    if(!fileID)throw new Error('CLOUD_IMAGE_UPLOAD_FAILED')
+    await db.collection(AI_ASSETS).doc(visionAssetDocId(owner,assetId)).set({assetId,ownerOpenId:owner,fileID,size:image.size,mime:image.mime,name:image.name,createdAt:db.serverDate(),clientCreatedAt:now()})
+    const nextUsage=await addUsage(owner,image.size)
+    return {assetId,fileID,size:image.size,usage:nextUsage}
+  }catch(err){
+    if(fileID)await app.deleteFile({fileList:[fileID]}).catch(()=>{})
+    await db.collection(AI_ASSETS).doc(visionAssetDocId(owner,assetId)).remove().catch(()=>{})
+    throw err
+  }
+}
+async function fileOwnedByUser(owner,fileID){
+  const records=(await db.collection(RECORDS).where({ownerOpenId:owner}).limit(1000).get()).data||[]
+  for(const record of records){if((Array.isArray(record.imageMeta)?record.imageMeta:[]).some(item=>item&&item.cloudFileID===fileID))return true}
+  const ai=(await db.collection(AI_ASSETS).where({ownerOpenId:owner,fileID}).limit(1).get()).data||[]
+  return ai.length>0
+}
+async function authorizeVisionImage(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,usage=await loadUsage(owner);requireAiAccess(usage)
+  const fileID=clean(body&&body.fileID,1000);if(!fileID)throw new Error('AI_CLOUD_IMAGE_REQUIRED')
+  if(!(await fileOwnedByUser(owner,fileID)))throw new Error('AI_CLOUD_IMAGE_ACCESS_DENIED')
+  const res=await app.getTempFileURL({fileList:[fileID]}),row=(res&&res.fileList||[])[0],url=row&&(row.tempFileURL||row.download_url)||''
+  if(!url)throw new Error('AI_CLOUD_IMAGE_URL_MISSING')
+  return {fileID,url}
+}
+async function deleteVisionImage(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,assetId=clean(body&&body.assetId,160);if(!assetId)throw new Error('AI_ASSET_REQUIRED')
+  const id=visionAssetDocId(owner,assetId);let row=null;try{row=firstDoc(await db.collection(AI_ASSETS).doc(id).get())}catch(e){}
+  if(!row||row.ownerOpenId!==owner)return {deleted:false,usage:await loadUsage(owner)}
+  if(row.fileID)await app.deleteFile({fileList:[row.fileID]}).catch(()=>{})
+  await db.collection(AI_ASSETS).doc(id).remove().catch(()=>{})
+  const usage=await addUsage(owner,-Math.max(0,Number(row.size||0)))
+  return {deleted:true,usage}
 }
 
 exports.main=async(event,context)=>{
@@ -230,6 +296,12 @@ exports.main=async(event,context)=>{
     else if(action==='status')result=await status(token)
     else if(action==='unlink')result=await unlink(token)
     else if(action==='snapshot')result=await snapshot(token)
+    else if(action==='pushSnapshot')result=await pushSnapshot(token,body)
+    else if(action==='spaceStatus')result=await spaceStatus(token)
+    else if(action==='setPreferences')result=await setPreferences(token,body)
+    else if(action==='prepareVisionImage')result=await prepareVisionImage(token,body)
+    else if(action==='authorizeVisionImage')result=await authorizeVisionImage(token,body)
+    else if(action==='deleteVisionImage')result=await deleteVisionImage(token,body)
     else{
       const debug={event:shape(event),context:shape(context),parsed:shape(body)}
       console.warn('[webDiary] unknown action shape=',JSON.stringify(debug))
@@ -239,7 +311,7 @@ exports.main=async(event,context)=>{
   }catch(err){
     console.error('[webDiary]',err)
     const code=err&&err.message?err.message:'WEB_DIARY_FAILED'
-    const statusCode=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:400)
+    const statusCode=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:(code.includes('CONSENT_REQUIRED')||code==='SPACE_PLAN_REQUIRED'||code==='CLOUD_STORAGE_QUOTA_EXCEEDED'?403:400))
     return httpJson(statusCode,{success:false,error:code})
   }
 }

@@ -18,6 +18,9 @@ export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
 
 export function MediaImage({ asset, priority = false, sizes = "(max-width: 760px) 100vw, 42vw" }: { asset?: MediaAsset; priority?: boolean; sizes?: string }) {
   if (!asset) return <div className="media-placeholder"><span>显微图待补充</span></div>;
+  if (/^https?:\/\//i.test(asset.url)) {
+    return <div className="media-image" role="img" aria-label={asset.alt} style={{ backgroundImage: `url(${JSON.stringify(asset.url)})`, backgroundPosition: "center", backgroundRepeat: "no-repeat", backgroundSize: "cover" }} />;
+  }
   return <div className="media-image"><Image src={asset.url} alt={asset.alt} fill sizes={sizes} priority={priority} /></div>;
 }
 

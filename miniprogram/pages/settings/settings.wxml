@@ -11,12 +11,10 @@
     </view>
     <button wx:if="{{accountLinked && !accountEditing}}" class="btn-ghost" bindtap="editWechatProfile">修改昵称与头像</button>
     <button wx:if="{{accountLinked && !accountEditing}}" class="account-delete-btn" bindtap="deleteWechatProfile">删除微信账号资料</button>
-
     <view wx:if="{{!accountLinked && !accountEditing}}">
       <view class="sync-rule"><view><view class="sync-rule-title">当前状态</view><view class="small muted">本地记录可直接使用</view></view><view class="sync-pill">未登录</view></view>
       <button class="btn-primary" loading="{{accountBusy}}" bindtap="startWechatLogin">微信登录 / 完善资料</button>
     </view>
-
     <view wx:if="{{accountEditing}}" class="account-editor">
       <button class="avatar-picker" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
         <image wx:if="{{accountAvatarPath}}" class="account-avatar large" src="{{accountAvatarPath}}" mode="aspectFill"/>
@@ -30,31 +28,47 @@
   </view>
 
   <view class="card section">
-    <view class="section-title">云同步授权</view>
-    <view class="sync-rule"><view><view class="sync-rule-title">Cell / Record 文字与数值</view><view class="small muted">{{cloudConsent?'已同步授权':'默认本地使用'}}</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'已启用':'未启用'}}</view></view>
-    <button wx:if="{{!cloudConsent}}" class="btn-primary" bindtap="enableCloudSync">同意并启用云同步</button>
-    <button wx:if="{{cloudConsent}}" class="btn-ghost" bindtap="disableCloudSync">停用云同步，改为仅本地</button>
+    <view class="section-title">云同步授权 · 文字免费</view>
+    <view class="sync-rule"><view><view class="sync-rule-title">Cell / Record 文字与数值</view><view class="small muted">{{cloudConsent?'已明确授权，可跨端同步':'默认本地使用'}}</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'已启用':'未启用'}}</view></view>
+    <button wx:if="{{!cloudConsent}}" class="btn-primary" loading="{{syncing}}" bindtap="enableCloudSync">同意并启用文字同步</button>
+    <button wx:if="{{cloudConsent}}" class="btn-ghost" loading="{{syncing}}" bindtap="disableCloudSync">停用文字同步，改为仅本地</button>
+    <view class="small muted desc">文字同步授权不包含图片，也不包含 AI 分析或模型训练授权。</view>
   </view>
 
-  <view class="card section web-card">
-    <view class="section-title">电脑网页版</view>
-    <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'可同步':'本地'}}</view></view>
-    <view class="sync-rule"><view><view class="sync-rule-title">显微图片</view></view><view class="sync-pill">逐张手动上传</view></view>
-    <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">同步现有文字记录</button>
-    <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
-    <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制 · 请勿转发给他人</view></view>
+  <view class="card section">
+    <view class="section-title">图片云同步 · 需空间</view>
+    <view class="sync-rule"><view><view class="sync-rule-title">我主动选择的显微图片</view><view class="small muted">{{imageCloudConsent?'已授权，但仍需有效空间额度':'默认不上传图片'}}</view></view><view class="sync-pill {{imageCloudConsent?'on':''}}">{{imageCloudConsent?'已授权':'未授权'}}</view></view>
+    <button wx:if="{{!imageCloudConsent}}" class="btn-primary" loading="{{syncing}}" bindtap="enableImageSync">明确同意图片同步</button>
+    <button wx:if="{{imageCloudConsent}}" class="btn-ghost" loading="{{syncing}}" bindtap="disableImageSync">关闭图片同步</button>
+    <navigator url="/pages/image-sync/image-sync"><button class="btn-primary">选择图片并上传</button></navigator>
+    <view class="small muted desc">可单张选择，也可按记录、实验分组或全部未上传图片批量选择。购买空间 ≠ 同意图片同步；只有你最后确认的图片会上传。关闭授权后不会新增上传，已有云端图片不会自动删除。</view>
   </view>
 
   <view class="card section">
     <view class="section-title">云端图片空间</view>
-    <view class="usage-row"><view><view class="usage-number">{{cloudUsageText}}</view><view class="small muted">当前状态</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudPlanText}}</view></view>
-    <view class="small muted desc">图片逐张上传；压缩上传可节省空间，不替换本机图片。</view>
+    <view class="usage-row"><view><view class="usage-number">{{cloudUsageText}}</view><view class="small muted">已使用</view></view><view class="sync-pill {{cloudPlanActive?'on':''}}">{{cloudPlanText}}</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">空间额度</view></view><view>{{cloudQuotaText}}</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">剩余空间</view></view><view>{{cloudRemainingText}}</view></view>
+    <view class="small muted desc">没有有效空间额度时，服务端会拒绝新增图片上传；本地图片、TIFF 预览和文字记录仍可使用。正式购买入口与价格将在支付链路确定后开放。</view>
   </view>
 
-  <navigator class="card section" url="/pages/privacy/privacy">
-    <view class="section-title">隐私与数据　›</view>
-  </navigator>
+  <view class="card section web-card">
+    <view class="section-title">电脑网页版</view>
+    <view class="sync-rule"><view><view class="sync-rule-title">文字与数值</view></view><view class="sync-pill {{cloudConsent?'on':''}}">{{cloudConsent?'可双向合并':'仅本地'}}</view></view>
+    <view class="sync-rule"><view><view class="sync-rule-title">显微图片</view></view><view class="sync-pill {{imageCloudConsent && cloudPlanActive?'on':''}}">{{imageCloudConsent && cloudPlanActive?'可手动上传':'需授权+空间'}}</view></view>
+    <button class="btn-ghost" loading="{{syncing}}" bindtap="syncExisting">把本机文字同步到云端</button>
+    <button class="btn-ghost" loading="{{syncing}}" bindtap="pullCloudText">从云端合并文字到本机</button>
+    <button class="btn-primary" loading="{{syncing}}" bindtap="createWebPairCode">生成电脑连接码</button>
+    <view wx:if="{{pairCode}}" class="pair-box" bindtap="copyPairCode"><view class="small muted">电脑网页版连接码</view><view class="pair-code">{{pairCode}}</view><view class="small muted">{{pairExpireText}} · 点击复制 · 请勿转发给他人</view></view>
+    <view class="small muted desc">网页使用连接码绑定到当前微信身份。连接本身不会打开图片或 AI 授权。</view>
+  </view>
 
+  <view class="card section">
+    <view class="section-title">Web AI 识图</view>
+    <view class="small muted desc">小程序发行版不启用 AI 识图。需要识图时请到网页版：电脑本地选择图片或使用小程序已同步的云端图片。AI 识图要求有效图片空间、图片同步授权、AI 授权，并在每次分析前确认具体图片；这些授权都不等于同意用于模型训练。</view>
+  </view>
+
+  <navigator class="card section" url="/pages/privacy/privacy"><view class="section-title">隐私与数据　›</view></navigator>
   <view class="card section"><view class="section-title">反馈中心</view><button class="btn-primary" bindtap="openFeedback">💡 打开反馈中心</button></view>
 
   <view class="card section"><view class="section-title">本地备份与恢复</view><view class="small muted desc">JSON 不包含只存在本机的显微图片原文件；跨设备前请单独备份原图。</view><button class="btn-primary" bindtap="exportCsv">导出 CSV</button><button class="btn-ghost" bindtap="exportBackup">导出完整 JSON 备份</button>
@@ -63,13 +77,10 @@
   </view>
 
   <view class="card section"><view class="section-title">体验数据</view><button class="btn-ghost" bindtap="clearDemo">清除体验数据</button></view>
-
   <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档培养批次</view><view class="small muted desc">归档不删除历史。</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias || item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage || '-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
-
   <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">删除模板不会影响已经建立的 Cell。</view><view wx:for="{{templates}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view><button class="restore delete-template" data-id="{{item.id}}" bindtap="removeTemplate">删除</button></view></view>
-
   <view class="card section"><view class="section-title">版本更新与数据保护</view><view class="small muted desc">普通版本更新不会主动清空本地记录；卸载、清理微信数据或换设备前请先导出备份。</view></view>
 
-  <!-- release boundary tokens: 数据与隐私边界；已登录不等于已启用 Cell / Record 云同步。完整说明已迁移至“隐私与数据”。 -->
+  <!-- release boundary tokens: 文字同步、图片同步、AI 分析与模型训练是独立授权；购买空间不自动授权。 -->
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>
 </view>

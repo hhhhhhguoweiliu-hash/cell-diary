@@ -1,0 +1,70 @@
+<view class="container">
+  <view class="head">
+    <view>
+      <view class="eyebrow">图片云同步</view>
+      <view class="title">选择要上传的图片</view>
+      <view class="small muted">默认不上传。你可以按单张、记录、实验分组或全部未上传图片进行选择。</view>
+    </view>
+  </view>
+
+  <view class="card status-card">
+    <view class="status-grid">
+      <view><view class="status-number">{{syncedCount}}</view><view class="small muted">已在云端</view></view>
+      <view><view class="status-number">{{uploadableCount}}</view><view class="small muted">仅本地</view></view>
+      <view><view class="status-number">{{selectedCount}}</view><view class="small muted">已选择</view></view>
+    </view>
+    <view class="space-row"><text>云空间</text><text>{{cloudUsageText}} / {{cloudQuotaText}}</text></view>
+    <view class="space-row"><text>剩余</text><text>{{cloudRemainingText}}</text></view>
+    <view wx:if="{{!imageConsent}}" class="warn-box">图片同步授权尚未开启，请先返回“数据与设置”明确授权。</view>
+    <view wx:elif="{{!cloudPlanActive}}" class="warn-box">图片授权已开启，但当前没有有效图片空间额度。你可以先完成选择；真正上传时服务端仍会拒绝，直到空间开通。</view>
+  </view>
+
+  <view class="bulk-bar">
+    <button class="btn-ghost bulk-btn" disabled="{{uploading || !uploadableCount}}" bindtap="selectAll">全选未上传</button>
+    <button class="btn-ghost bulk-btn" disabled="{{uploading || !selectedCount}}" bindtap="clearSelection">清空选择</button>
+  </view>
+
+  <view wx:if="{{!totalImages}}" class="card empty-card">
+    <view class="empty-title">还没有可上传图片</view>
+    <view class="small muted">先在观察记录里保存显微图片；这里只管理已经属于某条 Record 的本地图片。</view>
+  </view>
+
+  <view wx:for="{{groups}}" wx:key="name" wx:for-item="group" class="card group-card">
+    <view class="group-head">
+      <view>
+        <view class="group-name">实验组：{{group.name}}</view>
+        <view class="small muted">{{group.records.length}} 条记录 · {{group.unsynced}} 张待上传 · 已选 {{group.selectedCount}}</view>
+      </view>
+      <button class="mini-btn" disabled="{{uploading || !group.unsynced}}" data-name="{{group.name}}" bindtap="toggleGroup">{{group.selectedCount===group.unsynced && group.unsynced?'取消整组':'选择整组'}}</button>
+    </view>
+
+    <view wx:for="{{group.records}}" wx:key="id" wx:for-item="record" class="record-block">
+      <view class="record-head">
+        <view class="record-copy">
+          <view class="record-name">{{record.cellName}}</view>
+          <view class="small muted">{{record.timeText}} · {{record.total}} 张 · {{record.unsynced}} 张待上传</view>
+        </view>
+        <button class="mini-btn record-btn" disabled="{{uploading || !record.unsynced}}" data-id="{{record.id}}" bindtap="toggleRecord">{{record.selectedCount===record.unsynced && record.unsynced?'取消记录':'选择记录'}}</button>
+      </view>
+
+      <view class="image-grid">
+        <view wx:for="{{record.images}}" wx:key="key" wx:for-item="image" class="image-item {{image.synced?'synced':''}} {{image.selected?'selected':''}}" data-key="{{image.key}}" data-synced="{{image.synced}}" bindtap="toggleImage">
+          <image class="thumb" src="{{image.src}}" mode="aspectFill"/>
+          <view wx:if="{{image.synced}}" class="badge synced-badge">已同步</view>
+          <view wx:elif="{{image.selected}}" class="badge selected-badge">已选择</view>
+          <view wx:else class="badge local-badge">仅本地</view>
+          <view wx:if="{{image.sourceType==='tiff'}}" class="source-badge">TIFF预览</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+  <view class="upload-dock">
+    <view class="dock-copy">
+      <view class="dock-main">已选 {{selectedCount}} 张</view>
+      <view class="small muted">{{progressText || '只上传当前明确选择的图片'}}</view>
+    </view>
+    <button class="btn-primary upload-btn" loading="{{uploading}}" disabled="{{uploading || !selectedCount}}" bindtap="uploadSelected">上传所选</button>
+  </view>
+</view>
