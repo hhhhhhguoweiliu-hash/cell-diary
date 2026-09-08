@@ -48,8 +48,10 @@ describe("cross-client text sync", () => {
     const payload = buildMiniProgramTextSnapshot(state);
     expect(payload.cells[0].id).toBe("cell_1");
     expect(payload.records[0].id).toBe("rec_1");
+    expect(payload.records[0].note).toBe("note");
     expect(JSON.stringify(payload)).not.toContain("blob:");
     expect(JSON.stringify(payload)).not.toContain("data:image");
-    expect(payload.records[0].imageMeta).toEqual([]);
+    expect("imageMeta" in payload.records[0]).toBe(false);
+    expect("mediaAssetIds" in payload.records[0]).toBe(false);
   });
 });
