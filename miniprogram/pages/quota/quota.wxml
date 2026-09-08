@@ -1,0 +1,33 @@
+<view class="container">
+  <view class="head"><view class="eyebrow">显微日记 · 额度中心</view><view class="title">AI 与云空间</view></view>
+
+  <view class="card metrics">
+    <view><text class="metric-number">{{aiCredits}}</text><text class="metric-label">AI credits</text></view>
+    <view><text class="metric-number">{{spaceRemaining}}</text><text class="metric-label">剩余云空间</text></view>
+  </view>
+
+  <view class="card section">
+    <view class="section-title">当前额度</view>
+    <view class="row"><text>空间已用</text><text>{{spaceUsed}}</text></view>
+    <view class="row"><text>空间总额</text><text>{{spaceQuota}}</text></view>
+    <view class="row"><text>AI 剩余</text><text>{{aiCredits}} credits</text></view>
+    <button class="ghost" loading="{{loading}}" bindtap="refresh">刷新额度</button>
+  </view>
+
+  <view class="card section">
+    <view class="section-title">购买额度</view>
+    <view wx:if="{{!paymentSupported}}" class="notice">当前微信/系统环境不支持虚拟支付。</view>
+    <view wx:elif="{{!paymentConfigured}}" class="notice">支付入口已预留，但当前账号尚未配置正式虚拟商品和下单签名服务。这里不会伪造支付成功。</view>
+    <block wx:else>
+      <view wx:for="{{products}}" wx:key="productId" class="product">
+        <view><view class="product-name">{{item.label}}</view><view class="small">{{item.description}}</view></view>
+        <button class="buy" loading="{{paying}}" data-product="{{item.productId}}" bindtap="buy">{{item.priceText || '购买'}}</button>
+      </view>
+    </block>
+  </view>
+
+  <view class="card section">
+    <view class="section-title">贡献返还额度</view>
+    <view class="small">训练贡献与普通 AI 分析完全分开。请在 Web AI 页面主动选择已经上传的云图，再单独授权贡献；每张图片首次贡献可获得 credits，并可撤回训练授权。</view>
+  </view>
+</view>
