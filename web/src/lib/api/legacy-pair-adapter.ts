@@ -1,4 +1,4 @@
-import type { Cell, RecordEntry, RepositoryData } from "@/domain/models";
+import type { Cell, MediaAsset, RecordEntry, RepositoryData } from "@/domain/models";
 
 export class LegacyGatewayError extends Error {
   constructor(
@@ -85,10 +85,18 @@ function integer(value: unknown, fallback = 0) {
   return Number.isFinite(number) ? Math.trunc(number) : fallback;
 }
 
+function imageMeta(raw: Record<string, unknown>) {
+  return Array.isArray(raw.imageMeta) ? raw.imageMeta as Array<Record<string, unknown>> : [];
+}
+
+function cloudAssetId(fileID: string) {
+  return `cloud:${fileID}`;
+}
+
 export function adaptLegacySnapshot(
   snapshot: LegacyPairSnapshot,
   stableUserId: string,
-): Pick<RepositoryData, "cells" | "records"> {
+): Pick<RepositoryData, "cells" | "records" | "mediaAssets"> {
   const cells: Cell[] = snapshot.cells.map((raw, index) => {
     const legacyId = text(raw.id, `legacy-cell-${index}`);
     return {
@@ -109,24 +117,48 @@ export function adaptLegacySnapshot(
       updatedAt: integer(raw.updatedAt, integer(raw.createdAt)),
     };
   });
+
+  const assetMap = new Map<string, MediaAsset>();
+  const urls = snapshot.imageUrls || {};
   const records: RecordEntry[] = snapshot.records.map((raw, index) => {
     const legacyId = text(raw.id, `legacy-record-${index}`);
     const operation = text(raw.operation, "观察");
+    const capturedAt = integer(raw.createdAt);
+    const mediaAssetIds: string[] = [];
+    imageMeta(raw).forEach((meta, imageIndex) => {
+      const fileID = text(meta.cloudFileID);
+      const url = fileID ? text(urls[fileID]) : "";
+      if (!fileID || !url) return;
+      const id = cloudAssetId(fileID);
+      mediaAssetIds.push(id);
+      if (!assetMap.has(id)) {
+        assetMap.set(id, {
+          id,
+          ownerUserId: stableUserId,
+          kind: "microscope-image",
+          url,
+          alt: `${text(raw.cellName, "显微记录")} · 云端图片 ${imageIndex + 1}`,
+          width: 0,
+          height: 0,
+          capturedAt,
+        });
+      }
+    });
     return {
       id: legacyId,
       legacyId,
       cellId: text(raw.cellId),
       authorUserId: stableUserId,
       kind: operation.includes("传代") ? "passage" : operation.includes("换液") ? "medium-change" : "observation",
-      observedAt: integer(raw.createdAt),
+      observedAt: capturedAt,
       passage: text(raw.passage, ""),
       confluence: raw.confluence == null ? undefined : integer(raw.confluence),
       morphology: text(raw.morphology, "未记录"),
       operation,
       note: text(raw.note),
-      mediaAssetIds: [],
+      mediaAssetIds,
       visibility: "private",
     };
   });
-  return { cells, records };
+  return { cells, records, mediaAssets: [...assetMap.values()] };
 }
