@@ -28,23 +28,23 @@ Require-File (Join-Path $Root 'cloudfunctions\aiAccount\index.js')
 Require-File (Join-Path $Root 'cloudfunctions\aiAccount\virtual-pay-core.js')
 Require-File (Join-Path $Root 'cloudfunctions\virtualPayNotify\index.js')
 
-Write-Host '1/6 Install CloudBase CLI locally'
+Write-Host '1/7 Install CloudBase CLI locally'
 New-Item -ItemType Directory -Force -Path $ToolDir | Out-Null
 & npm.cmd install --prefix $ToolDir '@cloudbase/cli@latest' --no-save --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { throw 'CloudBase CLI install failed' }
 if (-not (Test-Path $Tcb)) { throw "tcb executable not found: $Tcb" }
 
-Write-Host '2/6 Login to CloudBase'
+Write-Host '2/7 Login to CloudBase'
 & $Tcb login
 if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
 
-Write-Host '3/6 Deploy aiAccount and virtualPayNotify'
+Write-Host '3/7 Deploy aiAccount and virtualPayNotify'
 & $Tcb fn deploy aiAccount -e $EnvId --config-file $ConfigFile --yes
 if ($LASTEXITCODE -ne 0) { throw 'aiAccount deploy failed' }
 & $Tcb fn deploy virtualPayNotify -e $EnvId --config-file $ConfigFile --yes
 if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify deploy failed' }
 
-Write-Host '4/6 Ensure public callback route exists'
+Write-Host '4/7 Ensure public callback route exists'
 $routeOutput = @(& $Tcb routes list -e $EnvId --config-file $ConfigFile 2>&1)
 $routeText = $routeOutput -join "`n"
 $routeOutput | ForEach-Object { Write-Host $_ }
@@ -66,7 +66,6 @@ if ($routeText -notmatch '/virtualPayNotify') {
   if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify route creation failed' }
 }
 
-Write-Host '5/6 Configure secrets when local environment variables are present'
 $OfferId = $env:CD_VPAY_OFFER_ID
 $AppKey = $env:CD_VPAY_APP_KEY
 $ProductsJson = $env:CD_VPAY_PRODUCTS_JSON
@@ -74,21 +73,7 @@ $MessageToken = $env:CD_VPAY_MESSAGE_TOKEN
 $PayEnv = if ($env:CD_VPAY_ENV -eq '1') { '1' } else { '0' }
 $AppSecret = $env:CD_WECHAT_APP_SECRET
 
-if ($OfferId -and $AppKey -and $ProductsJson) {
-  $args = @('config','update','fn','aiAccount','-e',$EnvId,'--yes','--env-mode','merge',
-    '--env','VIRTUAL_PAY_ENABLED=1',
-    '--env',"VIRTUAL_PAY_OFFER_ID=$OfferId",
-    '--env',"VIRTUAL_PAY_APP_KEY=$AppKey",
-    '--env',"VIRTUAL_PAY_ENV=$PayEnv",
-    '--env',"VIRTUAL_PAY_PRODUCTS_JSON=$ProductsJson")
-  if ($AppSecret) { $args += @('--env',"WECHAT_MINIPROGRAM_APP_SECRET=$AppSecret") }
-  & $Tcb @args
-  if ($LASTEXITCODE -ne 0) { throw 'aiAccount payment environment update failed' }
-  Write-Host 'aiAccount payment environment configured.' -ForegroundColor Green
-} else {
-  Write-Host 'Skipped aiAccount secrets: set CD_VPAY_OFFER_ID / CD_VPAY_APP_KEY / CD_VPAY_PRODUCTS_JSON, then rerun.' -ForegroundColor Yellow
-}
-
+Write-Host '5/7 Configure callback token first'
 if ($MessageToken) {
   & $Tcb config update fn virtualPayNotify -e $EnvId --yes --env-mode merge --env "VIRTUAL_PAY_MESSAGE_TOKEN=$MessageToken"
   if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify message token update failed' }
@@ -97,7 +82,8 @@ if ($MessageToken) {
   Write-Host 'Skipped callback token: set CD_VPAY_MESSAGE_TOKEN, then rerun.' -ForegroundColor Yellow
 }
 
-Write-Host '6/6 Verify callback URL challenge when token is available'
+Write-Host '6/7 Verify callback URL challenge'
+$CallbackVerified = $false
 if ($MessageToken) {
   $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
   $nonce = [Guid]::NewGuid().ToString('N').Substring(0, 16)
@@ -107,7 +93,25 @@ if ($MessageToken) {
   $url = "$CallbackUrl?signature=$signature&timestamp=$timestamp&nonce=$nonce&echostr=$echo"
   $response = Invoke-WebRequest -UseBasicParsing -Uri $url -Method GET
   if ($response.StatusCode -ne 200 -or $response.Content.Trim() -ne $echo) { throw "Callback verification failed: HTTP $($response.StatusCode) $($response.Content)" }
+  $CallbackVerified = $true
   Write-Host 'Callback challenge verification passed.' -ForegroundColor Green
+}
+
+Write-Host '7/7 Configure checkout only after callback verification'
+if ($OfferId -and $AppKey -and $ProductsJson -and $CallbackVerified) {
+  $args = @('config','update','fn','aiAccount','-e',$EnvId,'--yes','--env-mode','merge',
+    '--env','VIRTUAL_PAY_ENABLED=1',
+    '--env',"VIRTUAL_PAY_OFFER_ID=$OfferId",
+    '--env',"VIRTUAL_PAY_APP_KEY=$AppKey",
+    '--env',"VIRTUAL_PAY_ENV=$PayEnv",
+    '--env',"VIRTUAL_PAY_PRODUCTS_JSON=$ProductsJson")
+  if ($AppSecret) { $args += @('--env',"WECHAT_MINIPROGRAM_APP_SECRET=$AppSecret") }
+  & $Tcb @args
+  if ($LASTEXITCODE -ne 0) { throw 'aiAccount payment environment update failed' }
+  Write-Host 'Checkout enabled: order signing + verified callback are both configured.' -ForegroundColor Green
+} else {
+  & $Tcb config update fn aiAccount -e $EnvId --yes --env-mode merge --env 'VIRTUAL_PAY_ENABLED=0'
+  Write-Host 'Checkout remains disabled until OfferID/AppKey/products and callback verification are all present.' -ForegroundColor Yellow
 }
 
 Write-Host ''
