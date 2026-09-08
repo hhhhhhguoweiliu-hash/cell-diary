@@ -1,5 +1,6 @@
 const cloud=require('wx-server-sdk')
 const crypto=require('crypto')
+const fetch=require('node-fetch')
 
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database()
@@ -34,7 +35,9 @@ async function createOrder(owner,event){
   const token=clean(process.env.VIRTUAL_PAY_ORDER_TOKEN,1000);if(token)headers.Authorization=`Bearer ${token}`
   const response=await fetch(config.endpoint,{method:'POST',headers,body:JSON.stringify({productId,ownerOpenId:owner,source:'cell-diary-mini-program'})})
   if(!response.ok)throw new Error(`PAYMENT_ORDER_HTTP_${response.status}`)
-  const body=await response.json(),orderid=clean(body&&body.orderid,200),mode=clean(body&&body.mode,80),paySig=clean(body&&body.paySig,3000),signature=clean(body&&body.signature,3000),signData=body&&body.signData
+  const body=await response.json(),orderid=clean(body&&body.orderid,200),mode=clean(body&&body.mode,80),paySig=clean(body&&body.paySig,3000),signature=clean(body&&body.signature,3000)
+  const rawSignData=body&&body.signData
+  const signData=typeof rawSignData==='string'?rawSignData:(rawSignData&&typeof rawSignData==='object'?JSON.stringify(rawSignData):'')
   if(!orderid||!mode||!paySig||!signature||!signData)throw new Error('PAYMENT_ORDER_INVALID')
   return {orderid,mode,paySig,signature,signData}
 }
