@@ -25,6 +25,9 @@ expectText(syncDiary, "reason=imageBlockReason(usage,delta)", 'registerImage re-
 expectText(syncDiary, "if(reason)throw new Error(reason)", 'registerImage rejects bypass attempts')
 if (/quotaCheck\([^)]*\)[^{]*\{[^}]*allowed\s*:\s*true/s.test(syncDiary)) throw new Error('quotaCheck must not be unconditional allowed:true')
 
+const requestConsentBlock = miniSync.slice(miniSync.indexOf('async function requestConsent(){'), miniSync.indexOf('async function requestImageConsent(){'))
+expectText(requestConsentBlock, "title:'启用文字云同步？'", 'Mini text sync has its own explicit product consent dialog')
+if (requestConsentBlock.includes('requirePrivacyAuthorization()')) throw new Error('Text sync consent must not be blocked by wx.requirePrivacyAuthorize before its own explicit dialog')
 expectText(miniSync, "await requestImageConsent()", 'Mini image upload requires distinct image consent')
 expectOrder(miniSync, 'await requestImageConsent()', "const quota=await call('quotaCheck'", 'Consent happens before quota/upload')
 expectOrder(miniSync, "const quota=await call('quotaCheck'", 'wx.cloud.uploadFile', 'Quota check happens before binary upload')
