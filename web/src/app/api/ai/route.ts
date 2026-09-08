@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { MAX_AI_VISION_IMAGES, normalizeVisionImages, parseImageDataUrl, type VisionImage } from "@/lib/ai-vision";
+import { MAX_AI_VISION_BYTES, MAX_AI_VISION_IMAGES, MAX_AI_VISION_TOTAL_BYTES, normalizeVisionImages, parseImageDataUrl, type VisionImage } from "@/lib/ai-vision";
 import { callWebDiary, safeErrorCode, WEB_SESSION_COOKIE } from "@/lib/server/web-diary";
 
 export const runtime = "nodejs";
@@ -38,6 +38,14 @@ type AiCharge = {
   chargeId: string;
   cost: number;
   balance: number;
+};
+
+type SnapshotRecord = {
+  imageMeta?: Array<{ cloudFileID?: unknown; cloudSize?: unknown }>;
+};
+
+type SnapshotForAi = {
+  records?: SnapshotRecord[];
 };
 
 function clean(value: string | undefined) {
@@ -142,6 +150,29 @@ async function getSessionToken() {
   return (await cookies()).get(WEB_SESSION_COOKIE)?.value || "";
 }
 
+async function assertCombinedImageBytes(images: VisionImage[], sessionToken: string) {
+  let totalBytes = images.reduce((sum, image) => sum + (image.source === "local" ? image.size : 0), 0);
+  const cloudFileIDs = images.filter((image): image is Extract<VisionImage, { source: "cloud" }> => image.source === "cloud").map((image) => image.fileID);
+  if (cloudFileIDs.length) {
+    const snapshot = await callWebDiary<SnapshotForAi>("snapshot", {}, sessionToken);
+    const sizes = new Map<string, number>();
+    for (const record of snapshot.records || []) {
+      for (const meta of record.imageMeta || []) {
+        const fileID = typeof meta.cloudFileID === "string" ? meta.cloudFileID : "";
+        if (!fileID) continue;
+        const size = Math.max(0, Number(meta.cloudSize || 0));
+        sizes.set(fileID, size);
+      }
+    }
+    for (const fileID of cloudFileIDs) {
+      const knownSize = sizes.get(fileID);
+      if (knownSize && knownSize > MAX_AI_VISION_BYTES) throw new Error("AI_IMAGE_TOO_LARGE");
+      totalBytes += knownSize && knownSize > 0 ? knownSize : MAX_AI_VISION_BYTES;
+    }
+  }
+  if (totalBytes > MAX_AI_VISION_TOTAL_BYTES) throw new Error("AI_IMAGE_TOTAL_TOO_LARGE");
+}
+
 async function prepareVisionImage(image: VisionImage, sessionToken: string) {
   if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
 
@@ -211,6 +242,8 @@ export async function POST(request: Request) {
   try {
     sessionToken = await getSessionToken();
     if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
+    await assertCombinedImageBytes(images, sessionToken);
+
     const charge = await callWebDiary<AiCharge>("consumeAiCredits", { imageCount: images.length }, sessionToken);
     chargeId = charge.chargeId;
     creditCost = charge.cost;
