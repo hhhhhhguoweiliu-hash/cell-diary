@@ -8,19 +8,24 @@
 
   <view class="card section">
     <view class="section-title">当前额度</view>
+    <view class="row"><text>AI 总余额</text><text>{{aiCredits}} credits</text></view>
+    <view class="row"><text>赠送额度</text><text>{{aiBonus}} credits</text></view>
+    <view class="row"><text>购买额度</text><text>{{aiPaid}} credits</text></view>
+    <view class="small">AI 按实际模型 token 用量结算；赠送额度优先消耗，购买额度单独记账。</view>
     <view class="row"><text>空间已用</text><text>{{spaceUsed}}</text></view>
     <view class="row"><text>空间总额</text><text>{{spaceQuota}}</text></view>
-    <view class="row"><text>AI 剩余</text><text>{{aiCredits}} credits</text></view>
+    <view class="row"><text>空间状态</text><text>{{spaceStateText}}</text></view>
     <button class="ghost" loading="{{loading}}" bindtap="refresh">刷新额度</button>
   </view>
 
   <view class="card section">
     <view class="section-title">购买额度</view>
+    <view class="small">所有付费都在微信小程序内完成；Web 端只显示和使用同一微信身份下的额度，不单独收费。</view>
     <view wx:if="{{!paymentSupported}}" class="notice">当前微信/系统环境不支持虚拟支付。</view>
     <view wx:elif="{{!paymentConfigured}}" class="notice">支付入口已预留，但当前账号尚未配置正式虚拟商品和下单签名服务。这里不会伪造支付成功。</view>
     <block wx:else>
       <view wx:for="{{products}}" wx:key="productId" class="product">
-        <view><view class="product-name">{{item.label}}</view><view class="small">{{item.description}}</view></view>
+        <view><view class="product-name">{{item.label}}</view><view class="small">{{item.description}}</view><view wx:if="{{item.benefitText}}" class="small">{{item.benefitText}}</view></view>
         <button class="buy" loading="{{paying}}" data-product="{{item.productId}}" bindtap="buy">{{item.priceText || '购买'}}</button>
       </view>
     </block>
@@ -28,6 +33,6 @@
 
   <view class="card section">
     <view class="section-title">贡献返还额度</view>
-    <view class="small">训练贡献与普通 AI 分析完全分开。请在 Web AI 页面主动选择已经上传的云图，再单独授权贡献；每张图片首次贡献可获得 credits，并可撤回训练授权。</view>
+    <view class="small">训练贡献与普通 AI 分析完全分开。Web 端主动提交的云图会先按图片内容去重并进入质量审核；只有审核通过的有效贡献才发放赠送 credits。重复上传同一内容不会重复领奖，授权可撤回。</view>
   </view>
 </view>
