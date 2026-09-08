@@ -5,7 +5,14 @@ import { callWebDiary, safeErrorCode, WEB_SESSION_COOKIE, type WebDiaryUsage } f
 
 export const runtime = "nodejs";
 
-type ContributionItem = { fileID: string; consentAt: number; revokedAt: number; rewardedCredits: number };
+type ContributionItem = {
+  fileID: string;
+  consentAt: number;
+  revokedAt: number;
+  reviewStatus: "pending" | "approved" | "rejected";
+  proposedRewardCredits: number;
+  rewardedCredits: number;
+};
 type SnapshotForContribution = { records?: Array<{ imageMeta?: Array<{ cloudFileID?: unknown }> }> };
 
 async function token() {
