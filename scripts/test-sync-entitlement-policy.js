@@ -84,6 +84,7 @@ expectText(aiVision, 'MAX_AI_VISION_TOTAL_BYTES', 'Multi-image local payload has
 expectText(aiRoute, 'normalizeVisionImages(body.images ?? body.image)', 'AI route normalizes multi-image requests server-side')
 expectText(aiRoute, 'callWebDiary<AiCharge>("consumeAiCredits"', 'AI route charges credits before calling upstream model')
 expectText(aiRoute, 'await refundCharge(chargeId, sessionToken)', 'AI route refunds credits when upstream/processing fails')
+expectText(aiRoute, 'assertCombinedImageBytes(images, sessionToken)', 'Server checks combined local and cloud image byte limits')
 expectText(aiRoute, 'contextPolicy: "explicit-text-and-explicit-image-selection"', 'AI context policy stays explicit')
 rejectText(aiRoute, 'requireVisionConsent(', 'Per-request checkbox consent must not be reintroduced after account-level AI consent')
 expectText(aiPage, 'multiple accept="image/*,.tif,.tiff"', 'AI page allows multi-file selection')
@@ -92,12 +93,16 @@ expectText(aiPage, '主动选择图片并点击“发送给 AI”', 'UI explains
 rejectText(aiPage, '我同意分析这张图片', 'AI page must not require repetitive checkbox consent')
 
 expectText(contributionRoute, 'trainingConsent: true', 'Contribution route invokes a distinct training-consent action')
+expectText(contributionRoute, 'recordCloudFileIDs(sessionToken)', 'Only cloud images attached to owned Records can enter contribution rewards')
 expectText(syncRoute, 'const current = await callWebDiary<UsageConsent>("spaceStatus"', 'Linking a new browser preserves existing non-text consent')
 expectText(syncRoute, 'imageSync: Boolean(current.imageSyncConsent)', 'Linking does not silently enable/revoke image sync')
 expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking does not silently enable/revoke AI consent')
 
-expectText(crossClient, 'imageMeta: []', 'Web-to-Mini text push excludes media metadata')
-expectText(crossClient, 'Browser image URLs,', 'Text serializer documents that browser image URLs stay local')
+const miniRecordBlock = crossClient.slice(crossClient.indexOf('function miniRecord('), crossClient.indexOf('export function buildMiniProgramTextSnapshot'))
+expectText(miniRecordBlock, 'notes: record.notes || ""', 'Web-to-Mini serializer explicitly contains text-compatible record fields')
+rejectText(miniRecordBlock, 'imageMeta', 'Web-to-Mini text push must omit cloud image metadata rather than clearing it')
+rejectText(miniRecordBlock, 'mediaAssetIds', 'Web-to-Mini text push must omit browser media IDs')
+rejectText(miniRecordBlock, 'images:', 'Web-to-Mini text push must omit browser image payloads')
 expectText(appShell, 'SIDEBAR_COLLAPSED_KEY', 'Sidebar collapsed state persists locally')
 expectText(appShell, 'sidebar-toggle', 'Desktop sidebar has an explicit collapse control')
 
