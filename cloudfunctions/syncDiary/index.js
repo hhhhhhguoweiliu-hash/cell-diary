@@ -69,6 +69,7 @@ function shapedUsage(data){
 async function usageStatus(owner){return shapedUsage(await rawUsage(owner))}
 async function patchUsage(owner,patch){
   const current=await rawUsage(owner),next=Object.assign({ownerOpenId:owner,usedBytes:Number(current.usedBytes||0),quotaBytes:Number(current.quotaBytes||0),plan:current.plan||'free-text'},current,patch,{ownerOpenId:owner,updatedAt:db.serverDate()})
+  delete next._id;delete next._openid
   if(!next.createdAt)next.createdAt=db.serverDate()
   await db.collection(USAGE).doc(hash(owner)).set({data:next})
   return shapedUsage(next)
