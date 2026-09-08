@@ -1,4 +1,6 @@
 export const MAX_AI_VISION_BYTES = 5 * 1024 * 1024;
+export const MAX_AI_VISION_IMAGES = 8;
+export const MAX_AI_VISION_TOTAL_BYTES = 20 * 1024 * 1024;
 
 export type LocalVisionImage = {
   source: "local";
@@ -25,11 +27,6 @@ export function parseImageDataUrl(dataUrl: string) {
   return { mime: match[1], base64, bytes, size: bytes.length };
 }
 
-export function requireVisionConsent(value: unknown) {
-  if (value !== true) throw new Error("AI_IMAGE_CONSENT_REQUIRED");
-  return true;
-}
-
 export function normalizeVisionImage(value: unknown): VisionImage | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
@@ -49,4 +46,14 @@ export function normalizeVisionImage(value: unknown): VisionImage | null {
     };
   }
   throw new Error("AI_IMAGE_SOURCE_UNSUPPORTED");
+}
+
+export function normalizeVisionImages(value: unknown): VisionImage[] {
+  if (value == null) return [];
+  const raw = Array.isArray(value) ? value : [value];
+  if (raw.length > MAX_AI_VISION_IMAGES) throw new Error("AI_IMAGE_COUNT_EXCEEDED");
+  const images = raw.map(normalizeVisionImage).filter((item): item is VisionImage => Boolean(item));
+  const localBytes = images.reduce((sum, image) => sum + (image.source === "local" ? image.size : 0), 0);
+  if (localBytes > MAX_AI_VISION_TOTAL_BYTES) throw new Error("AI_IMAGE_TOTAL_TOO_LARGE");
+  return images;
 }
