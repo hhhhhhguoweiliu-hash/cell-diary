@@ -34,6 +34,12 @@ type AiConfig = {
   provider: string;
 };
 
+type AiCharge = {
+  chargeId: string;
+  cost: number;
+  balance: number;
+};
+
 function clean(value: string | undefined) {
   return String(value ?? "").trim();
 }
@@ -160,6 +166,11 @@ async function cleanupVisionAssets(assetIds: string[], sessionToken: string) {
   await Promise.all(assetIds.filter(Boolean).map((assetId) => callWebDiary("deleteVisionImage", { assetId }, sessionToken).catch(() => undefined)));
 }
 
+async function refundCharge(chargeId: string, sessionToken: string) {
+  if (!chargeId || !sessionToken) return;
+  await callWebDiary("refundAiCredits", { chargeId }, sessionToken).catch(() => undefined);
+}
+
 export async function GET() {
   const config = getConfig();
   return NextResponse.json({
@@ -194,16 +205,22 @@ export async function POST(request: Request) {
 
   const cleanupAssetIds: string[] = [];
   let sessionToken = "";
+  let chargeId = "";
+  let creditCost = 0;
+  let creditBalance: number | null = null;
   try {
+    sessionToken = await getSessionToken();
+    if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
+    const charge = await callWebDiary<AiCharge>("consumeAiCredits", { imageCount: images.length }, sessionToken);
+    chargeId = charge.chargeId;
+    creditCost = charge.cost;
+    creditBalance = charge.balance;
+
     const imageUrls: string[] = [];
-    if (images.length) {
-      sessionToken = await getSessionToken();
-      if (!sessionToken) throw new Error("WEB_SESSION_REQUIRED");
-      for (const image of images) {
-        const prepared = await prepareVisionImage(image, sessionToken);
-        imageUrls.push(prepared.imageUrl);
-        if (prepared.cleanupAssetId) cleanupAssetIds.push(prepared.cleanupAssetId);
-      }
+    for (const image of images) {
+      const prepared = await prepareVisionImage(image, sessionToken);
+      imageUrls.push(prepared.imageUrl);
+      if (prepared.cleanupAssetId) cleanupAssetIds.push(prepared.cleanupAssetId);
     }
 
     const upstream = await runModel(config, question, context, imageUrls);
@@ -211,6 +228,7 @@ export async function POST(request: Request) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error("[AI] upstream failed", { provider: config.provider, status: upstream.status, detail });
       await cleanupVisionAssets(cleanupAssetIds, sessionToken);
+      await refundCharge(chargeId, sessionToken);
       return NextResponse.json({ success: false, error: "AI_UPSTREAM_FAILED", status: upstream.status }, { status: 502 });
     }
 
@@ -218,6 +236,7 @@ export async function POST(request: Request) {
     const answer = extractText(payload);
     if (!answer) {
       await cleanupVisionAssets(cleanupAssetIds, sessionToken);
+      await refundCharge(chargeId, sessionToken);
       return NextResponse.json({ success: false, error: "AI_EMPTY_RESPONSE" }, { status: 502 });
     }
 
@@ -229,12 +248,15 @@ export async function POST(request: Request) {
       model: config.model,
       imageInputEnabled: true,
       imageCount: images.length,
+      creditCost,
+      creditBalance,
       localImageCloudCopyRetained: false,
     });
   } catch (error) {
     await cleanupVisionAssets(cleanupAssetIds, sessionToken);
+    await refundCharge(chargeId, sessionToken);
     const code = safeErrorCode(error);
-    const status = code === "WEB_SESSION_REQUIRED" ? 401 : code.includes("CONSENT_REQUIRED") || code === "SPACE_PLAN_REQUIRED" || code === "CLOUD_STORAGE_QUOTA_EXCEEDED" ? 403 : 502;
+    const status = code === "WEB_SESSION_REQUIRED" ? 401 : code.includes("CONSENT_REQUIRED") || code === "SPACE_PLAN_REQUIRED" || code === "CLOUD_STORAGE_QUOTA_EXCEEDED" || code === "AI_CREDIT_EXHAUSTED" ? 403 : 502;
     console.error("[AI] request failed", code);
     return NextResponse.json({ success: false, error: code }, { status });
   }
