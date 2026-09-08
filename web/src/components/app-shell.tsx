@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useData } from "./data-provider";
 import { STORAGE_KEY } from "@/domain/repository";
 
+const SIDEBAR_COLLAPSED_KEY = "microdiary.sidebar.collapsed.v1";
 const navigation = [
   { href: "/", label: "今日工作台", icon: "⌁" },
   { href: "/cells", label: "Cell Diary", icon: "◉" },
@@ -21,6 +23,20 @@ const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/sync", "/
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { state, source } = useData();
   const user = state.users.find((item) => item.id === state.activeUserId);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+  }, []);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
+
   function exportPreservedData() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
@@ -33,22 +49,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="workspace-shell">
+    <div className={`workspace-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
+        <button className="sidebar-toggle" type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}>
+          {sidebarCollapsed ? "›" : "‹"}
+        </button>
         <Link className="brand" href="/" aria-label="显微日记首页">
           <span className="brand-mark" aria-hidden="true">µ</span>
-          <span><strong>显微日记</strong><small>MICRO DIARY</small></span>
+          <span className="brand-copy"><strong>显微日记</strong><small>MICRO DIARY</small></span>
         </Link>
         <nav className="sidebar-nav" aria-label="主导航">
           {navigation.map((item) => (
-            <Link href={item.href} key={item.href}>
-              <span aria-hidden="true">{item.icon}</span>{item.label}
+            <Link href={item.href} key={item.href} aria-label={sidebarCollapsed ? item.label : undefined} title={sidebarCollapsed ? item.label : undefined}>
+              <span aria-hidden="true">{item.icon}</span><b>{item.label}</b>
             </Link>
           ))}
         </nav>
         <div className="sidebar-note">
           <span className="pulse-dot" aria-hidden="true" />
-          本地优先 · 云同步需授权
+          <span className="sidebar-note-copy">本地优先 · 云同步需授权</span>
         </div>
       </aside>
       <div className="workspace-main">
