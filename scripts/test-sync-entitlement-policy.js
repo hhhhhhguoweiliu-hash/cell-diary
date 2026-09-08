@@ -14,6 +14,8 @@ function expectOrder(source, first, second, label) {
 const syncDiary = read('cloudfunctions/syncDiary/index.js')
 const webDiary = read('cloudfunctions/webDiary/index.js')
 const miniSync = read('miniprogram/utils/cloud-sync.js')
+const imageManager = read('miniprogram/pages/image-sync/image-sync.js')
+const imageManagerView = read('miniprogram/pages/image-sync/image-sync.wxml')
 const aiRoute = read('web/src/app/api/ai/route.ts')
 const syncRoute = read('web/src/app/api/sync/route.ts')
 const crossClient = read('web/src/lib/cross-client-sync.ts')
@@ -44,6 +46,19 @@ expectOrder(miniSync, 'wx.cloud.uploadFile', "call('registerImage'", 'Server reg
 expectText(miniSync, "syncServerPreferences({textSync:true})", 'Text opt-in preserves other-device image consent')
 expectText(miniSync, "syncServerPreferences({imageSync:false})", 'Image revocation is explicit')
 
+expectText(imageManager, 'toggleImage(e)', 'Image manager supports single-image selection')
+expectText(imageManager, 'toggleRecord(e)', 'Image manager supports whole-record selection')
+expectText(imageManager, 'toggleGroup(e)', 'Image manager supports experiment-group selection')
+expectText(imageManager, 'selectAll()', 'Image manager supports select-all for unsynced images')
+expectText(imageManager, 'await cloudSync.requestImageConsent()', 'Bulk upload still requires explicit image consent')
+expectText(imageManager, 'if(!usage.planActive)', 'Bulk upload blocks without active paid image space')
+expectOrder(imageManager, 'await cloudSync.seed(storage.getCells(),storage.getAllRecords())', 'cloudSync.uploadRecordImage', 'Text records are seeded before selected images upload')
+expectText(imageManager, "storage.updateImageMeta(item.recordId,item.index", 'Successful uploads persist cloud metadata locally')
+expectText(imageManagerView, '只上传当前明确选择的图片', 'UI states that only explicit selections upload')
+expectText(imageManagerView, '选择整组', 'UI exposes experiment-group batch selection')
+expectText(imageManagerView, '选择记录', 'UI exposes record batch selection')
+expectText(imageManagerView, '全选未上传', 'UI exposes select-all without reuploading synced images')
+
 expectText(webDiary, 'requireImageAccess(usage,image.size)', 'Web local AI upload requires paid space and image consent')
 expectText(webDiary, 'requireAiAccess(usage)', 'Web AI requires AI-specific consent and active plan')
 expectText(webDiary, 'fileOwnedByUser(owner,fileID)', 'Cloud AI image must belong to linked user')
@@ -61,8 +76,8 @@ expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking doe
 expectText(crossClient, 'imageMeta: []', 'Web-to-Mini text push excludes media metadata')
 expectText(crossClient, 'Browser image URLs,', 'Text serializer documents that browser image URLs stay local')
 
-for (const [name, source] of Object.entries({ syncDiary, webDiary, miniSync, aiRoute, syncRoute, crossClient })) {
+for (const [name, source] of Object.entries({ syncDiary, webDiary, miniSync, imageManager, aiRoute, syncRoute, crossClient })) {
   if (/NEXT_PUBLIC_[A-Z0-9_]*(?:API_KEY|TOKEN|SECRET)/.test(source)) throw new Error(`${name} exposes a server secret through NEXT_PUBLIC_*`)
 }
 
-console.log('Sync entitlement and AI vision policy guards: PASS')
+console.log('Sync entitlement, image upload selection and AI vision policy guards: PASS')
