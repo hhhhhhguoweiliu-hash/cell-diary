@@ -1,4 +1,4 @@
-import type { Cell, RecordEntry, RepositoryState } from "../domain/models";
+import type { Cell, MediaAsset, RecordEntry, RepositoryState } from "../domain/models";
 import { adaptLegacySnapshot, type LegacyPairSnapshot } from "./api/legacy-pair-adapter";
 
 export type CloudTextSnapshot = LegacyPairSnapshot & {
@@ -38,15 +38,22 @@ function mergeRecord(local: RecordEntry | undefined, remote: RecordEntry) {
   return {
     ...local,
     ...remote,
-    mediaAssetIds: local.mediaAssetIds,
+    mediaAssetIds: [...new Set([...(local.mediaAssetIds || []), ...(remote.mediaAssetIds || [])])],
     visibility: local.visibility,
   };
+}
+
+function mergeMediaAssets(local: MediaAsset[], remote: MediaAsset[]) {
+  const remoteIds = new Set(remote.map((item) => item.id));
+  return [...local.filter((item) => !remoteIds.has(item.id)), ...remote];
 }
 
 /**
  * Merge a cloud Cell/Record snapshot into the browser repository without
  * deleting browser-only entities. Pull is additive/replacing by stable ID;
- * absence from the cloud is never treated as a tombstone.
+ * absence from the cloud is never treated as a tombstone. Cloud image URLs
+ * are refreshed when a new snapshot is pulled, while browser-local media IDs
+ * are preserved on records that already exist locally.
  */
 export function mergeCloudTextSnapshot(state: RepositoryState, snapshot: CloudTextSnapshot): RepositoryState {
   const adapted = adaptLegacySnapshot(snapshot, state.activeUserId);
@@ -66,7 +73,9 @@ export function mergeCloudTextSnapshot(state: RepositoryState, snapshot: CloudTe
     ...adapted.records.map((item) => mergeRecord(localRecords.get(item.id), item)),
   ].sort((a, b) => b.observedAt - a.observedAt);
 
-  return { ...state, cells, records, revision: state.revision + 1 };
+  const mediaAssets = mergeMediaAssets(state.mediaAssets, adapted.mediaAssets);
+
+  return { ...state, cells, records, mediaAssets, revision: state.revision + 1 };
 }
 
 function miniCell(cell: Cell) {
