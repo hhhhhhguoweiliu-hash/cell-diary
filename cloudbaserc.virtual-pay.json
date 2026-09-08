@@ -1,0 +1,37 @@
+{
+  "$schema":"https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "version":"2.1",
+  "envId":"cloud1-d7gshvnkrf026e713",
+  "functionRoot":"./cloudfunctions",
+  "functions":[
+    {
+      "name":"aiAccount",
+      "runtime":"Nodejs20.19",
+      "handler":"index.main",
+      "timeout":10,
+      "memorySize":256,
+      "installDependency":true,
+      "ignore":["node_modules","node_modules/**/*",".git","*.log"]
+    },
+    {
+      "name":"virtualPayNotify",
+      "runtime":"Nodejs20.19",
+      "handler":"index.main",
+      "timeout":10,
+      "memorySize":256,
+      "installDependency":true,
+      "ignore":["node_modules","node_modules/**/*",".git","*.log"]
+    }
+  ],
+  "gateway":{
+    "routes":[
+      {
+        "path":"/virtualPayNotify",
+        "target":"function:virtualPayNotify",
+        "enableAuth":false,
+        "enablePathTransmission":false,
+        "qpsPolicy":{"qpsTotal":100,"qpsPerClient":{"limitBy":"ClientIP","limitValue":20}}
+      }
+    ]
+  }
+}
