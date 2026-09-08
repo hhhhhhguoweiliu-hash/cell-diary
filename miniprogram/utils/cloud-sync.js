@@ -55,7 +55,7 @@ async function requestConsent(){
     wx.showModal({
       title:'启用文字云同步？',
       content:'显微日记默认本地使用。只有你明确同意后，Cell / Record 的文字与数值才会按当前微信身份免费同步到云端，并可在关联的网页端读取。这个授权不包含图片。',
-      confirmText:'同意文字同步',cancelText:'仅本地使用',
+      confirmText:'同意同步',cancelText:'仅本地',
       success:async r=>{
         if(!r.confirm)return reject(new Error('CLOUD_CONSENT_REQUIRED'))
         try{await syncServerPreferences({textSync:true});setConsent(true);resolve(true)}
@@ -73,7 +73,7 @@ async function requestImageConsent(){
   return new Promise((resolve,reject)=>wx.showModal({
     title:'允许图片云同步？',
     content:'图片默认只留在本机。只有你主动选择图片、明确同意图片同步，并且账号拥有有效云空间额度时才会上传。购买空间本身不会自动开启这个授权。',
-    confirmText:'允许所选图片',cancelText:'不上传图片',
+    confirmText:'同意上传',cancelText:'不上传',
     success:async r=>{
       if(!r.confirm)return reject(new Error('IMAGE_SYNC_CONSENT_REQUIRED'))
       try{await syncServerPreferences({textSync:true,imageSync:true});setImageConsent(true);resolve(true)}
