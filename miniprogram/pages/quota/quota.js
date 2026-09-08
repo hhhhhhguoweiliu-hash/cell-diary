@@ -5,9 +5,20 @@ function bytesLabel(value){
   if(bytes>=1024)return `${(bytes/1024).toFixed(0)} KB`
   return `${bytes} B`
 }
+function dateLabel(value){
+  const ts=Number(value||0);if(!ts)return '长期有效'
+  const d=new Date(ts),pad=n=>String(n).padStart(2,'0')
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
+}
+function spaceStateLabel(usage){
+  if(usage.spaceState==='active')return usage.planExpiresAt?`有效至 ${dateLabel(usage.planExpiresAt)}`:'有效'
+  if(usage.spaceState==='grace')return `已到期 · 宽限至 ${dateLabel(usage.spaceGraceUntil)}`
+  if(usage.spaceState==='expired')return '已过宽限期 · 仅保留现有数据，暂不可新增上传'
+  return '未开通图片空间'
+}
 
 Page({
-  data:{loading:false,paying:false,usage:null,aiCredits:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',paymentSupported:false,paymentConfigured:false,products:[]},
+  data:{loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,products:[]},
   onLoad(){this.refresh()},
   onPullDownRefresh(){this.refresh().finally(()=>wx.stopPullDownRefresh())},
   async refresh(){
@@ -17,7 +28,7 @@ Page({
       const result=res&&res.result&&res.result.success?res.result.result:null
       if(!result)throw new Error((res&&res.result&&res.result.error)||'AI_ACCOUNT_STATUS_FAILED')
       const usage=result.usage||{}
-      this.setData({usage,aiCredits:String(usage.aiCreditsBalance==null?'—':usage.aiCreditsBalance),spaceUsed:bytesLabel(usage.usedBytes),spaceQuota:usage.quotaBytes?bytesLabel(usage.quotaBytes):'未开通',spaceRemaining:bytesLabel(usage.remainingBytes),paymentConfigured:!!result.virtualPaymentConfigured,products:Array.isArray(result.products)?result.products:[]})
+      this.setData({usage,aiCredits:String(usage.aiCreditsBalance==null?'—':usage.aiCreditsBalance),aiBonus:String(usage.aiCreditsBonusBalance==null?'—':usage.aiCreditsBonusBalance),aiPaid:String(usage.aiCreditsPaidBalance==null?'—':usage.aiCreditsPaidBalance),spaceUsed:bytesLabel(usage.usedBytes),spaceQuota:usage.quotaBytes?bytesLabel(usage.quotaBytes):'未开通',spaceRemaining:bytesLabel(usage.remainingBytes),spaceStateText:spaceStateLabel(usage),paymentConfigured:!!result.virtualPaymentConfigured,products:Array.isArray(result.products)?result.products:[]})
     }catch(error){
       wx.showModal({title:'额度读取失败',content:String(error&&error.message||error),showCancel:false})
     }finally{this.setData({loading:false})}
