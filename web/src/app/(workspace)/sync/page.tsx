@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useData } from "@/components/data-provider";
 import { PageHeader } from "@/components/ui";
@@ -15,6 +16,7 @@ type CloudGalleryImage = {
   fileID: string;
   url: string;
   recordId: string;
+  cellId: string;
   cellName: string;
   recordLabel: string;
 };
@@ -54,10 +56,11 @@ function galleryImages(snapshot: CloudTextSnapshot): CloudGalleryImage[] {
       const url = fileID ? urls[fileID] : "";
       if (!fileID || !url) return;
       const cellName = typeof record.cellName === "string" && record.cellName ? record.cellName : "未命名 Cell";
+      const cellId = typeof record.cellId === "string" ? record.cellId : "";
       const recordId = typeof record.id === "string" ? record.id : "";
       const createdAt = Number(record.createdAt || 0);
       const time = createdAt ? new Date(createdAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "未记录时间";
-      items.push({ fileID, url, recordId, cellName, recordLabel: `${time} · 图片 ${index + 1}` });
+      items.push({ fileID, url, recordId, cellId, cellName, recordLabel: `${time} · 图片 ${index + 1}` });
     });
   }
   return items;
@@ -86,9 +89,10 @@ export default function SyncPage() {
     return next;
   }, []);
 
-  async function loadCloudImagesOnly() {
+  async function loadAndMergeCloudSnapshot() {
     const payload = await postSync({ action: "snapshot" });
     const snapshot = payload.snapshot as CloudTextSnapshot;
+    mergeCloudText(snapshot);
     setCloudImages(galleryImages(snapshot));
     return snapshot;
   }
@@ -101,7 +105,9 @@ export default function SyncPage() {
         try {
           const payload = await postSync({ action: "snapshot" });
           if (!active) return;
-          setCloudImages(galleryImages(payload.snapshot as CloudTextSnapshot));
+          const snapshot = payload.snapshot as CloudTextSnapshot;
+          mergeCloudText(snapshot);
+          setCloudImages(galleryImages(snapshot));
         } catch {
           if (active) setCloudImages([]);
         }
@@ -110,14 +116,11 @@ export default function SyncPage() {
       });
     });
     return () => { active = false; };
-  }, [refresh]);
+  }, [mergeCloudText, refresh]);
 
   async function pull() {
-    const payload = await postSync({ action: "snapshot" });
-    const snapshot = payload.snapshot as CloudTextSnapshot;
-    mergeCloudText(snapshot);
-    setCloudImages(galleryImages(snapshot));
-    setMessage("已从同一微信账号的云端拉取 Cell / Record 文字、数值和已明确上传的云端图片；网页本机独有内容没有被删除。");
+    await loadAndMergeCloudSnapshot();
+    setMessage("已把小程序的 Cell / Record 文字、数值和已上传云图同步到网页；云图会归回原来的 Record，不会另建一套图片记录。网页本机独有内容没有被删除。");
     await refresh();
   }
 
@@ -148,8 +151,8 @@ export default function SyncPage() {
   async function refreshCloudGallery() {
     setBusy(true); setMessage("");
     try {
-      await loadCloudImagesOnly();
-      setMessage("云端显微图库已刷新。这里只显示你在小程序里明确选择并成功上传的图片。");
+      await loadAndMergeCloudSnapshot();
+      setMessage("已刷新云端图片，并自动把它们放回各自原来的 Cell / Record。去 Cell Diary 就能按原记录顺序查看。");
       await refresh();
     } catch (error) { setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED")); }
     finally { setBusy(false); }
@@ -179,6 +182,7 @@ export default function SyncPage() {
 
   const usage = status.usage;
   const planActive = Boolean(usage?.planActive);
+  const cloudRecordCount = new Set(cloudImages.map((item) => item.recordId)).size;
 
   return <>
     <PageHeader
@@ -202,13 +206,13 @@ export default function SyncPage() {
     </section> : <div className="workspace-grid two-col">
       <section className="panel-card">
         <span className="card-kicker">TEXT SYNC · FREE</span>
-        <h2>文字同步</h2>
-        <p className="muted">Cell / Record 的文字与数值不占用你的付费图片空间。网页打开后会在已授权状态下拉取云端副本；也可以在这里手动推送或重新拉取。</p>
+        <h2>文字与记录同步</h2>
+        <p className="muted">Cell / Record 的文字与数值不占用你的付费图片空间。云端图片也沿用原来的 Cell → Record 关系，不会为了同步另外生成一套图片记录。</p>
         <div className="inline-actions">
-          <button className="button primary" type="button" disabled={busy} onClick={() => { setBusy(true); setMessage(""); void pull().catch((error) => setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED"))).finally(() => setBusy(false)); }}>从小程序拉取文字和云图</button>
+          <button className="button primary" type="button" disabled={busy} onClick={() => { setBusy(true); setMessage(""); void pull().catch((error) => setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED"))).finally(() => setBusy(false)); }}>刷新小程序记录</button>
           <button className="button secondary" type="button" disabled={busy} onClick={() => void push()}>把网页文字同步到云端</button>
         </div>
-        <p className="muted">同步采用稳定 ID 合并，不会因为云端“没有某条本机数据”就自动删除它。删除仍需要单独、明确的操作。</p>
+        <p className="muted">刷新后，已上传的显微图片会自动回到对应 Record。同步采用稳定 ID 合并，不会因为云端缺少某条本机数据就自动删除它。</p>
       </section>
 
       <section className="panel-card">
@@ -235,9 +239,14 @@ export default function SyncPage() {
       </section>
 
       <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
-        <div className="section-row"><div><span className="card-kicker">CLOUD MICROSCOPY GALLERY</span><h2>小程序已上传的显微图片</h2></div><button className="button secondary" type="button" disabled={busy} onClick={() => void refreshCloudGallery()}>刷新云图</button></div>
-        <p className="muted">这里直接读取同一微信账号的云端图片。上传成功后不需要再次导入到网页；如果刚从小程序上传，点“刷新云图”即可。</p>
-        {cloudImages.length ? <div className="timeline-media">{cloudImages.map((image) => <article key={image.fileID} style={{ minWidth: 0 }}><div className="vision-preview" style={{ backgroundImage: `url(${JSON.stringify(image.url)})` }} role="img" aria-label={`${image.cellName} ${image.recordLabel}`} /><strong style={{ display: "block", marginTop: 8 }}>{image.cellName}</strong><span className="muted">{image.recordLabel}</span></article>)}</div> : <div className="empty-state"><strong>还没有读到云端图片</strong><p>如果小程序刚上传成功，请点“刷新云图”。若仍为空，再检查对应 Record 的 imageMeta 是否已经登记 cloudFileID。</p></div>}
+        <div className="section-row"><div><span className="card-kicker">CLOUD IMAGE INDEX</span><h2>云图仍归属于原记录</h2></div><button className="button secondary" type="button" disabled={busy} onClick={() => void refreshCloudGallery()}>刷新并归档</button></div>
+        <p className="muted">这里仅作为同步索引，不改变你的使用习惯。真正查看图片仍去 Cell Diary：图片会跟着原来的时间、Cell 和 Record 排在对应记录卡片里。</p>
+        <div className="metric-grid cloud-image-summary">
+          <article><span>已同步云图</span><strong>{cloudImages.length}</strong><small>张</small></article>
+          <article><span>涉及记录</span><strong>{cloudRecordCount}</strong><small>条 Record</small></article>
+        </div>
+        {cloudImages.length ? <div className="compact-list">{cloudImages.slice(0, 12).map((image) => <Link key={image.fileID} href={image.cellId ? `/cells/${encodeURIComponent(image.cellId)}#record-${encodeURIComponent(image.recordId)}` : "/cells"}><span className="record-icon">图</span><div><strong>{image.cellName}</strong><small>{image.recordLabel} · 已归入原记录</small></div><span className="text-link">查看原记录 →</span></Link>)}</div> : <div className="empty-state"><strong>还没有读到云端图片</strong><p>如果小程序刚上传成功，请点“刷新并归档”。</p></div>}
+        {cloudImages.length > 12 ? <p className="muted">这里只列最近 12 张作为入口；完整分布请在各自 Cell Diary 的 Record 中查看。</p> : null}
       </section>
 
       <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
