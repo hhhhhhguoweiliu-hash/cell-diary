@@ -11,6 +11,14 @@ type SyncStatus = {
   usage?: CloudSpaceUsage | null;
 };
 
+type CloudGalleryImage = {
+  fileID: string;
+  url: string;
+  recordId: string;
+  cellName: string;
+  recordLabel: string;
+};
+
 async function postSync(body: Record<string, unknown>) {
   const response = await fetch("/api/sync", {
     method: "POST",
@@ -36,6 +44,25 @@ function errorText(code: string) {
   return map[code] || `操作失败（${code}）`;
 }
 
+function galleryImages(snapshot: CloudTextSnapshot): CloudGalleryImage[] {
+  const urls = snapshot.imageUrls || {};
+  const items: CloudGalleryImage[] = [];
+  for (const record of snapshot.records || []) {
+    const metas = Array.isArray(record.imageMeta) ? record.imageMeta as Array<Record<string, unknown>> : [];
+    metas.forEach((meta, index) => {
+      const fileID = typeof meta.cloudFileID === "string" ? meta.cloudFileID : "";
+      const url = fileID ? urls[fileID] : "";
+      if (!fileID || !url) return;
+      const cellName = typeof record.cellName === "string" && record.cellName ? record.cellName : "未命名 Cell";
+      const recordId = typeof record.id === "string" ? record.id : "";
+      const createdAt = Number(record.createdAt || 0);
+      const time = createdAt ? new Date(createdAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "未记录时间";
+      items.push({ fileID, url, recordId, cellName, recordLabel: `${time} · 图片 ${index + 1}` });
+    });
+  }
+  return items;
+}
+
 export default function SyncPage() {
   const { state, mergeCloudText } = useData();
   const [status, setStatus] = useState<SyncStatus>({ linked: false });
@@ -45,6 +72,7 @@ export default function SyncPage() {
   const [aiConsent, setAiConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [cloudImages, setCloudImages] = useState<CloudGalleryImage[]>([]);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/sync", { cache: "no-store" });
@@ -55,12 +83,29 @@ export default function SyncPage() {
       setImageConsent(Boolean(next.usage.imageSyncConsent));
       setAiConsent(Boolean(next.usage.aiVisionConsent));
     }
+    return next;
   }, []);
+
+  async function loadCloudImagesOnly() {
+    const payload = await postSync({ action: "snapshot" });
+    const snapshot = payload.snapshot as CloudTextSnapshot;
+    setCloudImages(galleryImages(snapshot));
+    return snapshot;
+  }
 
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      void refresh().catch(() => {
+      void refresh().then(async (next) => {
+        if (!active || !next.linked) return;
+        try {
+          const payload = await postSync({ action: "snapshot" });
+          if (!active) return;
+          setCloudImages(galleryImages(payload.snapshot as CloudTextSnapshot));
+        } catch {
+          if (active) setCloudImages([]);
+        }
+      }).catch(() => {
         if (active) setStatus({ linked: false });
       });
     });
@@ -69,8 +114,10 @@ export default function SyncPage() {
 
   async function pull() {
     const payload = await postSync({ action: "snapshot" });
-    mergeCloudText(payload.snapshot as CloudTextSnapshot);
-    setMessage("已从同一微信账号的云端拉取 Cell / Record 文字与数值；网页本机独有内容没有被删除。");
+    const snapshot = payload.snapshot as CloudTextSnapshot;
+    mergeCloudText(snapshot);
+    setCloudImages(galleryImages(snapshot));
+    setMessage("已从同一微信账号的云端拉取 Cell / Record 文字、数值和已明确上传的云端图片；网页本机独有内容没有被删除。");
     await refresh();
   }
 
@@ -98,6 +145,16 @@ export default function SyncPage() {
     finally { setBusy(false); }
   }
 
+  async function refreshCloudGallery() {
+    setBusy(true); setMessage("");
+    try {
+      await loadCloudImagesOnly();
+      setMessage("云端显微图库已刷新。这里只显示你在小程序里明确选择并成功上传的图片。");
+      await refresh();
+    } catch (error) { setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED")); }
+    finally { setBusy(false); }
+  }
+
   async function saveConsent(nextImage: boolean, nextAi: boolean) {
     setBusy(true); setMessage("");
     try {
@@ -114,7 +171,7 @@ export default function SyncPage() {
     setBusy(true); setMessage("");
     try {
       await postSync({ action: "unlink" });
-      setStatus({ linked: false }); setImageConsent(false); setAiConsent(false);
+      setStatus({ linked: false }); setImageConsent(false); setAiConsent(false); setCloudImages([]);
       setMessage("已解除这台网页设备的关联；本机记录和云端副本均未删除。");
     } catch (error) { setMessage(errorText(error instanceof Error ? error.message : "UNLINK_FAILED")); }
     finally { setBusy(false); }
@@ -148,7 +205,7 @@ export default function SyncPage() {
         <h2>文字同步</h2>
         <p className="muted">Cell / Record 的文字与数值不占用你的付费图片空间。网页打开后会在已授权状态下拉取云端副本；也可以在这里手动推送或重新拉取。</p>
         <div className="inline-actions">
-          <button className="button primary" type="button" disabled={busy} onClick={() => { setBusy(true); setMessage(""); void pull().catch((error) => setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED"))).finally(() => setBusy(false)); }}>从小程序拉取文字</button>
+          <button className="button primary" type="button" disabled={busy} onClick={() => { setBusy(true); setMessage(""); void pull().catch((error) => setMessage(errorText(error instanceof Error ? error.message : "SYNC_FAILED"))).finally(() => setBusy(false)); }}>从小程序拉取文字和云图</button>
           <button className="button secondary" type="button" disabled={busy} onClick={() => void push()}>把网页文字同步到云端</button>
         </div>
         <p className="muted">同步采用稳定 ID 合并，不会因为云端“没有某条本机数据”就自动删除它。删除仍需要单独、明确的操作。</p>
@@ -175,6 +232,12 @@ export default function SyncPage() {
         <h2>AI 识图授权</h2>
         <p className="muted">Web AI 识图需要有效空间、图片同步授权、AI 授权，以及每次分析前对具体图片的再次确认。同步授权不等于模型训练授权。</p>
         <label className="consent-row"><input type="checkbox" checked={aiConsent} disabled={busy} onChange={(event) => void saveConsent(imageConsent, event.target.checked)} /><span><strong>允许我主动选择的云端图片发送给 AI 分析</strong><small>仅用于当前功能；不代表同意用于训练。</small></span></label>
+      </section>
+
+      <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
+        <div className="section-row"><div><span className="card-kicker">CLOUD MICROSCOPY GALLERY</span><h2>小程序已上传的显微图片</h2></div><button className="button secondary" type="button" disabled={busy} onClick={() => void refreshCloudGallery()}>刷新云图</button></div>
+        <p className="muted">这里直接读取同一微信账号的云端图片。上传成功后不需要再次导入到网页；如果刚从小程序上传，点“刷新云图”即可。</p>
+        {cloudImages.length ? <div className="timeline-media">{cloudImages.map((image) => <article key={image.fileID} style={{ minWidth: 0 }}><div className="vision-preview" style={{ backgroundImage: `url(${JSON.stringify(image.url)})` }} role="img" aria-label={`${image.cellName} ${image.recordLabel}`} /><strong style={{ display: "block", marginTop: 8 }}>{image.cellName}</strong><span className="muted">{image.recordLabel}</span></article>)}</div> : <div className="empty-state"><strong>还没有读到云端图片</strong><p>如果小程序刚上传成功，请点“刷新云图”。若仍为空，再检查对应 Record 的 imageMeta 是否已经登记 cloudFileID。</p></div>}
       </section>
 
       <section className="panel-card" style={{ gridColumn: "1 / -1" }}>
