@@ -12,6 +12,15 @@ export type WebDiaryUsage = {
   textSyncConsent?: boolean;
   imageSyncConsent?: boolean;
   aiVisionConsent?: boolean;
+  aiCreditsBalance?: number;
+  aiCreditsLifetimeEarned?: number;
+  aiCreditsLifetimeSpent?: number;
+  aiCreditPolicy?: {
+    textCost?: number;
+    imageCostPerImage?: number;
+    freeInitialCredits?: number;
+    trainingRewardPerImage?: number;
+  };
 };
 
 type Envelope<T> = {
