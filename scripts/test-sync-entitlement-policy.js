@@ -87,7 +87,7 @@ rejectText(webDiary, "else if(action==='consumeAiCredits')", 'Old flat per-reque
 expectText(webDiary, "if(body&&body.trainingConsent!==true)throw new Error('TRAINING_CONSENT_REQUIRED')", 'Training contribution requires separate explicit consent')
 expectText(webDiary, 'contributionFingerprint(fileID)', 'Contribution rewards deduplicate by actual file content')
 expectText(webDiary, 'contentHash:fingerprint.contentHash', 'Contribution stores content hash for anti-farming dedupe')
-expectText(webDiary, "reviewStatus:'pending'", 'Contribution must enter quality review before reward')
+expectText(webDiary, "reviewStatus=existing&&existing.reviewStatus==='approved'?'approved':'pending'", 'Contribution must enter quality review before reward')
 expectText(webDiary, 'rewardedCredits:0', 'Submitting a contribution must not immediately mint credits')
 
 expectText(aiVision, 'MAX_AI_VISION_IMAGES = 8', 'Multi-image AI has a hard image-count cap')
