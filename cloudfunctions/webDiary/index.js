@@ -166,6 +166,7 @@ function shapeUsage(row){
 async function loadUsage(owner){return shapeUsage(await rawUsage(owner))}
 async function patchUsage(owner,patch){
   const id=usageDocId(owner),current=await rawUsage(owner),base=Object.assign({ownerOpenId:owner,usedBytes:Number(current.usedBytes||0),quotaBytes:Number(current.quotaBytes||0),plan:current.plan||'free-text',createdAt:current.createdAt||db.serverDate()},current,patch,{updatedAt:db.serverDate()})
+  delete base._id;delete base._openid
   await db.collection(USAGE).doc(id).set(base)
   return shapeUsage(base)
 }
@@ -228,7 +229,8 @@ async function pushSnapshot(token,body){
     const safe=safeRecordText(raw),id=safe.id,docId=`${legacyHash(owner).slice(0,12)}_${legacyHash(id).slice(0,20)}`;let existing={}
     try{existing=firstDoc(await db.collection(RECORDS).doc(docId).get())||{}}catch(e){}
     const preserved={imageMeta:Array.isArray(existing.imageMeta)?existing.imageMeta:[],tiffFiles:Array.isArray(existing.tiffFiles)?existing.tiffFiles:[]}
-    await db.collection(RECORDS).doc(docId).set(Object.assign({},existing,safe,preserved,{ownerOpenId:owner,localId:id,cloudUpdatedAt:db.serverDate(),clientUpdatedAt:Number(safe.updatedAt||safe.createdAt||now())}))
+    const cleanExisting=clone(existing);delete cleanExisting._id;delete cleanExisting._openid
+    await db.collection(RECORDS).doc(docId).set(Object.assign({},cleanExisting,safe,preserved,{ownerOpenId:owner,localId:id,cloudUpdatedAt:db.serverDate(),clientUpdatedAt:Number(safe.updatedAt||safe.createdAt||now())}))
   }
   return {cells:cells.length,records:records.length,imagesUploaded:0}
 }
