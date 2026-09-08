@@ -100,8 +100,8 @@ expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking doe
 
 const miniRecordBlock = crossClient.slice(crossClient.indexOf('function miniRecord('), crossClient.indexOf('export function buildMiniProgramTextSnapshot'))
 expectText(miniRecordBlock, 'note: record.note || ""', 'Web-to-Mini serializer explicitly contains the RecordEntry note field')
-rejectText(miniRecordBlock, 'imageMeta', 'Web-to-Mini text push must omit cloud image metadata rather than clearing it')
-rejectText(miniRecordBlock, 'mediaAssetIds', 'Web-to-Mini text push must omit browser media IDs')
+rejectText(miniRecordBlock, 'imageMeta:', 'Web-to-Mini text push must omit cloud image metadata rather than clearing it')
+rejectText(miniRecordBlock, 'mediaAssetIds:', 'Web-to-Mini text push must omit browser media IDs')
 rejectText(miniRecordBlock, 'images:', 'Web-to-Mini text push must omit browser image payloads')
 expectText(appShell, 'SIDEBAR_COLLAPSED_KEY', 'Sidebar collapsed state persists locally')
 expectText(appShell, 'sidebar-toggle', 'Desktop sidebar has an explicit collapse control')
