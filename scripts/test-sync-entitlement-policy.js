@@ -6,6 +6,9 @@ function read(file) { return fs.readFileSync(path.join(root, file), 'utf8') }
 function expectText(source, text, label) {
   if (!source.includes(text)) throw new Error(`Missing policy guard: ${label}`)
 }
+function rejectText(source, text, label) {
+  if (source.includes(text)) throw new Error(`Forbidden policy pattern: ${label}`)
+}
 function expectOrder(source, first, second, label) {
   const a = source.indexOf(first), b = source.indexOf(second)
   if (a < 0 || b < 0 || a >= b) throw new Error(`Invalid policy order: ${label}`)
@@ -17,8 +20,14 @@ const miniSync = read('miniprogram/utils/cloud-sync.js')
 const imageManager = read('miniprogram/pages/image-sync/image-sync.js')
 const imageManagerView = read('miniprogram/pages/image-sync/image-sync.wxml')
 const aiRoute = read('web/src/app/api/ai/route.ts')
+const aiPage = read('web/src/app/(workspace)/ai/page.tsx')
+const aiVision = read('web/src/lib/ai-vision.ts')
+const contributionRoute = read('web/src/app/api/ai/contributions/route.ts')
 const syncRoute = read('web/src/app/api/sync/route.ts')
 const crossClient = read('web/src/lib/cross-client-sync.ts')
+const appShell = read('web/src/components/app-shell.tsx')
+const aiAccount = read('cloudfunctions/aiAccount/index.js')
+const quotaPage = read('miniprogram/pages/quota/quota.js')
 
 expectText(syncDiary, "requireTextConsent(await usageStatus(owner))", 'Mini cloud writes/reads require server-side text consent')
 expectText(syncDiary, "function imageBlockReason(usage,extraBytes)", 'Server image entitlement policy exists')
@@ -60,24 +69,45 @@ expectText(imageManagerView, '选择记录', 'UI exposes record batch selection'
 expectText(imageManagerView, '全选未上传', 'UI exposes select-all without reuploading synced images')
 
 expectText(webDiary, 'requireImageAccess(usage,image.size)', 'Web local AI upload requires paid space and image consent')
-expectText(webDiary, 'requireAiAccess(usage)', 'Web AI requires AI-specific consent and active plan')
+expectText(webDiary, 'requireAiAccess(usage)', 'Web cloud-image AI requires AI-specific consent and active plan')
 expectText(webDiary, 'fileOwnedByUser(owner,fileID)', 'Cloud AI image must belong to linked user')
 expectText(webDiary, "planActive=quotaBytes>0", 'Zero image quota cannot be treated as active plan')
 expectText(webDiary, 'delete base._id;delete base._openid', 'Web usage writes strip immutable CloudBase metadata')
 expectText(webDiary, 'delete cleanExisting._id;delete cleanExisting._openid', 'Web text push strips immutable record metadata before set')
+expectText(webDiary, "consumeAiCredits", 'AI credits are consumed server-side')
+expectText(webDiary, "refundAiCredits", 'Failed AI calls can refund a recorded server-side charge')
+expectText(webDiary, "if(body&&body.trainingConsent!==true)throw new Error('TRAINING_CONSENT_REQUIRED')", 'Training contribution requires separate explicit consent')
+expectText(webDiary, 'rewardedCredits', 'Training contribution reward is persisted so a file cannot repeatedly earn credits')
 
-expectText(aiRoute, 'requireVisionConsent(body.imageConsent)', 'Every AI image request requires explicit per-image consent')
-expectText(aiRoute, 'await cleanupVisionAsset(cleanupAssetId, sessionToken)', 'Temporary browser AI cloud copy is cleaned after analysis')
-expectText(aiRoute, 'contextPolicy: "explicit-text-and-explicit-image-only"', 'AI context policy stays explicit')
+expectText(aiVision, 'MAX_AI_VISION_IMAGES = 8', 'Multi-image AI has a hard image-count cap')
+expectText(aiVision, 'MAX_AI_VISION_TOTAL_BYTES', 'Multi-image local payload has a total byte cap')
+expectText(aiRoute, 'normalizeVisionImages(body.images ?? body.image)', 'AI route normalizes multi-image requests server-side')
+expectText(aiRoute, 'callWebDiary<AiCharge>("consumeAiCredits"', 'AI route charges credits before calling upstream model')
+expectText(aiRoute, 'await refundCharge(chargeId, sessionToken)', 'AI route refunds credits when upstream/processing fails')
+expectText(aiRoute, 'contextPolicy: "explicit-text-and-explicit-image-selection"', 'AI context policy stays explicit')
+rejectText(aiRoute, 'requireVisionConsent(', 'Per-request checkbox consent must not be reintroduced after account-level AI consent')
+expectText(aiPage, 'multiple accept="image/*,.tif,.tiff"', 'AI page allows multi-file selection')
+expectText(aiPage, 'toggleCloudImage', 'AI page allows selecting multiple already-cloud images')
+expectText(aiPage, '主动选择图片并点击“发送给 AI”', 'UI explains that explicit selection plus send is the per-request action')
+rejectText(aiPage, '我同意分析这张图片', 'AI page must not require repetitive checkbox consent')
+
+expectText(contributionRoute, 'trainingConsent: true', 'Contribution route invokes a distinct training-consent action')
 expectText(syncRoute, 'const current = await callWebDiary<UsageConsent>("spaceStatus"', 'Linking a new browser preserves existing non-text consent')
 expectText(syncRoute, 'imageSync: Boolean(current.imageSyncConsent)', 'Linking does not silently enable/revoke image sync')
 expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking does not silently enable/revoke AI consent')
 
 expectText(crossClient, 'imageMeta: []', 'Web-to-Mini text push excludes media metadata')
 expectText(crossClient, 'Browser image URLs,', 'Text serializer documents that browser image URLs stay local')
+expectText(appShell, 'SIDEBAR_COLLAPSED_KEY', 'Sidebar collapsed state persists locally')
+expectText(appShell, 'sidebar-toggle', 'Desktop sidebar has an explicit collapse control')
 
-for (const [name, source] of Object.entries({ syncDiary, webDiary, miniSync, imageManager, aiRoute, syncRoute, crossClient })) {
+expectText(aiAccount, "require('node-fetch')", 'Mini virtual-payment order gateway remains compatible with Node 16 CloudBase runtime')
+expectText(aiAccount, "VIRTUAL_PAY_ENABLED", 'Virtual payment stays disabled until explicitly configured')
+expectText(quotaPage, 'wx.requestVirtualPayment', 'Mini quota center uses WeChat virtual payment rather than fake Web checkout')
+expectText(quotaPage, 'paymentConfigured', 'Mini quota center refuses to fake purchases before merchant configuration exists')
+
+for (const [name, source] of Object.entries({ syncDiary, webDiary, miniSync, imageManager, aiRoute, syncRoute, crossClient, aiAccount, quotaPage })) {
   if (/NEXT_PUBLIC_[A-Z0-9_]*(?:API_KEY|TOKEN|SECRET)/.test(source)) throw new Error(`${name} exposes a server secret through NEXT_PUBLIC_*`)
 }
 
-console.log('Sync entitlement, image upload selection and AI vision policy guards: PASS')
+console.log('Sync, multi-image AI, credits, contribution consent and virtual-payment policy guards: PASS')
