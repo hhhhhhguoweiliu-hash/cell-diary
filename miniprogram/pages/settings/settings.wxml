@@ -40,7 +40,8 @@
     <view class="sync-rule"><view><view class="sync-rule-title">我主动选择的显微图片</view><view class="small muted">{{imageCloudConsent?'已授权，但仍需有效空间额度':'默认不上传图片'}}</view></view><view class="sync-pill {{imageCloudConsent?'on':''}}">{{imageCloudConsent?'已授权':'未授权'}}</view></view>
     <button wx:if="{{!imageCloudConsent}}" class="btn-primary" loading="{{syncing}}" bindtap="enableImageSync">明确同意图片同步</button>
     <button wx:if="{{imageCloudConsent}}" class="btn-ghost" loading="{{syncing}}" bindtap="disableImageSync">关闭图片同步</button>
-    <view class="small muted desc">购买空间 ≠ 同意图片同步。关闭授权后不会新增上传，已有云端图片不会自动删除。</view>
+    <navigator url="/pages/image-sync/image-sync"><button class="btn-primary">选择图片并上传</button></navigator>
+    <view class="small muted desc">可单张选择，也可按记录、实验分组或全部未上传图片批量选择。购买空间 ≠ 同意图片同步；只有你最后确认的图片会上传。关闭授权后不会新增上传，已有云端图片不会自动删除。</view>
   </view>
 
   <view class="card section">
