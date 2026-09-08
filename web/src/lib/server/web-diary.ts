@@ -9,17 +9,26 @@ export type WebDiaryUsage = {
   plan: string;
   planActive: boolean;
   planExpiresAt?: number | null;
+  spaceState?: "free" | "active" | "grace" | "expired";
+  spaceGraceUntil?: number | null;
   textSyncConsent?: boolean;
   imageSyncConsent?: boolean;
   aiVisionConsent?: boolean;
   aiCreditsBalance?: number;
+  aiCreditsBonusBalance?: number;
+  aiCreditsPaidBalance?: number;
+  aiCreditsBonusExpiresAt?: number | null;
   aiCreditsLifetimeEarned?: number;
   aiCreditsLifetimeSpent?: number;
   aiCreditPolicy?: {
-    textCost?: number;
-    imageCostPerImage?: number;
+    usageBased?: boolean;
+    inputCreditsPerMillion?: number;
+    outputCreditsPerMillion?: number;
+    minRequestCredits?: number;
+    maxReserveCredits?: number;
     freeInitialCredits?: number;
     trainingRewardPerImage?: number;
+    trainingRewardRequiresReview?: boolean;
   };
 };
 
