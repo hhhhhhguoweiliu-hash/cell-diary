@@ -142,7 +142,7 @@ export default function AiAssistantPage() {
   const estimatedCost = textCost + selectedImages.length * imageCost;
 
   useEffect(() => {
-    if (window.localStorage.getItem(GUIDE_KEY) !== "1") setGuideOpen(true);
+    if (window.localStorage.getItem(GUIDE_KEY) !== "1") queueMicrotask(() => setGuideOpen(true));
     let active = true;
     fetch("/api/ai", { cache: "no-store" })
       .then((response) => response.json())
