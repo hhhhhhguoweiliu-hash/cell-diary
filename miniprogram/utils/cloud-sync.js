@@ -51,7 +51,6 @@ async function requestConsent(){
     try{const usage=await serverUsage();if(usage&&usage.textSyncConsent)return true}catch(err){}
     setConsent(false)
   }
-  await requirePrivacyAuthorization()
   return new Promise((resolve,reject)=>{
     wx.showModal({
       title:'启用文字云同步？',
