@@ -99,7 +99,7 @@ expectText(syncRoute, 'imageSync: Boolean(current.imageSyncConsent)', 'Linking d
 expectText(syncRoute, 'aiVision: Boolean(current.aiVisionConsent)', 'Linking does not silently enable/revoke AI consent')
 
 const miniRecordBlock = crossClient.slice(crossClient.indexOf('function miniRecord('), crossClient.indexOf('export function buildMiniProgramTextSnapshot'))
-expectText(miniRecordBlock, 'notes: record.notes || ""', 'Web-to-Mini serializer explicitly contains text-compatible record fields')
+expectText(miniRecordBlock, 'note: record.note || ""', 'Web-to-Mini serializer explicitly contains the RecordEntry note field')
 rejectText(miniRecordBlock, 'imageMeta', 'Web-to-Mini text push must omit cloud image metadata rather than clearing it')
 rejectText(miniRecordBlock, 'mediaAssetIds', 'Web-to-Mini text push must omit browser media IDs')
 rejectText(miniRecordBlock, 'images:', 'Web-to-Mini text push must omit browser image payloads')
