@@ -5,9 +5,11 @@ on:
     paths:
       - "web/**"
       - "miniprogram/utils/cloud-sync.js"
+      - "miniprogram/pages/quota/**"
       - "cloudfunctions/networkApi/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/webDiary/**"
+      - "cloudfunctions/aiAccount/**"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - "scripts/test-sync-entitlement-policy.js"
@@ -17,9 +19,11 @@ on:
     paths:
       - "web/**"
       - "miniprogram/utils/cloud-sync.js"
+      - "miniprogram/pages/quota/**"
       - "cloudfunctions/networkApi/**"
       - "cloudfunctions/syncDiary/**"
       - "cloudfunctions/webDiary/**"
+      - "cloudfunctions/aiAccount/**"
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - "scripts/test-sync-entitlement-policy.js"
@@ -40,13 +44,14 @@ jobs:
       - name: Validate shared domain contract
         run: node scripts/validate-contracts.mjs
 
-      - name: Guard sync consent, quota and AI image policy
+      - name: Guard sync consent, multi-image AI, credits and payment policy
         run: node scripts/test-sync-entitlement-policy.js
 
       - name: Syntax-check cross-client CloudBase functions
         run: |
           node --check cloudfunctions/syncDiary/index.js
           node --check cloudfunctions/webDiary/index.js
+          node --check cloudfunctions/aiAccount/index.js
 
       - name: Test network API compatibility
         working-directory: cloudfunctions/networkApi
