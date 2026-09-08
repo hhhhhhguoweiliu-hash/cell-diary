@@ -110,16 +110,23 @@ function miniRecord(record: RecordEntry, cell: Cell | undefined) {
     cellId: cell?.legacyId || cell?.id || record.cellId,
     cellName: cell?.cellLine || "",
     createdAt: record.observedAt,
-    updatedAt: record.updatedAt,
+    updatedAt: record.observedAt,
     confluence: record.confluence ?? null,
-    passage: record.passage ?? null,
+    passage: record.passage || cell?.passage || "",
+    condition: cell?.condition || "",
+    medium: cell?.medium || "",
     morphology: record.morphology || "",
     operation: record.operation || "",
-    notes: record.notes || "",
-    experimentGroup: record.experimentGroup || cell?.experimentGroup || "",
+    note: record.note || "",
+    experimentGroup: cell?.experimentGroup || "",
   };
 }
 
+/**
+ * Serialize only overlapping Cell/Record text fields. Browser image URLs,
+ * mediaAssetIds, TIFF previews and cloud image metadata are intentionally
+ * omitted so a text push can never clear or replace Mini Program images.
+ */
 export function buildMiniProgramTextSnapshot(state: RepositoryState) {
   const cellMap = new Map(state.cells.map((item) => [item.id, item]));
   return {
