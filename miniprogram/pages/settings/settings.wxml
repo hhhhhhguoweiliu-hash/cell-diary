@@ -41,7 +41,7 @@
     <button wx:if="{{!imageCloudConsent}}" class="btn-primary" loading="{{syncing}}" bindtap="enableImageSync">明确同意图片同步</button>
     <button wx:if="{{imageCloudConsent}}" class="btn-ghost" loading="{{syncing}}" bindtap="disableImageSync">关闭图片同步</button>
     <navigator url="/pages/image-sync/image-sync"><button class="btn-primary">选择图片并上传</button></navigator>
-    <view class="small muted desc">可单张选择，也可按记录、实验分组或全部未上传图片批量选择。购买空间 ≠ 同意图片同步；只有你最后确认的图片会上传。关闭授权后不会新增上传，已有云端图片不会自动删除。</view>
+    <view class="small muted desc">可单张选择，也可按记录、实验分组或全部未上传图片批量选择。购买空间 ≠ 同意图片同步；只有你最后确认的图片会上传。</view>
   </view>
 
   <view class="card section">
@@ -49,7 +49,8 @@
     <view class="usage-row"><view><view class="usage-number">{{cloudUsageText}}</view><view class="small muted">已使用</view></view><view class="sync-pill {{cloudPlanActive?'on':''}}">{{cloudPlanText}}</view></view>
     <view class="sync-rule"><view><view class="sync-rule-title">空间额度</view></view><view>{{cloudQuotaText}}</view></view>
     <view class="sync-rule"><view><view class="sync-rule-title">剩余空间</view></view><view>{{cloudRemainingText}}</view></view>
-    <view class="small muted desc">没有有效空间额度时，服务端会拒绝新增图片上传；本地图片、TIFF 预览和文字记录仍可使用。正式购买入口与价格将在支付链路确定后开放。</view>
+    <navigator url="/pages/quota/quota"><button class="btn-primary">AI / 空间额度中心</button></navigator>
+    <view class="small muted desc">额度中心统一显示 AI credits 与图片空间；虚拟支付只有在正式商品和下单签名服务配置完成后才会启用。</view>
   </view>
 
   <view class="card section web-card">
@@ -65,7 +66,7 @@
 
   <view class="card section">
     <view class="section-title">Web AI 识图</view>
-    <view class="small muted desc">小程序发行版不启用 AI 识图。需要识图时请到网页版：电脑本地选择图片或使用小程序已同步的云端图片。AI 识图要求有效图片空间、图片同步授权、AI 授权，并在每次分析前确认具体图片；这些授权都不等于同意用于模型训练。</view>
+    <view class="small muted desc">小程序发行版不启用 AI 识图。需要识图时请到网页版；开启一次 AI 识图授权后，在 Web 主动选择图片并点击发送即代表本次发送。普通 AI 分析不等于同意用于模型训练。</view>
   </view>
 
   <navigator class="card section" url="/pages/privacy/privacy"><view class="section-title">隐私与数据　›</view></navigator>
