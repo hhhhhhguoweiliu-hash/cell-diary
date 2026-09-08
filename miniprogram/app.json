@@ -18,6 +18,7 @@
     "pages/group-compare/group-compare",
     "pages/search/search",
     "pages/settings/settings",
+    "pages/image-sync/image-sync",
     "pages/privacy/privacy",
     "pages/feedback/feedback",
     "pages/growth/growth"
