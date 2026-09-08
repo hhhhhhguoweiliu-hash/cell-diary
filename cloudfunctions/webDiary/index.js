@@ -12,12 +12,19 @@ const SESSIONS='cell_diary_web_sessions'
 const ATTEMPTS='cell_diary_web_pair_attempts'
 const USAGE='cell_diary_storage_usage'
 const AI_ASSETS='cell_diary_ai_assets'
-const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE,AI_ASSETS]
+const AI_CHARGES='cell_diary_ai_charges'
+const AI_CONTRIBUTIONS='cell_diary_ai_contributions'
+const REQUIRED_COLLECTIONS=[CELLS,RECORDS,PAIRS,SESSIONS,ATTEMPTS,USAGE,AI_ASSETS,AI_CHARGES,AI_CONTRIBUTIONS]
 const SESSION_MS=30*24*60*60*1000
 const ATTEMPT_WINDOW_MS=10*60*1000
 const ATTEMPT_LIMIT=12
 const MAX_VISION_BYTES=5*1024*1024
-const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot','pushSnapshot','spaceStatus','setPreferences','prepareVisionImage','authorizeVisionImage','deleteVisionImage'])
+const MAX_AI_IMAGES=8
+const DEFAULT_AI_CREDITS=30
+const AI_TEXT_COST=1
+const AI_IMAGE_COST=2
+const TRAINING_REWARD_PER_IMAGE=2
+const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot','pushSnapshot','spaceStatus','setPreferences','prepareVisionImage','authorizeVisionImage','deleteVisionImage','consumeAiCredits','refundAiCredits','contributeImages','revokeContribution','contributionStatus'])
 let collectionsReady=false
 let collectionsReadyPromise=null
 
@@ -55,6 +62,8 @@ function safeRecordText(raw){
 }
 function usageDocId(owner){return legacyHash(owner)}
 function visionAssetDocId(owner,assetId){return `${legacyHash(owner).slice(0,12)}_${hash(assetId).slice(0,20)}`}
+function aiChargeDocId(owner,chargeId){return `${legacyHash(owner).slice(0,12)}_${hash(chargeId).slice(0,24)}`}
+function contributionDocId(owner,fileID){return `${legacyHash(owner).slice(0,12)}_${hash(fileID).slice(0,24)}`}
 
 function parseTextBody(value,isBase64){
   if(typeof value!=='string')return null
@@ -157,9 +166,12 @@ async function rawUsage(owner){
 function shapeUsage(row){
   const usedBytes=Math.max(0,Number(row&&row.usedBytes||0)),quotaBytes=Math.max(0,Number(row&&row.quotaBytes||0)),planExpiresAt=Number(row&&row.planExpiresAt||0)||null
   const planActive=quotaBytes>0&&(!planExpiresAt||planExpiresAt>now())
+  const aiCreditsBalance=Math.max(0,Number(row&&row.aiCreditsBalance!=null?row.aiCreditsBalance:DEFAULT_AI_CREDITS))
   return {
     usedBytes,quotaBytes,remainingBytes:Math.max(0,quotaBytes-usedBytes),plan:clean(row&&row.plan,80)||'free-text',planActive,planExpiresAt,
     textSyncConsent:!!Number(row&&row.textSyncConsentAt||0),imageSyncConsent:!!Number(row&&row.imageSyncConsentAt||0),aiVisionConsent:!!Number(row&&row.aiVisionConsentAt||0),
+    aiCreditsBalance,aiCreditsLifetimeEarned:Math.max(0,Number(row&&row.aiCreditsLifetimeEarned||0)),aiCreditsLifetimeSpent:Math.max(0,Number(row&&row.aiCreditsLifetimeSpent||0)),
+    aiCreditPolicy:{textCost:AI_TEXT_COST,imageCostPerImage:AI_IMAGE_COST,freeInitialCredits:DEFAULT_AI_CREDITS,trainingRewardPerImage:TRAINING_REWARD_PER_IMAGE},
     imageAutoUpload:false
   }
 }
@@ -196,11 +208,32 @@ async function addUsage(owner,delta){
   if(Object.keys(row).length){
     await db.collection(USAGE).doc(id).update({usedBytes:_.inc(value),updatedAt:db.serverDate()})
   }else{
-    await db.collection(USAGE).doc(id).set({ownerOpenId:owner,usedBytes:Math.max(0,value),quotaBytes:0,plan:'free-text',createdAt:db.serverDate(),updatedAt:db.serverDate()})
+    await db.collection(USAGE).doc(id).set({ownerOpenId:owner,usedBytes:Math.max(0,value),quotaBytes:0,plan:'free-text',aiCreditsBalance:DEFAULT_AI_CREDITS,createdAt:db.serverDate(),updatedAt:db.serverDate()})
   }
   const latest=await rawUsage(owner)
   if(Number(latest.usedBytes||0)<0)await db.collection(USAGE).doc(id).update({usedBytes:0,updatedAt:db.serverDate()})
   return loadUsage(owner)
+}
+
+async function consumeAiCredits(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,row=await rawUsage(owner)
+  const imageCount=Math.max(0,Math.min(MAX_AI_IMAGES,Math.floor(Number(body&&body.imageCount||0))))
+  const cost=AI_TEXT_COST+imageCount*AI_IMAGE_COST
+  const balance=Math.max(0,Number(row.aiCreditsBalance!=null?row.aiCreditsBalance:DEFAULT_AI_CREDITS))
+  if(balance<cost)throw new Error('AI_CREDIT_EXHAUSTED')
+  const chargeId=`chg_${now()}_${crypto.randomBytes(8).toString('hex')}`
+  const next=await patchUsage(owner,{aiCreditsBalance:balance-cost,aiCreditsLifetimeSpent:Math.max(0,Number(row.aiCreditsLifetimeSpent||0))+cost})
+  await db.collection(AI_CHARGES).doc(aiChargeDocId(owner,chargeId)).set({chargeId,ownerOpenId:owner,cost,imageCount,status:'charged',createdAt:db.serverDate(),clientCreatedAt:now()})
+  return {chargeId,cost,balance:next.aiCreditsBalance,policy:next.aiCreditPolicy}
+}
+async function refundAiCredits(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,chargeId=clean(body&&body.chargeId,160);if(!chargeId)throw new Error('AI_CHARGE_REQUIRED')
+  const id=aiChargeDocId(owner,chargeId);let row=null;try{row=firstDoc(await db.collection(AI_CHARGES).doc(id).get())}catch(e){}
+  if(!row||row.ownerOpenId!==owner||row.status!=='charged')return {refunded:false,usage:await loadUsage(owner)}
+  const cost=Math.max(0,Number(row.cost||0)),usageRow=await rawUsage(owner),balance=Math.max(0,Number(usageRow.aiCreditsBalance!=null?usageRow.aiCreditsBalance:DEFAULT_AI_CREDITS)),spent=Math.max(0,Number(usageRow.aiCreditsLifetimeSpent||0))
+  await db.collection(AI_CHARGES).doc(id).update({status:'refunded',refundedAt:db.serverDate()})
+  const usage=await patchUsage(owner,{aiCreditsBalance:balance+cost,aiCreditsLifetimeSpent:Math.max(0,spent-cost)})
+  return {refunded:true,usage}
 }
 
 async function resolveImageUrls(records){
@@ -287,6 +320,40 @@ async function deleteVisionImage(token,body){
   return {deleted:true,usage}
 }
 
+async function contributeImages(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId
+  if(body&&body.trainingConsent!==true)throw new Error('TRAINING_CONSENT_REQUIRED')
+  const fileIDs=[...new Set((Array.isArray(body&&body.fileIDs)?body.fileIDs:[]).map(item=>clean(item,1000)).filter(Boolean))].slice(0,20)
+  if(!fileIDs.length)throw new Error('TRAINING_IMAGE_REQUIRED')
+  let reward=0,accepted=0
+  for(const fileID of fileIDs){
+    if(!(await fileOwnedByUser(owner,fileID)))throw new Error('TRAINING_IMAGE_ACCESS_DENIED')
+    const id=contributionDocId(owner,fileID);let existing=null;try{existing=firstDoc(await db.collection(AI_CONTRIBUTIONS).doc(id).get())}catch(e){}
+    const alreadyRewarded=Math.max(0,Number(existing&&existing.rewardedCredits||0))
+    const itemReward=alreadyRewarded?0:TRAINING_REWARD_PER_IMAGE
+    const base=Object.assign({},existing||{});delete base._id;delete base._openid
+    await db.collection(AI_CONTRIBUTIONS).doc(id).set(Object.assign({},base,{ownerOpenId:owner,fileID,consentAt:Number(existing&&existing.consentAt||0)||now(),revokedAt:0,rewardedCredits:alreadyRewarded||itemReward,updatedAt:db.serverDate()}))
+    reward+=itemReward;accepted++
+  }
+  const row=await rawUsage(owner),balance=Math.max(0,Number(row.aiCreditsBalance!=null?row.aiCreditsBalance:DEFAULT_AI_CREDITS)),earned=Math.max(0,Number(row.aiCreditsLifetimeEarned||0))
+  const usage=reward?await patchUsage(owner,{aiCreditsBalance:balance+reward,aiCreditsLifetimeEarned:earned+reward}):await loadUsage(owner)
+  return {accepted,rewardedCredits:reward,usage}
+}
+async function revokeContribution(token,body){
+  const session=await requireSession(token),owner=session.ownerOpenId,fileIDs=[...new Set((Array.isArray(body&&body.fileIDs)?body.fileIDs:[]).map(item=>clean(item,1000)).filter(Boolean))].slice(0,50)
+  let revoked=0
+  for(const fileID of fileIDs){
+    const id=contributionDocId(owner,fileID);let row=null;try{row=firstDoc(await db.collection(AI_CONTRIBUTIONS).doc(id).get())}catch(e){}
+    if(!row||row.ownerOpenId!==owner)continue
+    await db.collection(AI_CONTRIBUTIONS).doc(id).update({revokedAt:now(),updatedAt:db.serverDate()});revoked++
+  }
+  return {revoked}
+}
+async function contributionStatus(token){
+  const session=await requireSession(token),owner=session.ownerOpenId,res=await db.collection(AI_CONTRIBUTIONS).where({ownerOpenId:owner}).limit(500).get()
+  return {items:(res.data||[]).map(row=>({fileID:row.fileID,consentAt:Number(row.consentAt||0),revokedAt:Number(row.revokedAt||0),rewardedCredits:Math.max(0,Number(row.rewardedCredits||0))}))}
+}
+
 exports.main=async(event,context)=>{
   try{
     await ensureCollections()
@@ -302,6 +369,11 @@ exports.main=async(event,context)=>{
     else if(action==='prepareVisionImage')result=await prepareVisionImage(token,body)
     else if(action==='authorizeVisionImage')result=await authorizeVisionImage(token,body)
     else if(action==='deleteVisionImage')result=await deleteVisionImage(token,body)
+    else if(action==='consumeAiCredits')result=await consumeAiCredits(token,body)
+    else if(action==='refundAiCredits')result=await refundAiCredits(token,body)
+    else if(action==='contributeImages')result=await contributeImages(token,body)
+    else if(action==='revokeContribution')result=await revokeContribution(token,body)
+    else if(action==='contributionStatus')result=await contributionStatus(token)
     else{
       const debug={event:shape(event),context:shape(context),parsed:shape(body)}
       console.warn('[webDiary] unknown action shape=',JSON.stringify(debug))
@@ -311,7 +383,7 @@ exports.main=async(event,context)=>{
   }catch(err){
     console.error('[webDiary]',err)
     const code=err&&err.message?err.message:'WEB_DIARY_FAILED'
-    const statusCode=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:(code.includes('CONSENT_REQUIRED')||code==='SPACE_PLAN_REQUIRED'||code==='CLOUD_STORAGE_QUOTA_EXCEEDED'?403:400))
+    const statusCode=code==='PAIR_RATE_LIMITED'?429:(code==='WEB_SESSION_REQUIRED'?401:(code.includes('CONSENT_REQUIRED')||code==='SPACE_PLAN_REQUIRED'||code==='CLOUD_STORAGE_QUOTA_EXCEEDED'||code==='AI_CREDIT_EXHAUSTED'?403:400))
     return httpJson(statusCode,{success:false,error:code})
   }
 }
