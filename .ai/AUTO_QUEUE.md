@@ -108,4 +108,4 @@
 - Remaining: configure local OfferID/AppKey/products after challenge; save WeChat push page; authorize and verify one real payment and duplicate-notification behavior.
 - Do not merge until the user's requested real-payment acceptance passes.
 #### TASK-VPAY-055 B64 follow-up
-- Code/tests/docs done; updated aiAccount deployed. Checkout attempted, blocked by LOCAL_OFFER_APPKEY_PRODUCTS_REQUIRED in Codex process. Await original-shell Checkout readback; do not mark complete or merge.
+- B64 code/tests/docs done and aiAccount deployed. User original-shell Checkout PASS; independent cloud validation and callback verification PASS. Configuration milestone DONE; real paid-order acceptance remains outstanding, do not merge.
