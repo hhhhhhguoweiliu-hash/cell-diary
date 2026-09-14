@@ -123,7 +123,7 @@ AppKey、session_key、AppSecret 都只存在服务端，绝不返回或写入�
 - `VIRTUAL_PAY_OFFER_ID=<微信虚拟支付 OfferID>`
 - `VIRTUAL_PAY_APP_KEY=<当前环境 AppKey>`
 - `VIRTUAL_PAY_ENV=0`（正式；沙箱填 1）
-- `VIRTUAL_PAY_PRODUCTS_JSON=<商品配置 JSON>`
+- `VIRTUAL_PAY_PRODUCTS_B64=<商品配置 JSON 的 UTF-8 Base64>`（由 Checkout 自动生成；不再写云端旧 JSON 字段）
 
 可选兜底：
 
@@ -136,7 +136,7 @@ AppKey、session_key、AppSecret 都只存在服务端，绝不返回或写入�
 
 ### 7.4 商品配置格式
 
-`VIRTUAL_PAY_PRODUCTS_JSON` 示例：
+本地 `CD_VPAY_PRODUCTS_JSON` 示例（Checkout 校验后转为云端 `VIRTUAL_PAY_PRODUCTS_B64`；`aiAccount` 优先解码 B64，仅在 B64 缺失时兼容旧 `VIRTUAL_PAY_PRODUCTS_JSON`）：
 
 ```json
 [
@@ -211,7 +211,7 @@ CloudBase 回调地址：
 
 1. 微信公众平台 → 虚拟支付：确认正式能力已开通；
 2. 获取正式 `OfferID / AppKey`；
-3. 在“道具管理”创建并发布与 `VIRTUAL_PAY_PRODUCTS_JSON` 完全相同的 productId 和价格；
+3. 在“道具管理”创建并发布与本地 `CD_VPAY_PRODUCTS_JSON` 完全相同的 productId 和价格；
 4. 消息推送配置 `/virtualPayNotify`，选择 JSON + 明文，并填写同一个 Token；
 5. 把 OfferID/AppKey/Token/Products JSON 写入 CloudBase 云函数环境变量；
 6. 部署 `aiAccount` 与 `virtualPayNotify`；

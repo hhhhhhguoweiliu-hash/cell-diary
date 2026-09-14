@@ -50,7 +50,15 @@ function shapeUsage(row){
 }
 function paymentConfig(){
   let raw=[]
-  try{raw=JSON.parse(process.env.VIRTUAL_PAY_PRODUCTS_JSON||'[]')}catch(e){}
+  try{
+    const encoded=process.env.VIRTUAL_PAY_PRODUCTS_B64
+    // A present but invalid B64 catalog fails closed; only absence uses legacy JSON.
+    if(encoded){
+      const bytes=Buffer.from(encoded,'base64')
+      if(bytes.toString('base64')!==encoded)throw new Error('INVALID_PRODUCTS_B64')
+      raw=JSON.parse(bytes.toString('utf8'))
+    }else raw=JSON.parse(process.env.VIRTUAL_PAY_PRODUCTS_JSON||'[]')
+  }catch(e){}
   const products=normalizeProducts(raw)
   const offerId=clean(process.env.VIRTUAL_PAY_OFFER_ID,80)
   const appKey=clean(process.env.VIRTUAL_PAY_APP_KEY,500)

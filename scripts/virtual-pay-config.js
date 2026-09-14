@@ -57,10 +57,11 @@ function privateDirectory() {
   } catch (error) { fs.rmdirSync(dir); throw error }
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
-async function mergeEnvironment(name, patch, adapter = { read: readEnvironment, write: writeEnvironment }) {
+async function mergeEnvironment(name, patch, adapter = { read: readEnvironment, write: writeEnvironment }, removeKeys = []) {
   // A failed read must never fall back to an empty map.
   const before = await adapter.read(name)
   const merged = { ...before, ...patch }
+  for (const key of removeKeys) delete merged[key]
   await adapter.write(name, merged)
   for (let attempt = 0; attempt < 6; attempt++) {
     const after = await adapter.read(name)
@@ -109,6 +110,17 @@ async function challenge(token, fetcher = fetch) {
   const rejected = await fetcher(url, { signal: AbortSignal.timeout(20000), redirect: 'error' })
   if (rejected.status !== 401) throw new Error('CALLBACK_INVALID_SIGNATURE_NOT_REJECTED')
 }
+function checkoutPatch(e) {
+  if (!e.CD_VPAY_OFFER_ID || !e.CD_VPAY_APP_KEY || !e.CD_VPAY_PRODUCTS_JSON) throw new Error('LOCAL_OFFER_APPKEY_PRODUCTS_REQUIRED')
+  if (e.CD_VPAY_ENV && !['0', '1'].includes(e.CD_VPAY_ENV)) throw new Error('PAY_ENV_INVALID')
+  const products = validateProducts(e.CD_VPAY_PRODUCTS_JSON)
+  const patch = { VIRTUAL_PAY_ENABLED: '1', VIRTUAL_PAY_OFFER_ID: e.CD_VPAY_OFFER_ID,
+    VIRTUAL_PAY_APP_KEY: e.CD_VPAY_APP_KEY,
+    VIRTUAL_PAY_PRODUCTS_B64: Buffer.from(JSON.stringify(products), 'utf8').toString('base64'),
+    VIRTUAL_PAY_ENV: e.CD_VPAY_ENV || '0' }
+  if (e.CD_WECHAT_APP_SECRET) patch.WECHAT_MINIPROGRAM_APP_SECRET = e.CD_WECHAT_APP_SECRET
+  return patch
+}
 async function main() {
   const mode = process.argv[2]
   if (mode === 'inspect') {
@@ -125,22 +137,16 @@ async function main() {
     await challenge(token)
     console.log('Callback token readback + challenge + invalid-signature rejection: PASS')
   } else if (mode === 'checkout') {
-    const e = process.env
-    if (!e.CD_VPAY_OFFER_ID || !e.CD_VPAY_APP_KEY || !e.CD_VPAY_PRODUCTS_JSON) throw new Error('LOCAL_OFFER_APPKEY_PRODUCTS_REQUIRED')
-    if (e.CD_VPAY_ENV && !['0', '1'].includes(e.CD_VPAY_ENV)) throw new Error('PAY_ENV_INVALID')
-    const products = validateProducts(e.CD_VPAY_PRODUCTS_JSON)
+    const patch = checkoutPatch(process.env)
     await challenge(token)
-    const patch = { VIRTUAL_PAY_ENABLED: '1', VIRTUAL_PAY_OFFER_ID: e.CD_VPAY_OFFER_ID,
-      VIRTUAL_PAY_APP_KEY: e.CD_VPAY_APP_KEY, VIRTUAL_PAY_PRODUCTS_JSON: JSON.stringify(products), VIRTUAL_PAY_ENV: e.CD_VPAY_ENV || '0' }
-    if (e.CD_WECHAT_APP_SECRET) patch.WECHAT_MINIPROGRAM_APP_SECRET = e.CD_WECHAT_APP_SECRET
-    await mergeEnvironment('aiAccount', patch)
+    await mergeEnvironment('aiAccount', patch, undefined, ['VIRTUAL_PAY_PRODUCTS_JSON'])
     console.log('Checkout configuration readback: PASS; real payment acceptance still required')
   } else if (mode === 'verify') {
     await challenge(token)
     console.log('Callback challenge + invalid-signature rejection: PASS')
   } else throw new Error('UNKNOWN_MODE')
 }
-module.exports = { parseCliJson, environment, mergeEnvironment, validateProducts, challenge }
+module.exports = { parseCliJson, environment, mergeEnvironment, validateProducts, challenge, checkoutPatch }
 if (require.main === module) main().catch(error => {
   // Deliberately omit external error messages, stacks, request URLs and response bodies.
   const safe = /^[A-Z_]+(?: \(raw output suppressed\))?$/.test(error.message) ? error.message : 'SETUP_FAILED (external error suppressed)'

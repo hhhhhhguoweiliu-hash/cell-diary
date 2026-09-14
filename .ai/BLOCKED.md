@@ -51,3 +51,6 @@
 - User needs to run the Checkout stage in the shell containing these variables, or set them locally first. Never send their values to chat; never commit them.
 - WeChat settings need the new locally protected token, JSON/plaintext, and xpay_goods_deliver_notify. The account owner must perform the real payment.
 - Continue code/tests autonomously; do not claim real fulfillment or merge based on challenge alone.
+#### BLOCK-VPAY-055 B64 retry
+- B64 transport/decoder fix deployed. Checkout retry cannot read OfferID/AppKey/products from another running shell. Actual error: LOCAL_OFFER_APPKEY_PRODUCTS_REQUIRED.
+- User action: run repaired setup-virtual-pay.ps1 -Stage Checkout in the original shell, report only readback PASS or error code. Never send local variable values. Real payment acceptance remains separate.

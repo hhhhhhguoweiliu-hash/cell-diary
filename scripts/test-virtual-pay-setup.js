@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const crypto = require('node:crypto')
-const { parseCliJson, environment, mergeEnvironment, validateProducts, challenge } = require('./virtual-pay-config')
+const { parseCliJson, environment, mergeEnvironment, validateProducts, challenge, checkoutPatch } = require('./virtual-pay-config')
 async function test() {
   assert.deepEqual(parseCliJson('CloudBase CLI 3.8.1\n{"data":{"FunctionName":"fn"}}'), { FunctionName: 'fn' })
   assert.throws(() => parseCliJson('invalid secret-value'), /CLI_JSON_UNAVAILABLE/)
@@ -29,6 +29,35 @@ async function test() {
   assert.throws(() => validateProducts(JSON.stringify(products).replace('AI_200', 'ai_200')), /INVALID/)
   assert.throws(() => validateProducts(JSON.stringify(products).replace('500', '200')), /GRANT_INVALID/)
   assert.throws(() => validateProducts(JSON.stringify([products[0], products[0], products[2]])), /SET_INVALID/)
+  products[2].label = '显微日记组合包：500 AI + 1GB/年'
+  const patch = checkoutPatch({ CD_VPAY_OFFER_ID: 'test-offer', CD_VPAY_APP_KEY: 'test-only-key', CD_VPAY_PRODUCTS_JSON: JSON.stringify(products) })
+  assert.equal(Object.hasOwn(patch, 'VIRTUAL_PAY_PRODUCTS_JSON'), false)
+  assert.deepEqual(JSON.parse(Buffer.from(patch.VIRTUAL_PAY_PRODUCTS_B64, 'base64').toString('utf8')), products)
+  remote = { KEEP_SECRET: 'test-only', VIRTUAL_PAY_PRODUCTS_JSON: 'legacy-json' }
+  await mergeEnvironment('fn', patch, {
+    read: async () => remote, write: async (_, env) => { remote = env },
+  }, ['VIRTUAL_PAY_PRODUCTS_JSON'])
+  assert.equal(Object.hasOwn(remote, 'VIRTUAL_PAY_PRODUCTS_JSON'), false)
+  assert.equal(remote.KEEP_SECRET, 'test-only')
+  assert.throws(() => checkoutPatch({ CD_VPAY_OFFER_ID: 'test', CD_VPAY_APP_KEY: 'test', CD_VPAY_PRODUCTS_JSON: 'invalid' }), /PRODUCTS_JSON_INVALID/)
+
+  const accountScope = { exports: {}, process: { env: { ...patch, VIRTUAL_PAY_PRODUCTS_JSON: 'invalid legacy' } }, Buffer,
+    require: name => name === 'wx-server-sdk' ? { init: () => {}, database: () => ({}) }
+      : name === 'node-fetch' ? () => {} : name === './virtual-pay-core' ? require('../cloudfunctions/aiAccount/virtual-pay-core') : require(name),
+    console }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cloudfunctions/aiAccount/index.js'), 'utf8'), accountScope)
+  const catalog = () => vm.runInNewContext('paymentConfig()', accountScope)
+  assert.equal(catalog().enabled, true)
+  assert.equal(catalog().products[2].label, products[2].label)
+  assert.equal(catalog().products[2].grant.aiPaidCredits, 500)
+  accountScope.process.env.VIRTUAL_PAY_PRODUCTS_JSON = JSON.stringify(products)
+  accountScope.process.env.VIRTUAL_PAY_PRODUCTS_B64 = 'invalid-base64!'
+  assert.equal(catalog().enabled, false, 'invalid B64 must not silently select legacy catalog')
+  accountScope.process.env.VIRTUAL_PAY_PRODUCTS_B64 = Buffer.from('invalid JSON', 'utf8').toString('base64')
+  assert.equal(catalog().products.length, 0)
+  delete accountScope.process.env.VIRTUAL_PAY_PRODUCTS_B64
+  assert.equal(catalog().products.length, 3, 'legacy JSON works when B64 is absent')
+  console.log('Checkout UTF-8 B64 roundtrip, legacy key removal, runtime precedence/fallback: PASS')
   let requests = 0
   await challenge('new-token', async url => {
     assert.equal(url.pathname, '/virtualPayNotify')
