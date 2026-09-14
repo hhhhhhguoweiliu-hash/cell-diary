@@ -5,3 +5,6 @@ node_modules/
 miniprogram_npm/
 .tools/
 project.private.config.json
+
+.tcb/
+cloudbaserc.virtual-pay.local.json

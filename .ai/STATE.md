@@ -157,3 +157,15 @@ TIFF 验收通过后再讨论网页与小程序统一账号、Cell/Record 同步
 - 不把网页 IndexedDB 宣传为云备份。
 - 不把同行判断当 Ground Truth。
 - 小程序源码根保持 `miniprogram/`。
+
+## 2026-09-14 — PR #55 Windows virtual-payment callback
+
+- Actual checkout: C:\00000\mnt\data\CELL-DIARY-V02; branch feat/virtual-pay-live-fulfillment. Base observed: 2dbf691; PR #55 OPEN, not merged. Older Web state above is not the current branch.
+- Installed CLI help confirmed 3.8.1 lacks --env/--env-mode. Source confirms --yes selects overwrite. Legacy local JSON had UTF-8 BOM; decoded JSON parses.
+- setup now uses fn detail --json -> complete environment merge -> owner-only temporary BOM-free JSON -> config update fn --config-file --yes -> full readback. Failed reads abort. Raw CLI output suppressed. CLI pinned to 3.8.1, deployment/login opt-in.
+- LIVE VERIFIED: a freshly generated token replaced the old exposed token; virtualPayNotify readback matched; public GET challenge returned exact echo; invalid signature returned HTTP 401. Token stored only under ignored .tools/virtual-pay/message-token.dpapi using Windows DPAPI. No payment/database mutation by challenge probes.
+- Before injection, both virtualPayNotify and aiAccount environment maps were empty. Current Codex process/user environment lacks CD_VPAY_OFFER_ID / APP_KEY / PRODUCTS_JSON / WECHAT_APP_SECRET. No AppKey guessed or recovered from screenshots. Checkout was NOT enabled.
+- Catalog validation requires exact AI_200, space_1gb_year, starter_bundle; bundle grants 500 credits + 1073741824 bytes / 365 days. Existing documentation price examples still require comparison with published WeChat prices.
+- Tests: setup merge/fail-closed/catalog checks; actual callback handler against isolated transaction adapter proves sequential replay does not double grant bundle; existing signing test, entitlement policy guard, mini release guard and PowerShell parser PASS. This does not prove live paid-order/concurrent callback acceptance.
+- Next: in user's existing PowerShell with local payment variables, run scripts/setup-virtual-pay.ps1 -Stage Checkout. Use -Stage Verify -CopyToken to paste token directly into WeChat JSON/plaintext message push. URL and instructions: docs/VIRTUAL_PAY_WINDOWS_SETUP.md.
+- Keep PR unmerged until real pending -> fulfilled -> expected entitlement once + one ledger entry acceptance. No real payment performed this turn.

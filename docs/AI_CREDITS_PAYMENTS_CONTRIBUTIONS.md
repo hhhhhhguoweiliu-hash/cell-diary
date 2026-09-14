@@ -141,7 +141,7 @@ AppKey、session_key、AppSecret 都只存在服务端，绝不返回或写入�
 ```json
 [
   {
-    "productId":"ai_200",
+    "productId":"AI_200",
     "label":"AI 200 credits",
     "description":"适合轻度问答和显微图片分析",
     "priceCents":390,
@@ -185,7 +185,7 @@ CloudBase 回调地址：
 
 - `cloudfunctions/virtualPayNotify/`：支付/退款消息回调；
 - `cloudbaserc.virtual-pay.json`：`aiAccount + virtualPayNotify + HTTP route` 部署配置；
-- `scripts/setup-virtual-pay.ps1`：部署、路由创建、环境变量注入（当本机提供 `CD_VPAY_*` 环境变量时）以及 GET challenge 验证。
+- `scripts/setup-virtual-pay.ps1`：分阶段配置回调、验证与支付；默认复用已部署函数，生成并保护新 Token。Windows / CLI 3.8.1 操作见 [VIRTUAL_PAY_WINDOWS_SETUP.md](VIRTUAL_PAY_WINDOWS_SETUP.md)。
 
 微信小程序后台消息推送建议配置为 **JSON + 明文模式**，Token 与 `VIRTUAL_PAY_MESSAGE_TOKEN` 相同，并开启道具发货推送。
 
@@ -199,7 +199,7 @@ CloudBase 回调地址：
 
 为降低早期定价风险，建议先只上 3 个道具：
 
-- `ai_200`：200 AI credits，¥3.90；
+- `AI_200`：200 AI credits，¥3.90；
 - `space_1gb_year`：1 GB / 1 年，¥9.90；
 - `starter_bundle`：500 AI credits + 1 GB / 1 年，¥14.90。
 

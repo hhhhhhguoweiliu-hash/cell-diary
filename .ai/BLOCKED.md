@@ -42,3 +42,12 @@
 ```
 
 规则：不要把普通技术困难轻易标记为“需要用户”。只有真正需要方向选择、外部账户、付款、凭证、生产权限、不可逆动作或物理设备验证时才进入这里。
+
+### BLOCK-VPAY-055 — Local payment values and real payment acceptance
+- Status: OPEN.
+- Scope: PR #55 / feat/virtual-pay-live-fulfillment.
+- Callback token injection and public challenge verified on 2026-09-14. Both functions previously had empty environment maps.
+- Codex cannot inherit variables set only in another already-running PowerShell. Current process and user environment have no CD_VPAY_OFFER_ID / CD_VPAY_APP_KEY / CD_VPAY_PRODUCTS_JSON.
+- User needs to run the Checkout stage in the shell containing these variables, or set them locally first. Never send their values to chat; never commit them.
+- WeChat settings need the new locally protected token, JSON/plaintext, and xpay_goods_deliver_notify. The account owner must perform the real payment.
+- Continue code/tests autonomously; do not claim real fulfillment or merge based on challenge alone.

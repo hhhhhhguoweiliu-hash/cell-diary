@@ -1,114 +1,69 @@
+[CmdletBinding()]
+param(
+  [ValidateSet('Callback','Checkout','Verify')][string]$Stage = 'Callback',
+  [switch]$Deploy,
+  [switch]$Login,
+  [switch]$RotateToken,
+  [switch]$CopyToken
+)
 $ErrorActionPreference = 'Stop'
-
 $Root = Split-Path -Parent $PSScriptRoot
 $EnvId = 'cloud1-d7gshvnkrf026e713'
-$GatewayDomain = 'cloud1-d7gshvnkrf026e713-1473379473.ap-shanghai.app.tcloudbase.com'
-$CallbackUrl = "https://$GatewayDomain/virtualPayNotify"
-$ConfigFile = Join-Path $Root 'cloudbaserc.virtual-pay.json'
-$ToolDir = Join-Path $Root '.tools\cloudbase-cli'
+$CallbackUrl = 'https://cloud1-d7gshvnkrf026e713-1473379473.ap-shanghai.app.tcloudbase.com/virtualPayNotify'
+$ToolDir = if ($env:CD_VPAY_CLI_ROOT) { $env:CD_VPAY_CLI_ROOT } else { Join-Path $Root '.tools\cloudbase-cli' }
 $Tcb = Join-Path $ToolDir 'node_modules\.bin\tcb.cmd'
+$ConfigFile = Join-Path $Root 'cloudbaserc.virtual-pay.json'
+$TokenDir = Join-Path $Root '.tools\virtual-pay'
+$TokenFile = Join-Path $TokenDir 'message-token.dpapi'
 
-function Require-File([string]$Path) {
-  if (-not (Test-Path $Path)) { throw "Required file not found: $Path" }
+if (-not (Test-Path -LiteralPath $Tcb)) {
+  & npm.cmd install --prefix $ToolDir '@cloudbase/cli@3.8.1' --no-save --no-audit --no-fund
+  if ($LASTEXITCODE -ne 0) { throw 'CloudBase CLI installation failed' }
 }
-
-function Sha1([string]$Text) {
-  $sha = [System.Security.Cryptography.SHA1]::Create()
-  try {
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
-    return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
-  } finally { $sha.Dispose() }
+if ($Login) {
+  & $Tcb login
+  if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
 }
-
-Write-Host 'Cell Diary virtual payment setup' -ForegroundColor Green
-Write-Host "Environment: $EnvId"
-Write-Host "Callback URL: $CallbackUrl"
-Require-File $ConfigFile
-Require-File (Join-Path $Root 'cloudfunctions\aiAccount\index.js')
-Require-File (Join-Path $Root 'cloudfunctions\aiAccount\virtual-pay-core.js')
-Require-File (Join-Path $Root 'cloudfunctions\virtualPayNotify\index.js')
-
-Write-Host '1/7 Install CloudBase CLI locally'
-New-Item -ItemType Directory -Force -Path $ToolDir | Out-Null
-& npm.cmd install --prefix $ToolDir '@cloudbase/cli@latest' --no-save --no-audit --no-fund
-if ($LASTEXITCODE -ne 0) { throw 'CloudBase CLI install failed' }
-if (-not (Test-Path $Tcb)) { throw "tcb executable not found: $Tcb" }
-
-Write-Host '2/7 Login to CloudBase'
-& $Tcb login
-if ($LASTEXITCODE -ne 0) { throw 'CloudBase login failed' }
-
-Write-Host '3/7 Deploy aiAccount and virtualPayNotify'
-& $Tcb fn deploy aiAccount -e $EnvId --config-file $ConfigFile --yes
-if ($LASTEXITCODE -ne 0) { throw 'aiAccount deploy failed' }
-& $Tcb fn deploy virtualPayNotify -e $EnvId --config-file $ConfigFile --yes
-if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify deploy failed' }
-
-Write-Host '4/7 Ensure public callback route exists'
-$routeOutput = @(& $Tcb routes list -e $EnvId --config-file $ConfigFile 2>&1)
-$routeText = $routeOutput -join "`n"
-$routeOutput | ForEach-Object { Write-Host $_ }
-if ($routeText -notmatch '/virtualPayNotify') {
-  Write-Host 'Route is missing; using declarative gateway deployment to avoid PowerShell JSON argument escaping.' -ForegroundColor Yellow
-  & $Tcb validate --config-file $ConfigFile
-  if ($LASTEXITCODE -ne 0) { throw 'virtual-pay CloudBase config validation failed' }
+if ($Deploy) {
+  foreach ($Name in @('aiAccount','virtualPayNotify')) {
+    & $Tcb fn deploy $Name -e $EnvId --config-file $ConfigFile --yes
+    if ($LASTEXITCODE -ne 0) { throw 'Cloud function deployment failed' }
+  }
   & $Tcb deploy --config-file $ConfigFile --yes
-  if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify declarative route deployment failed' }
-  $routeOutput = @(& $Tcb routes list -e $EnvId --config-file $ConfigFile 2>&1)
-  $routeText = $routeOutput -join "`n"
-  $routeOutput | ForEach-Object { Write-Host $_ }
-  if ($routeText -notmatch '/virtualPayNotify') { throw 'virtualPayNotify route still missing after declarative deployment' }
+  if ($LASTEXITCODE -ne 0) { throw 'Declarative gateway deployment failed' }
 }
 
-$OfferId = $env:CD_VPAY_OFFER_ID
-$AppKey = $env:CD_VPAY_APP_KEY
-$ProductsJson = $env:CD_VPAY_PRODUCTS_JSON
-$MessageToken = $env:CD_VPAY_MESSAGE_TOKEN
-$PayEnv = if ($env:CD_VPAY_ENV -eq '1') { '1' } else { '0' }
-$AppSecret = $env:CD_WECHAT_APP_SECRET
-
-Write-Host '5/7 Configure callback token first'
-if ($MessageToken) {
-  & $Tcb config update fn virtualPayNotify -e $EnvId --yes --env-mode merge --env "VIRTUAL_PAY_MESSAGE_TOKEN=$MessageToken"
-  if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify message token update failed' }
-  Write-Host 'virtualPayNotify message token configured.' -ForegroundColor Green
-} else {
-  Write-Host 'Skipped callback token: set CD_VPAY_MESSAGE_TOKEN, then rerun.' -ForegroundColor Yellow
+# First run ALWAYS replaces any old token from the shell or legacy JSON file.
+# Subsequent runs use the same DPAPI-protected token unless -RotateToken is given.
+if ($RotateToken -and $Stage -ne 'Callback') { throw 'Token rotation requires -Stage Callback' }
+if (-not (Test-Path -LiteralPath $TokenFile) -or $RotateToken) {
+  if ($Stage -ne 'Callback') { throw 'Run the Callback stage first' }
+  New-Item -ItemType Directory -Force -Path $TokenDir | Out-Null
+  $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  & icacls.exe $TokenDir /inheritance:r /grant:r "*$($Sid):(OI)(CI)F" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Cannot protect token directory' }
+  $Rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  try { $Bytes = New-Object byte[] 16; $Rng.GetBytes($Bytes) } finally { $Rng.Dispose() }
+  $FreshToken = -join ($Bytes | ForEach-Object { $_.ToString('x2') })
+  $SecureToken = ConvertTo-SecureString $FreshToken -AsPlainText -Force
+  $ProtectedToken = ConvertFrom-SecureString $SecureToken
+  [IO.File]::WriteAllText($TokenFile, $ProtectedToken, [Text.UTF8Encoding]::new($false))
+  $FreshToken = $null
+  Write-Host 'New callback token generated and protected locally. Previous token will be replaced.'
 }
+$SecureToken = ConvertTo-SecureString ([IO.File]::ReadAllText($TokenFile))
+$Pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecureToken)
+try { $env:CD_VPAY_MESSAGE_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Pointer) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Pointer) }
 
-Write-Host '6/7 Verify callback URL challenge'
-$CallbackVerified = $false
-if ($MessageToken) {
-  $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
-  $nonce = [Guid]::NewGuid().ToString('N').Substring(0, 16)
-  $parts = @($MessageToken, $timestamp, $nonce) | Sort-Object
-  $signature = Sha1 (($parts -join ''))
-  $echo = 'cell-diary-vpay-ok'
-  $url = "$CallbackUrl?signature=$signature&timestamp=$timestamp&nonce=$nonce&echostr=$echo"
-  $response = Invoke-WebRequest -UseBasicParsing -Uri $url -Method GET
-  if ($response.StatusCode -ne 200 -or $response.Content.Trim() -ne $echo) { throw "Callback verification failed: HTTP $($response.StatusCode) $($response.Content)" }
-  $CallbackVerified = $true
-  Write-Host 'Callback challenge verification passed.' -ForegroundColor Green
+& node.exe (Join-Path $PSScriptRoot 'virtual-pay-config.js') $Stage.ToLowerInvariant()
+if ($LASTEXITCODE -ne 0) { throw 'Virtual payment stage failed; secret-bearing output was suppressed.' }
+if ($CopyToken) {
+  Set-Clipboard -Value $env:CD_VPAY_MESSAGE_TOKEN
+  Write-Host 'Verified token copied to local clipboard. Paste only into WeChat message-push settings.'
 }
-
-Write-Host '7/7 Configure checkout only after callback verification'
-if ($OfferId -and $AppKey -and $ProductsJson -and $CallbackVerified) {
-  $args = @('config','update','fn','aiAccount','-e',$EnvId,'--yes','--env-mode','merge',
-    '--env','VIRTUAL_PAY_ENABLED=1',
-    '--env',"VIRTUAL_PAY_OFFER_ID=$OfferId",
-    '--env',"VIRTUAL_PAY_APP_KEY=$AppKey",
-    '--env',"VIRTUAL_PAY_ENV=$PayEnv",
-    '--env',"VIRTUAL_PAY_PRODUCTS_JSON=$ProductsJson")
-  if ($AppSecret) { $args += @('--env',"WECHAT_MINIPROGRAM_APP_SECRET=$AppSecret") }
-  & $Tcb @args
-  if ($LASTEXITCODE -ne 0) { throw 'aiAccount payment environment update failed' }
-  Write-Host 'Checkout enabled: order signing + verified callback are both configured.' -ForegroundColor Green
-} else {
-  & $Tcb config update fn aiAccount -e $EnvId --yes --env-mode merge --env 'VIRTUAL_PAY_ENABLED=0'
-  Write-Host 'Checkout remains disabled until OfferID/AppKey/products and callback verification are all present.' -ForegroundColor Yellow
-}
-
-Write-Host ''
-Write-Host 'Deployment finished.' -ForegroundColor Green
-Write-Host "WeChat message-push URL: $CallbackUrl"
-Write-Host 'Configure WeChat message push as JSON + plaintext mode, use the same CD_VPAY_MESSAGE_TOKEN, and enable xpay_goods_deliver_notify.'
+Write-Host "WeChat URL: $CallbackUrl"
+Write-Host 'Message format: JSON; encryption: plaintext; event: xpay_goods_deliver_notify'
+Write-Host 'Token is stored locally using Windows DPAPI; use -Stage Verify -CopyToken to copy without printing.'
+if ($Stage -eq 'Callback') { Write-Host 'Next: Checkout stage requires local CD_VPAY_OFFER_ID, CD_VPAY_APP_KEY and CD_VPAY_PRODUCTS_JSON.' }
+Write-Host 'PR remains unmerged. Real pending -> fulfilled -> exactly-once entitlement acceptance is still required.'
