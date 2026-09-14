@@ -49,21 +49,15 @@ $routeOutput = @(& $Tcb routes list -e $EnvId --config-file $ConfigFile 2>&1)
 $routeText = $routeOutput -join "`n"
 $routeOutput | ForEach-Object { Write-Host $_ }
 if ($routeText -notmatch '/virtualPayNotify') {
-  $routeData = @{
-    domain = $GatewayDomain
-    routes = @(@{
-      path = '/virtualPayNotify'
-      upstreamResourceType = 'SCF'
-      upstreamResourceName = 'virtualPayNotify'
-      enable = $true
-      enableAuth = $false
-      enableSafeDomain = $true
-      enablePathTransmission = $false
-      qpsPolicy = @{ qpsTotal = 100; qpsPerClient = @{ limitBy = 'ClientIP'; limitValue = 20 } }
-    })
-  } | ConvertTo-Json -Depth 8 -Compress
-  & $Tcb routes add -e $EnvId --data $routeData --yes
-  if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify route creation failed' }
+  Write-Host 'Route is missing; using declarative gateway deployment to avoid PowerShell JSON argument escaping.' -ForegroundColor Yellow
+  & $Tcb validate --config-file $ConfigFile
+  if ($LASTEXITCODE -ne 0) { throw 'virtual-pay CloudBase config validation failed' }
+  & $Tcb deploy --config-file $ConfigFile --yes
+  if ($LASTEXITCODE -ne 0) { throw 'virtualPayNotify declarative route deployment failed' }
+  $routeOutput = @(& $Tcb routes list -e $EnvId --config-file $ConfigFile 2>&1)
+  $routeText = $routeOutput -join "`n"
+  $routeOutput | ForEach-Object { Write-Host $_ }
+  if ($routeText -notmatch '/virtualPayNotify') { throw 'virtualPayNotify route still missing after declarative deployment' }
 }
 
 $OfferId = $env:CD_VPAY_OFFER_ID
