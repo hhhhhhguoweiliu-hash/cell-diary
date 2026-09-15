@@ -52,7 +52,6 @@ function paymentConfig(){
   let raw=[]
   try{
     const encoded=process.env.VIRTUAL_PAY_PRODUCTS_B64
-    // A present but invalid B64 catalog fails closed; only absence uses legacy JSON.
     if(encoded){
       const bytes=Buffer.from(encoded,'base64')
       if(bytes.toString('base64')!==encoded)throw new Error('INVALID_PRODUCTS_B64')
@@ -118,7 +117,7 @@ async function createOrder(owner,event,wxContext){
     ownerOpenId:owner,outTradeNo,productId:product.productId,label:product.label,priceCents:product.priceCents,priceText:product.priceText,kind:product.kind,grant:product.grant,
     env:config.env,currencyType:config.currencyType,offerId:config.offerId,status:'pending',clientCreatedAt:now(),createdAt:db.serverDate(),updatedAt:db.serverDate()
   }
-  await db.collection(ORDERS).doc(docId).set(order)
+  await db.collection(ORDERS).doc(docId).set({data:order})
   return signed
 }
 async function getOrderStatus(owner,event){
