@@ -1,5 +1,7 @@
 const assert = require('assert')
 const crypto = require('crypto')
+const fs = require('fs')
+const path = require('path')
 const {
   buildSignedVirtualPayment,
   normalizeProducts,
@@ -52,4 +54,12 @@ assert.strictEqual(verifyMessageSignature(token, timestamp, nonce, signature), t
 assert.strictEqual(verifyMessageSignature(token, timestamp, nonce, 'bad'), false)
 assert.strictEqual(stableJson({ z: 1, a: 2 }), '{"a":2,"z":1}')
 
-console.log('Virtual payment signing, catalog validation, and callback signature guards: PASS')
+const root = path.resolve(__dirname, '..')
+const aiAccountSource = fs.readFileSync(path.join(root, 'cloudfunctions/aiAccount/index.js'), 'utf8')
+const quotaSource = fs.readFileSync(path.join(root, 'miniprogram/pages/quota/quota.js'), 'utf8')
+assert.ok(aiAccountSource.includes("doc(docId).set({data:order})"), 'wx-server-sdk order writes must wrap data in {data: ...}')
+assert.ok(!aiAccountSource.includes("doc(docId).set(order)"), 'raw order object must not be passed directly to wx-server-sdk set()')
+assert.ok(quotaSource.includes('paymentFailureCopy(stage)'), 'payment failures must be mapped to safe user-facing copy')
+assert.ok(!quotaSource.includes("content:text,showCancel:false"), 'raw cloud-function stack traces must not be rendered to users')
+
+console.log('Virtual payment signing, catalog validation, database contract, safe UI, and callback signature guards: PASS')
