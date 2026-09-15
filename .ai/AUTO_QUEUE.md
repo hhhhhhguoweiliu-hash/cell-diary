@@ -109,3 +109,5 @@
 - Do not merge until the user's requested real-payment acceptance passes.
 #### TASK-VPAY-055 B64 follow-up
 - B64 code/tests/docs done and aiAccount deployed. User original-shell Checkout PASS; independent cloud validation and callback verification PASS. Configuration milestone DONE; real paid-order acceptance remains outstanding, do not merge.
+#### TASK-VPAY-055 session repair (2026-09-15)
+- Code/tests and aiAccount deployment done; callback unchanged and verified. BLOCKED for real purchase by externally invalid AppSecret (WeChat 40125), until user supplies valid credential locally via Session stage. Then real-device payment acceptance; no merge before acceptance.

@@ -66,9 +66,12 @@ Page({
     this.setData({paying:true})
     let stage='create-order'
     try{
-      const login=await new Promise((resolve,reject)=>wx.login({success:resolve,fail:reject}))
+      const info=wx.getAccountInfoSync()
+      const loginAppId=info&&info.miniProgram&&info.miniProgram.appId
+      if(!loginAppId)throw new Error('PAYMENT_APP_ID_REQUIRED')
+      const login=await new Promise((resolve,reject)=>wx.login({timeout:10000,success:resolve,fail:reject}))
       if(!login||!login.code)throw new Error('PAYMENT_LOGIN_FAILED')
-      const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'createOrder',productId,loginCode:login.code}})
+      const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'createOrder',productId,loginCode:login.code,loginAppId}})
       const order=res&&res.result&&res.result.success?res.result.result:null
       if(!order)throw new Error((res&&res.result&&res.result.error)||'PAYMENT_ORDER_FAILED')
       const payOptions={mode:order.mode,paySig:order.paySig,signData:order.signData,signature:order.signature}
@@ -90,8 +93,9 @@ Page({
     }catch(error){
       wx.hideLoading()
       const text=String(error&&error.errMsg||error&&error.message||error)
-      console.warn('[quota] virtual payment failed',stage,text)
-      if(!/cancel/i.test(text))wx.showModal({title:'支付未完成',content:paymentFailureCopy(stage),showCancel:false})
+      const safeCode=/^PAYMENT_[A-Z_]+$/.test(text)?text:'PAYMENT_REQUEST_FAILED'
+      console.warn('[quota] virtual payment failed',{stage,errorCode:safeCode,errorLength:text.length})
+      if(!/cancel/i.test(text))wx.showModal({title:'支付未完成',content:/^PAYMENT_APP_(SECRET|ID)_/.test(safeCode)?'支付服务配置异常，请联系开发者修复后再试。本次未产生扣款。':paymentFailureCopy(stage),showCancel:false})
     }finally{this.setData({paying:false})}
   }
 })

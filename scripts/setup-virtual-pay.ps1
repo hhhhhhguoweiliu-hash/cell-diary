@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Callback','Checkout','Verify')][string]$Stage = 'Callback',
+  [ValidateSet('Callback','Checkout','Verify','Session')][string]$Stage = 'Callback',
   [switch]$Deploy,
   [switch]$Login,
   [switch]$RotateToken,
-  [switch]$CopyToken
+  [switch]$CopyToken,
+  [switch]$ReadAppSecret
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -31,6 +32,18 @@ if ($Deploy) {
   }
   & $Tcb deploy --config-file $ConfigFile --yes
   if ($LASTEXITCODE -ne 0) { throw 'Declarative gateway deployment failed' }
+}
+
+if ($Stage -eq 'Session') {
+  if ($ReadAppSecret -or -not $env:CD_WECHAT_APP_SECRET) {
+    $SecretInput = Read-Host 'Enter this mini-program AppSecret locally (hidden input, not payment AppKey)' -AsSecureString
+    $SecretPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecretInput)
+    try { $env:CD_WECHAT_APP_SECRET = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($SecretPointer) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($SecretPointer) }
+  }
+  & node.exe (Join-Path $PSScriptRoot 'virtual-pay-config.js') session
+  if ($LASTEXITCODE -ne 0) { throw 'Session configuration failed; values suppressed.' }
+  return
 }
 
 # First run ALWAYS replaces any old token from the shell or legacy JSON file.

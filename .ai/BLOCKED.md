@@ -54,3 +54,7 @@
 #### BLOCK-VPAY-055 B64 retry
 - RESOLVED for Checkout configuration: user ran repaired Checkout in original shell and reported PASS; independent cloud readback confirms B64 catalog, legacy JSON removal, enablement prerequisites and Active function.
 - Remaining: actual WeChat paid order pending -> fulfilled, expected entitlement once, single ledger entry. Configuration success does not fulfill that acceptance; keep PR unmerged.
+#### BLOCK-VPAY-055 invalid AppSecret (2026-09-15)
+- Current cloud secret fails independent official WeChat credential validation with 40125. AppID/project and cloud environment match. Secret must be corrected for that mini-program; no code change can generate a valid secret.
+- Local action: scripts/setup-virtual-pay.ps1 -Stage Session -ReadAppSecret. Hidden input, validate before write, no callback/product changes. Reply with PASS/error code only.
+- aiAccount repair deployed; new quota frontend must be recompiled. Real payment and exactly-once acceptance remain pending; PR #55 unmerged.

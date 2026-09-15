@@ -78,3 +78,34 @@ Keep PR #55 open and unmerged until a real WeChat payment shows `pending -> fulf
 Primary documentation (runtime help/source takes precedence for 3.8.1):
 - https://docs.cloudbase.net/cli-v1/config/manage
 - https://docs.cloudbase.net/cli-v1/functions/configs
+
+## 2026-09-15: CODE2SESSION_40125
+
+A live, independent call to the official WeChat `cgi-bin/stable_token` endpoint with the current cloud AppID/AppSecret returned 40125, without using a wx.login code. The configured AppID matched project.config.json; the cloud namespace matched the mini-program's cloud.init environment. The secret had no outer whitespace and was not equal to the virtual-payment AppKey. Thus the observed failure is invalid AppSecret credentials for this app, not evidence of an empty/reused login code. Cloud context APPID/OPENID will also be checked on every new real order; no cross-app binding is silently accepted.
+
+Changes:
+- Each purchase acquires a fresh wx.login code and sends loginAppId from wx.getAccountInfoSync together with the code. The paying guard rejects concurrent taps; no cached code or automatic replay.
+- aiAccount uses one REST jscode2session exchange. It never attempts cloud.openapi.auth.code2Session and then reuses the same code through REST.
+- Trusted cloud APPID is required and compared with configured AppID and any client app ID. A session response must include both session_key and the same OPENID as the cloud caller.
+- 40125, invalid/used code, identity mismatch and network errors become fixed error codes. Raw errors/URLs/response bodies are not logged. Diagnostic logs contain code length/hash, AppID hash, secret length and numeric WeChat error only; never secret/session_key/plain login code.
+- Order writes remain wx-server-sdk `{data: order}` with status pending. virtualPayNotify and its transaction/ledger logic are unchanged; only the callback can fulfill an order.
+
+### Update the actual credential locally
+
+The value needed is the current AppSecret for this mini-program's AppID, not VIRTUAL_PAY_APP_KEY, OfferID, a public-account secret or a CloudBase API key. Code changes cannot repair an invalid/revoked secret. Do not send it to chat.
+
+```powershell
+C:\00000\mnt\data\CELL-DIARY-V02\scripts\setup-virtual-pay.ps1 -Stage Session -ReadAppSecret
+```
+
+This asks for hidden local input and passes it only through the local process environment. It verifies the AppID/secret through the official stable-token API with force_refresh=false, discards the returned token, and only then merges AppID/AppSecret into aiAccount and reads the entire map back. It does not change callback token or product values. Required success: `WeChat AppSecret validity + session configuration readback: PASS`. Existing CD_WECHAT_APP_SECRET can instead be consumed without -ReadAppSecret.
+
+### Real-device test
+
+1. Confirm the Session command above passes. No callback URL/Token or product setup needs to be changed.
+2. Recompile the current branch in WeChat developer tools, then open a fresh device preview so the quota page changes are included. aiAccount must be deployed separately (done by Codex for this repair).
+3. Open the quota page and select a published product. The first successful server milestone is a signed pending order and the WeChat payment panel. If login fails, check only the fixed error code and hashed diagnostics; do not export raw logs/credentials.
+4. Complete one payment yourself, refresh the quota page, and verify pending -> fulfilled, the correct grant and exactly one paid ledger entry. Refreshing/repeated callback must not increase the grant twice. Do not repay an already charged order to test retries.
+5. Keep PR #55 unmerged until this real-payment acceptance passes. Mock session and sequential callback replay tests do not substitute for it.
+
+Regression commands: `node scripts/test-payment-session.js`, `node scripts/test-virtual-pay.js`, `node scripts/test-virtual-pay-setup.js`, `node scripts/test-sync-entitlement-policy.js`.

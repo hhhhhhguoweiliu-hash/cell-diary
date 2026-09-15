@@ -28,6 +28,7 @@ on:
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
+      - "scripts/test-payment-session.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -63,6 +64,7 @@ on:
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
+      - "scripts/test-payment-session.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -120,6 +122,9 @@ jobs:
 
       - name: Test Windows payment configuration and callback replay
         run: node scripts/test-virtual-pay-setup.js
+
+      - name: Test payment login and session exchange
+        run: node scripts/test-payment-session.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash

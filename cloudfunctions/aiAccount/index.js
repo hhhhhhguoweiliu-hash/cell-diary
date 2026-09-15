@@ -67,34 +67,38 @@ function paymentConfig(){
   return {enabled,products,offerId,appKey,env,currencyType}
 }
 function publicProducts(products){return products.map(item=>({productId:item.productId,label:item.label,description:item.description,priceText:item.priceText,kind:item.kind,benefitText:item.benefitText}))}
-async function sessionFromCloudOpenApi(loginCode){
-  if(!cloud.openapi||!cloud.openapi.auth||typeof cloud.openapi.auth.code2Session!=='function')return null
+const SESSION_ERRORS={
+  40125:'PAYMENT_APP_SECRET_INVALID',40013:'PAYMENT_APP_ID_INVALID',
+  40029:'PAYMENT_LOGIN_CODE_INVALID',40163:'PAYMENT_LOGIN_CODE_USED',45011:'PAYMENT_LOGIN_RATE_LIMITED'
+}
+async function resolveSessionKey(loginCode,wxContext,owner,loginAppId){
+  if(typeof loginCode!=='string'||!loginCode.trim()||loginCode.length>200)throw new Error('PAYMENT_LOGIN_CODE_REQUIRED')
+  const appid=clean(wxContext&&wxContext.APPID,200)
+  const configuredAppid=clean(process.env.WECHAT_MINIPROGRAM_APP_ID,200)
+  if(!appid)throw new Error('PAYMENT_APP_ID_REQUIRED')
+  if((configuredAppid&&configuredAppid!==appid)||(loginAppId&&loginAppId!==appid))throw new Error('PAYMENT_APP_ID_MISMATCH')
+  const secret=String(process.env.WECHAT_MINIPROGRAM_APP_SECRET||'').trim()
+  if(!secret)throw new Error('PAYMENT_APP_SECRET_REQUIRED')
+  // Exactly one exchange. Never try a second provider with an already consumed code.
+  const diagnostic={codeLength:loginCode.length,codeHash:hash(loginCode).slice(0,12),appidHash:hash(appid).slice(0,12),secretLength:secret.length}
+  console.info('[aiAccount] session exchange',diagnostic)
+  const url='https://api.weixin.qq.com/sns/jscode2session?appid='+encodeURIComponent(appid)+'&secret='+encodeURIComponent(secret)+'&js_code='+encodeURIComponent(loginCode)+'&grant_type=authorization_code'
+  let response,body
   try{
-    const res=await cloud.openapi.auth.code2Session({jsCode:loginCode})
-    const sessionKey=clean(res&&(res.sessionKey||res.session_key),500),openid=clean(res&&(res.openid||res.openId),200)
-    if(sessionKey)return {sessionKey,openid,source:'cloud-openapi'}
-  }catch(err){console.warn('[aiAccount] cloud.openapi.auth.code2Session failed',err&&err.errMsg||err&&err.message||err)}
-  return null
-}
-async function sessionFromRest(loginCode,appid){
-  const secret=clean(process.env.WECHAT_MINIPROGRAM_APP_SECRET,500)
-  if(!secret||!appid)return null
-  const url=`https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(appid)}&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(loginCode)}&grant_type=authorization_code`
-  const response=await fetch(url,{method:'GET'})
-  if(!response.ok)throw new Error(`CODE2SESSION_HTTP_${response.status}`)
-  const body=await response.json()
-  if(body&&body.errcode)throw new Error(`CODE2SESSION_${body.errcode}`)
+    response=await fetch(url,{method:'GET',timeout:7000,redirect:'error'})
+    if(!response.ok)throw new Error('HTTP')
+    body=await response.json()
+  }catch(_){throw new Error('PAYMENT_SESSION_NETWORK_ERROR')}
+  if(body&&body.errcode){
+    const code=Number(body.errcode)
+    console.warn('[aiAccount] session rejected',{...diagnostic,wechatCode:Number.isFinite(code)?code:0})
+    throw new Error(SESSION_ERRORS[code]||'PAYMENT_SESSION_EXCHANGE_FAILED')
+  }
   const sessionKey=clean(body&&body.session_key,500),openid=clean(body&&body.openid,200)
-  return sessionKey?{sessionKey,openid,source:'wechat-rest'}:null
-}
-async function resolveSessionKey(loginCode,wxContext,owner){
-  loginCode=clean(loginCode,200);if(!loginCode)throw new Error('PAYMENT_LOGIN_CODE_REQUIRED')
-  const appid=clean(wxContext&&wxContext.APPID,200)||clean(process.env.WECHAT_MINIPROGRAM_APP_ID,200)
-  let resolved=await sessionFromCloudOpenApi(loginCode)
-  if(!resolved)resolved=await sessionFromRest(loginCode,appid)
-  if(!resolved||!resolved.sessionKey)throw new Error('PAYMENT_SESSION_KEY_UNAVAILABLE')
-  if(resolved.openid&&resolved.openid!==owner)throw new Error('PAYMENT_IDENTITY_MISMATCH')
-  return resolved.sessionKey
+  if(!sessionKey||!openid)throw new Error('PAYMENT_SESSION_RESPONSE_INVALID')
+  if(openid!==owner)throw new Error('PAYMENT_IDENTITY_MISMATCH')
+  console.info('[aiAccount] session accepted',{codeHash:diagnostic.codeHash,sessionLength:sessionKey.length,ownerHash:hash(owner).slice(0,12)})
+  return sessionKey
 }
 function orderDocId(outTradeNo){return hash(`pay|${outTradeNo}`)}
 function orderView(row){
@@ -105,7 +109,7 @@ async function createOrder(owner,event,wxContext){
   await ensureCollections()
   const config=paymentConfig();if(!config.enabled)throw new Error('PAYMENT_NOT_CONFIGURED')
   const productId=clean(event&&event.productId,64),product=config.products.find(item=>item.productId===productId);if(!product)throw new Error('PAYMENT_PRODUCT_INVALID')
-  const sessionKey=await resolveSessionKey(event&&event.loginCode,wxContext,owner)
+  const sessionKey=await resolveSessionKey(event&&event.loginCode,wxContext,owner,event&&event.loginAppId)
   let outTradeNo=createOutTradeNo('cd')
   let docId=orderDocId(outTradeNo)
   for(let i=0;i<3;i++){
@@ -142,7 +146,15 @@ exports.main=async(event)=>{
     const usage=shapeUsage(await rawUsage(owner)),config=paymentConfig()
     return {success:true,result:{usage,virtualPaymentConfigured:config.enabled,products:publicProducts(config.products),paymentEnv:config.env,recentOrders:await recentOrders(owner)}}
   }
-  if(action==='createOrder')return {success:true,result:await createOrder(owner,event,wxContext)}
+  if(action==='createOrder'){
+    try{return {success:true,result:await createOrder(owner,event,wxContext)}}
+    catch(error){
+      const known=new Set([...Object.values(SESSION_ERRORS),'PAYMENT_LOGIN_CODE_REQUIRED','PAYMENT_APP_ID_REQUIRED','PAYMENT_APP_ID_MISMATCH','PAYMENT_APP_SECRET_REQUIRED','PAYMENT_SESSION_NETWORK_ERROR','PAYMENT_SESSION_EXCHANGE_FAILED','PAYMENT_SESSION_RESPONSE_INVALID','PAYMENT_IDENTITY_MISMATCH','PAYMENT_NOT_CONFIGURED','PAYMENT_PRODUCT_INVALID'])
+      const code=known.has(error&&error.message)?error.message:'PAYMENT_ORDER_FAILED'
+      console.warn('[aiAccount] create order rejected',{errorCode:code})
+      return {success:false,error:code}
+    }
+  }
   if(action==='orderStatus')return {success:true,result:await getOrderStatus(owner,event)}
   throw new Error('UNKNOWN_ACTION')
 }

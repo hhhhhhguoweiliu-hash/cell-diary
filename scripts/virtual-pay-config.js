@@ -121,8 +121,32 @@ function checkoutPatch(e) {
   if (e.CD_WECHAT_APP_SECRET) patch.WECHAT_MINIPROGRAM_APP_SECRET = e.CD_WECHAT_APP_SECRET
   return patch
 }
+async function verifyAppCredentials(appid, secret, fetcher = fetch) {
+  if (!appid || !secret || secret !== secret.trim()) throw new Error('LOCAL_APP_CREDENTIALS_REQUIRED')
+  let body
+  try {
+    const response = await fetcher('https://api.weixin.qq.com/cgi-bin/stable_token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error',
+      body: JSON.stringify({ grant_type: 'client_credential', appid, secret, force_refresh: false }),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!response.ok) throw new Error('HTTP')
+    body = await response.json()
+  } catch (_) { throw new Error('APP_CREDENTIAL_PROBE_FAILED') }
+  if (Number(body.errcode) === 40125) throw new Error('PAYMENT_APP_SECRET_INVALID')
+  if (!body.access_token || body.errcode) throw new Error('APP_CREDENTIAL_PROBE_REJECTED')
+  // Discard the token without printing or saving it; no forced token refresh.
+}
 async function main() {
   const mode = process.argv[2]
+  if (mode === 'session') {
+    const appid = JSON.parse(fs.readFileSync(path.join(ROOT, 'project.config.json'), 'utf8')).appid
+    const secret = process.env.CD_WECHAT_APP_SECRET
+    await verifyAppCredentials(appid, secret)
+    await mergeEnvironment('aiAccount', { WECHAT_MINIPROGRAM_APP_ID: appid, WECHAT_MINIPROGRAM_APP_SECRET: secret })
+    console.log('WeChat AppSecret validity + session configuration readback: PASS')
+    return
+  }
   if (mode === 'inspect') {
     for (const name of ['virtualPayNotify', 'aiAccount']) {
       const env = readEnvironment(name)
@@ -138,6 +162,11 @@ async function main() {
     console.log('Callback token readback + challenge + invalid-signature rejection: PASS')
   } else if (mode === 'checkout') {
     const patch = checkoutPatch(process.env)
+    if (patch.WECHAT_MINIPROGRAM_APP_SECRET) {
+      const appid = JSON.parse(fs.readFileSync(path.join(ROOT, 'project.config.json'), 'utf8')).appid
+      await verifyAppCredentials(appid, patch.WECHAT_MINIPROGRAM_APP_SECRET)
+      patch.WECHAT_MINIPROGRAM_APP_ID = appid
+    }
     await challenge(token)
     await mergeEnvironment('aiAccount', patch, undefined, ['VIRTUAL_PAY_PRODUCTS_JSON'])
     console.log('Checkout configuration readback: PASS; real payment acceptance still required')
@@ -146,7 +175,7 @@ async function main() {
     console.log('Callback challenge + invalid-signature rejection: PASS')
   } else throw new Error('UNKNOWN_MODE')
 }
-module.exports = { parseCliJson, environment, mergeEnvironment, validateProducts, challenge, checkoutPatch }
+module.exports = { parseCliJson, environment, mergeEnvironment, validateProducts, challenge, checkoutPatch, verifyAppCredentials }
 if (require.main === module) main().catch(error => {
   // Deliberately omit external error messages, stacks, request URLs and response bodies.
   const safe = /^[A-Z_]+(?: \(raw output suppressed\))?$/.test(error.message) ? error.message : 'SETUP_FAILED (external error suppressed)'
