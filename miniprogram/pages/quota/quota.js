@@ -23,6 +23,11 @@ function orderStateLabel(order){
   return `${order.label||order.productId} · 等待支付/到账确认`
 }
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+function paymentFailureCopy(stage){
+  if(stage==='create-order')return '支付服务暂时无法创建订单，请稍后重试。本次未产生扣款。'
+  if(stage==='request-payment')return '支付未完成，请先确认微信支付结果。若已经扣款，请勿重复支付，可稍后下拉刷新查看到账状态。'
+  return '支付结果暂未确认，请勿重复支付。请稍后下拉刷新额度。'
+}
 
 Page({
   data:{loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
@@ -59,6 +64,7 @@ Page({
     const productId=event.currentTarget.dataset.product
     if(!productId)return
     this.setData({paying:true})
+    let stage='create-order'
     try{
       const login=await new Promise((resolve,reject)=>wx.login({success:resolve,fail:reject}))
       if(!login||!login.code)throw new Error('PAYMENT_LOGIN_FAILED')
@@ -68,7 +74,9 @@ Page({
       const payOptions={mode:order.mode,paySig:order.paySig,signData:order.signData,signature:order.signature}
       if(order.offerId)payOptions.offerId=order.offerId
       if(order.env!=null)payOptions.env=order.env
+      stage='request-payment'
       await new Promise((resolve,reject)=>wx.requestVirtualPayment(Object.assign({},payOptions,{success:resolve,fail:reject})))
+      stage='confirm'
       wx.showLoading({title:'确认到账中',mask:true})
       const settled=await this.waitForFulfillment(order.outTradeNo||order.orderid)
       wx.hideLoading()
@@ -82,7 +90,8 @@ Page({
     }catch(error){
       wx.hideLoading()
       const text=String(error&&error.errMsg||error&&error.message||error)
-      if(!/cancel/i.test(text))wx.showModal({title:'支付未完成',content:text,showCancel:false})
+      console.warn('[quota] virtual payment failed',stage,text)
+      if(!/cancel/i.test(text))wx.showModal({title:'支付未完成',content:paymentFailureCopy(stage),showCancel:false})
     }finally{this.setData({paying:false})}
   }
 })
