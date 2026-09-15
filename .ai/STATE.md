@@ -183,3 +183,8 @@ TIFF 验收通过后再讨论网页与小程序统一账号、Cell/Record 同步
 - aiAccount deployment PASS; existing callback challenge and invalid-signature rejection PASS. virtualPayNotify code and exactly-once logic unchanged.
 - Tests PASS: session success/errors, one provider/request, identity mismatch/missing identity, no raw secret/code/session in logs, pending order write, fresh front-end login, concurrent tap guard, no payment after failed login, existing signing/B64/callback replay/policy tests and mini release guard. PowerShell syntax PASS.
 - Remaining: valid AppSecret verification and one real device payment pending -> fulfilled -> exactly one grant/ledger. New quota page requires recompile/device preview. PR stays unmerged.
+### 2026-09-15 — payment credit enforcement audit
+- User reported a real payment succeeded. Read-only cloud audit confirmed fulfilled order, one matching fulfillment ledger entry, and real paid wallet credit. Private balances/order identifiers remain in local audit report, not Git.
+- Enforcement NOT accepted: deployed webDiary code lacks reserveAiCredits/AI_CREDIT_EXHAUSTED; deployed analyzeMicroscope reaches model without a wallet read (reproduced with isolated synthetic model/file mocks); mini text AI calls CloudBase model directly without wallet service.
+- Local webDiary has reserveCost/reservedCost identifier mismatch: zero wallet blocks as intended, positive-wallet reservation throws ReferenceError and rolls back. Reproduced with isolated transactions. Do not blindly deploy current webDiary as a fix.
+- Audit only: no real AI call, no live balance mutation, no business deployment. Next implementation must unify server-side billing and verify exhaustion/concurrency/refund/settlement on isolated data. PR #55 remains unmerged.
