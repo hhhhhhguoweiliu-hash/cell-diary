@@ -114,6 +114,9 @@ jobs:
       - name: Test Failure Diary outcome semantics
         run: node scripts/test-failure-diary.js
 
+      - name: Test transactional AI billing and model gates
+        run: node scripts/test-ai-billing.js
+
       - name: Guard sync, AI credits and virtual-payment policy
         run: node scripts/test-sync-entitlement-policy.js
 

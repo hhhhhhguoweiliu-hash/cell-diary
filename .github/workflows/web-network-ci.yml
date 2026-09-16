@@ -44,6 +44,9 @@ jobs:
       - name: Validate shared domain contract
         run: node scripts/validate-contracts.mjs
 
+      - name: Test transactional AI billing and model gates
+        run: node scripts/test-ai-billing.js
+
       - name: Guard sync consent, multi-image AI, credits and payment policy
         run: node scripts/test-sync-entitlement-policy.js
 

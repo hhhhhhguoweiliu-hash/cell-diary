@@ -47,8 +47,8 @@ Page({
         this.setData({result:response.text,source:'online',providerText:`${response.provider} · ${response.model}`})
         return
       }catch(err){
-        console.warn('Online AI unavailable, fallback to local:',err)
-        wx.showToast({title:'在线AI暂不可用，已本地整理',icon:'none'})
+        console.warn('Online AI unavailable:',String(err&&err.message||'AI_FAILED'))
+        wx.showToast({title:err&&err.message==='AI_CREDIT_EXHAUSTED'?'AI额度不足，已本地整理':'在线AI暂不可用，已本地整理',icon:'none'})
       }finally{
         this.setData({loading:false})
       }

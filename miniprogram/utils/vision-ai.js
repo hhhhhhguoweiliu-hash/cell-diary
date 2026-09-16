@@ -3,8 +3,8 @@ const MAX_IMAGE_BYTES=10*1024*1024
 const recordOperations=require('./record-operations')
 
 function getAccessStatus(){
-  // Beta 阶段暂不限次。后续可在这里接每日额度、广告、邀请、积分和会员权益。
-  return {allowed:true,mode:'beta-unlimited',remaining:null}
+  // 本地只判断入口可用性；余额与权限由云函数强制校验。
+  return {allowed:true,mode:'server-metered',remaining:null}
 }
 
 function isAvailable(){
@@ -54,7 +54,10 @@ async function analyzeImage({filePath,cell,form}={}){
   const size=await getFileSize(filePath).catch(()=>null)
   if(size!==null&&size>MAX_IMAGE_BYTES)throw new Error('IMAGE_TOO_LARGE')
 
-  const cloudPath=`ai-inputs/${cell&&cell.id?cell.id:'unknown'}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${extension(filePath)}`
+  const accessCall=await wx.cloud.callFunction({name:FUNCTION_NAME,data:{action:'uploadAccess'}})
+  const accessResult=accessCall&&accessCall.result
+  if(!accessResult||!accessResult.success)throw new Error(accessResult&&accessResult.error||'AI_ACCESS_FAILED')
+  const cloudPath=accessResult.uploadPrefix+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+extension(filePath)
   const upload=await wx.cloud.uploadFile({cloudPath,filePath})
   if(!upload||!upload.fileID)throw new Error('IMAGE_UPLOAD_FAILED')
 

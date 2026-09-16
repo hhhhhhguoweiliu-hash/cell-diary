@@ -37,6 +37,7 @@ type AiConfig = {
 
 type AiReservation = {
   chargeId: string;
+  settlementToken: string;
   reservedCost: number;
   balance: number;
 };
@@ -205,17 +206,17 @@ async function cleanupVisionAssets(assetIds: string[], sessionToken: string) {
   await Promise.all(assetIds.filter(Boolean).map((assetId) => callWebDiary("deleteVisionImage", { assetId }, sessionToken).catch(() => undefined)));
 }
 
-async function refundCharge(chargeId: string, sessionToken: string) {
+async function refundCharge(chargeId: string, sessionToken: string, settlementToken: string) {
   if (!chargeId || !sessionToken) return;
-  await callWebDiary("refundAiCredits", { chargeId }, sessionToken).catch(() => undefined);
+  await callWebDiary("refundAiCredits", { chargeId, settlementToken }, sessionToken).catch(() => undefined);
 }
 
-async function settleCharge(chargeId: string, sessionToken: string, actualCost: number, inputTokens: number, outputTokens: number) {
+async function settleCharge(chargeId: string, sessionToken: string, settlementToken: string, actualCost: number, inputTokens: number, outputTokens: number) {
   if (!chargeId || !sessionToken) throw new Error("AI_CHARGE_REQUIRED");
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await callWebDiary<AiSettlement>("settleAiCredits", { chargeId, actualCost, inputTokens, outputTokens }, sessionToken);
+      return await callWebDiary<AiSettlement>("settleAiCredits", { chargeId, settlementToken, actualCost, inputTokens, outputTokens }, sessionToken);
     } catch (error) {
       lastError = error;
     }
@@ -259,6 +260,7 @@ export async function POST(request: Request) {
   const cleanupAssetIds: string[] = [];
   let sessionToken = "";
   let chargeId = "";
+  let settlementToken = "";
   let reservedCost = 0;
   try {
     sessionToken = await getSessionToken();
@@ -269,6 +271,7 @@ export async function POST(request: Request) {
     reservedCost = estimateAiCreditReserve(question, context, images.length, maxOutputTokens);
     const reservation = await callWebDiary<AiReservation>("reserveAiCredits", { reserveCost: reservedCost, imageCount: images.length }, sessionToken);
     chargeId = reservation.chargeId;
+    settlementToken = reservation.settlementToken;
 
     const imageUrls: string[] = [];
     for (const image of images) {
@@ -279,10 +282,10 @@ export async function POST(request: Request) {
 
     const upstream = await runModel(config, question, context, imageUrls);
     if (!upstream.ok) {
-      const detail = (await upstream.text()).slice(0, 500);
-      console.error("[AI] upstream failed", { provider: config.provider, status: upstream.status, detail });
+      await upstream.text();
+      console.error("[AI] upstream failed", { provider: config.provider, status: upstream.status });
       await cleanupVisionAssets(cleanupAssetIds, sessionToken);
-      await refundCharge(chargeId, sessionToken);
+      await refundCharge(chargeId, sessionToken, settlementToken);
       return NextResponse.json({ success: false, error: "AI_UPSTREAM_FAILED", status: upstream.status }, { status: 502 });
     }
 
@@ -290,13 +293,13 @@ export async function POST(request: Request) {
     const answer = extractText(payload);
     if (!answer) {
       await cleanupVisionAssets(cleanupAssetIds, sessionToken);
-      await refundCharge(chargeId, sessionToken);
+      await refundCharge(chargeId, sessionToken, settlementToken);
       return NextResponse.json({ success: false, error: "AI_EMPTY_RESPONSE" }, { status: 502 });
     }
 
     const tokenUsage = extractAiTokenUsage(payload) || estimateActualUsageFallback(question, context, answer, images.length);
     const requestedActualCost = creditsFromTokens(tokenUsage);
-    const settlement = await settleCharge(chargeId, sessionToken, requestedActualCost, tokenUsage.inputTokens, tokenUsage.outputTokens);
+    const settlement = await settleCharge(chargeId, sessionToken, settlementToken, requestedActualCost, tokenUsage.inputTokens, tokenUsage.outputTokens);
     await cleanupVisionAssets(cleanupAssetIds, sessionToken);
 
     return NextResponse.json({
@@ -315,7 +318,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     await cleanupVisionAssets(cleanupAssetIds, sessionToken);
-    await refundCharge(chargeId, sessionToken);
+    await refundCharge(chargeId, sessionToken, settlementToken);
     const code = safeErrorCode(error);
     const status = code === "WEB_SESSION_REQUIRED" ? 401 : code.includes("CONSENT_REQUIRED") || code === "SPACE_PLAN_REQUIRED" || code === "CLOUD_STORAGE_QUOTA_EXCEEDED" || code === "AI_CREDIT_EXHAUSTED" ? 403 : 502;
     console.error("[AI] request failed", code);

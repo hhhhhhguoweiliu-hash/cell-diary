@@ -1,0 +1,11 @@
+{
+  "$schema":"https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "version":"2.1",
+  "envId":"cloud1-d7gshvnkrf026e713",
+  "functionRoot":"./cloudfunctions",
+  "functions":[
+    {"name":"analyzeMicroscope","runtime":"Nodejs20.19","handler":"index.main","timeout":120,"memorySize":256,"installDependency":true,"ignore":["node_modules","node_modules/**/*",".git","*.log"]},
+    {"name":"webDiary","runtime":"Nodejs20.19","handler":"index.main","timeout":30,"memorySize":256,"installDependency":true,"ignore":["node_modules","node_modules/**/*",".git","*.log"]},
+    {"name":"syncDiary","runtime":"Nodejs20.19","handler":"index.main","timeout":30,"memorySize":256,"installDependency":true,"ignore":["node_modules","node_modules/**/*",".git","*.log"]}
+  ]
+}

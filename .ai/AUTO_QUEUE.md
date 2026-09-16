@@ -111,3 +111,5 @@
 - B64 code/tests/docs done and aiAccount deployed. User original-shell Checkout PASS; independent cloud validation and callback verification PASS. Configuration milestone DONE; real paid-order acceptance remains outstanding, do not merge.
 #### TASK-VPAY-055 session repair (2026-09-15)
 - Code/tests and aiAccount deployment done; callback unchanged and verified. BLOCKED for real purchase by externally invalid AppSecret (WeChat 40125), until user supplies valid credential locally via Session stage. Then real-device payment acceptance; no merge before acceptance.
+### TASK-AI-CREDIT-ENFORCEMENT — RUNNING (2026-09-16)
+- Authorized by user: complete server billing and exhausted-credit denial. Implementation and isolated tests complete; deploy/readback, legacy permission audit and device acceptance remain.

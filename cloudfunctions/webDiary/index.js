@@ -4,6 +4,7 @@ const crypto=require('crypto')
 const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV})
 const db=app.database()
 const _=db.command
+const billing=require('./ai-billing').createBilling(db)
 
 const CELLS='cell_diary_cells'
 const RECORDS='cell_diary_records'
@@ -142,66 +143,33 @@ function shapeUsage(row){
 }
 async function loadUsage(owner){return shapeUsage(await rawUsage(owner))}
 function cleanUsageForWrite(row,owner){const base=Object.assign({ownerOpenId:owner,usedBytes:Number(row&&row.usedBytes||0),quotaBytes:Number(row&&row.quotaBytes||0),plan:row&&row.plan||'free-text',createdAt:row&&row.createdAt||db.serverDate()},row||{});delete base._id;delete base._openid;return base}
-async function patchUsage(owner,patch){const id=usageDocId(owner),current=await rawUsage(owner),base=Object.assign(cleanUsageForWrite(current,owner),patch,{ownerOpenId:owner,updatedAt:db.serverDate()});await db.collection(USAGE).doc(id).set(base);return shapeUsage(base)}
+async function patchUsage(owner,patch){
+  const tx=await db.startTransaction()
+  try{const ref=tx.collection(USAGE).doc(usageDocId(owner)),current=firstDoc(await ref.get())||{},next=Object.assign(cleanUsageForWrite(current,owner),patch,{updatedAt:db.serverDate()});await ref.set(next);await tx.commit();return shapeUsage(next)}catch(err){await tx.rollback().catch(()=>{});throw err}
+}
 async function setPreferences(token,body){const session=await requireSession(token),t=now(),current=await rawUsage(session.ownerOpenId),patch={textSyncConsentAt:body.textSync===true?(Number(current.textSyncConsentAt||0)||t):0,imageSyncConsentAt:body.imageSync===true?(Number(current.imageSyncConsentAt||0)||t):0,aiVisionConsentAt:body.aiVision===true?(Number(current.aiVisionConsentAt||0)||t):0};return patchUsage(session.ownerOpenId,patch)}
 function requireTextConsent(usage){if(!usage.textSyncConsent)throw new Error('TEXT_SYNC_CONSENT_REQUIRED')}
 function requireImageAccess(usage,extraBytes=0){if(!usage.imageSyncConsent)throw new Error('IMAGE_SYNC_CONSENT_REQUIRED');if(!usage.planActive)throw new Error('SPACE_PLAN_REQUIRED');if(Math.max(0,Number(extraBytes||0))>usage.remainingBytes)throw new Error('CLOUD_STORAGE_QUOTA_EXCEEDED')}
 function requireAiConsent(usage){if(!usage.imageSyncConsent)throw new Error('IMAGE_SYNC_CONSENT_REQUIRED');if(!usage.aiVisionConsent)throw new Error('AI_VISION_CONSENT_REQUIRED')}
 function requireAiCloudAccess(usage){requireAiConsent(usage);if(usage.spaceState!=='active'&&usage.spaceState!=='grace')throw new Error('SPACE_PLAN_REQUIRED')}
-async function addUsage(owner,delta){const value=Number(delta||0);if(!value)return loadUsage(owner);const id=usageDocId(owner),row=await rawUsage(owner);if(Object.keys(row).length){await db.collection(USAGE).doc(id).update({usedBytes:_.inc(value),updatedAt:db.serverDate()})}else{await db.collection(USAGE).doc(id).set({ownerOpenId:owner,usedBytes:Math.max(0,value),quotaBytes:0,plan:'free-text',aiCreditsBalance:DEFAULT_AI_CREDITS,aiCreditsBonusBalance:DEFAULT_AI_CREDITS,aiCreditsPaidBalance:0,createdAt:db.serverDate(),updatedAt:db.serverDate()})}const latest=await rawUsage(owner);if(Number(latest.usedBytes||0)<0)await db.collection(USAGE).doc(id).update({usedBytes:0,updatedAt:db.serverDate()});return loadUsage(owner)}
+async function addUsage(owner,delta){
+  const tx=await db.startTransaction()
+  try{const ref=tx.collection(USAGE).doc(usageDocId(owner)),row=firstDoc(await ref.get())||{},next=Object.assign(cleanUsageForWrite(row,owner),{usedBytes:Math.max(0,Number(row.usedBytes||0)+Number(delta||0)),updatedAt:db.serverDate()});await ref.set(next);await tx.commit();return shapeUsage(next)}catch(err){await tx.rollback().catch(()=>{});throw err}
+}
 
 async function reserveAiCredits(token,body){
-  const session=await requireSession(token),owner=session.ownerOpenId,reserveCost=integer(body&&body.reserveCost,AI_MIN_REQUEST_CREDITS,AI_MAX_RESERVE_CREDITS)
-  const chargeId=`chg_${now()}_${crypto.randomBytes(8).toString('hex')}`,usageId=usageDocId(owner),chargeDoc=aiChargeDocId(owner,chargeId)
-  const tx=await db.startTransaction()
-  try{
-    const row=firstDoc(await tx.collection(USAGE).doc(usageId).get())||{},wallet=walletFromRow(row)
-    if(wallet.balance<reserveCost)throw new Error('AI_CREDIT_EXHAUSTED')
-    const reservedBonus=Math.min(wallet.bonus,reserveCost),reservedPaid=reserveCost-reservedBonus
-    const next=Object.assign(cleanUsageForWrite(row,owner),{aiCreditsBonusBalance:wallet.bonus-reservedBonus,aiCreditsPaidBalance:wallet.paid-reservedPaid,aiCreditsBalance:wallet.balance-reserveCost,updatedAt:db.serverDate()})
-    await tx.collection(USAGE).doc(usageId).set(next)
-    await tx.collection(AI_CHARGES).doc(chargeDoc).set({chargeId,ownerOpenId:owner,reservedCost,reservedBonus,reservedPaid,status:'reserved',createdAt:db.serverDate(),clientCreatedAt:now()})
-    await tx.collection(AI_LEDGER).doc(aiLedgerDocId(owner,chargeId,'reserve')).set({ownerOpenId:owner,chargeId,type:'reserve',deltaCredits:-reserveCost,bonusDelta:-reservedBonus,paidDelta:-reservedPaid,createdAt:db.serverDate()})
-    await tx.commit()
-    return {chargeId,reservedCost,balance:wallet.balance-reserveCost,policy:shapeUsage(next).aiCreditPolicy}
-  }catch(err){await tx.rollback().catch(()=>{});throw err}
+  const session=await requireSession(token)
+  return billing.reserve(session.ownerOpenId,body.reserveCost)
 }
 async function settleAiCredits(token,body){
-  const session=await requireSession(token),owner=session.ownerOpenId,chargeId=clean(body&&body.chargeId,160);if(!chargeId)throw new Error('AI_CHARGE_REQUIRED')
-  const tx=await db.startTransaction(),chargeDoc=aiChargeDocId(owner,chargeId),usageId=usageDocId(owner)
-  try{
-    const charge=firstDoc(await tx.collection(AI_CHARGES).doc(chargeDoc).get())
-    if(!charge||charge.ownerOpenId!==owner)throw new Error('AI_CHARGE_NOT_FOUND')
-    if(charge.status==='settled'){await tx.rollback().catch(()=>{});return {settled:true,cost:Number(charge.actualCost||0),usage:await loadUsage(owner)}}
-    if(charge.status!=='reserved')throw new Error('AI_CHARGE_NOT_SETTLEABLE')
-    const reserved=integer(charge.reservedCost,AI_MIN_REQUEST_CREDITS,AI_MAX_RESERVE_CREDITS),requestedActual=integer(body&&body.actualCost,AI_MIN_REQUEST_CREDITS,AI_MAX_RESERVE_CREDITS),actual=Math.min(reserved,requestedActual)
-    const reservedBonus=Math.max(0,Number(charge.reservedBonus||0)),reservedPaid=Math.max(0,Number(charge.reservedPaid||0)),actualBonus=Math.min(reservedBonus,actual),actualPaid=Math.max(0,actual-actualBonus)
-    const refundBonus=Math.max(0,reservedBonus-actualBonus),refundPaid=Math.max(0,reservedPaid-actualPaid)
-    const row=firstDoc(await tx.collection(USAGE).doc(usageId).get())||{},wallet=walletFromRow(row),nextBonus=wallet.bonus+refundBonus,nextPaid=wallet.paid+refundPaid
-    const next=Object.assign(cleanUsageForWrite(row,owner),{aiCreditsBonusBalance:nextBonus,aiCreditsPaidBalance:nextPaid,aiCreditsBalance:nextBonus+nextPaid,aiCreditsLifetimeSpent:Math.max(0,Number(row.aiCreditsLifetimeSpent||0))+actual,updatedAt:db.serverDate()})
-    await tx.collection(USAGE).doc(usageId).set(next)
-    await tx.collection(AI_CHARGES).doc(chargeDoc).update({status:'settled',actualCost:actual,inputTokens:integer(body&&body.inputTokens,0,10000000),outputTokens:integer(body&&body.outputTokens,0,10000000),settledAt:db.serverDate(),pricingCapped:requestedActual>reserved})
-    await tx.collection(AI_LEDGER).doc(aiLedgerDocId(owner,chargeId,'settle')).set({ownerOpenId:owner,chargeId,type:'settle',actualCost:actual,deltaCredits:refundBonus+refundPaid,bonusDelta:refundBonus,paidDelta:refundPaid,inputTokens:integer(body&&body.inputTokens,0,10000000),outputTokens:integer(body&&body.outputTokens,0,10000000),createdAt:db.serverDate()})
-    await tx.commit()
-    return {settled:true,cost:actual,pricingCapped:requestedActual>reserved,usage:shapeUsage(next)}
-  }catch(err){await tx.rollback().catch(()=>{});throw err}
+  const session=await requireSession(token)
+  const result=await billing.settle(session.ownerOpenId,body.chargeId,body.settlementToken,body.actualCost,{inputTokens:body.inputTokens,outputTokens:body.outputTokens})
+  return {...result,usage:shapeUsage(result.usage)}
 }
 async function refundAiCredits(token,body){
-  const session=await requireSession(token),owner=session.ownerOpenId,chargeId=clean(body&&body.chargeId,160);if(!chargeId)throw new Error('AI_CHARGE_REQUIRED')
-  const tx=await db.startTransaction(),chargeDoc=aiChargeDocId(owner,chargeId),usageId=usageDocId(owner)
-  try{
-    const charge=firstDoc(await tx.collection(AI_CHARGES).doc(chargeDoc).get())
-    if(!charge||charge.ownerOpenId!==owner){await tx.rollback().catch(()=>{});return {refunded:false,usage:await loadUsage(owner)}}
-    if(charge.status==='refunded'){await tx.rollback().catch(()=>{});return {refunded:false,usage:await loadUsage(owner)}}
-    if(charge.status!=='reserved')throw new Error('AI_CHARGE_NOT_REFUNDABLE')
-    const row=firstDoc(await tx.collection(USAGE).doc(usageId).get())||{},wallet=walletFromRow(row),reservedBonus=Math.max(0,Number(charge.reservedBonus||0)),reservedPaid=Math.max(0,Number(charge.reservedPaid||0)),nextBonus=wallet.bonus+reservedBonus,nextPaid=wallet.paid+reservedPaid
-    const next=Object.assign(cleanUsageForWrite(row,owner),{aiCreditsBonusBalance:nextBonus,aiCreditsPaidBalance:nextPaid,aiCreditsBalance:nextBonus+nextPaid,updatedAt:db.serverDate()})
-    await tx.collection(USAGE).doc(usageId).set(next)
-    await tx.collection(AI_CHARGES).doc(chargeDoc).update({status:'refunded',refundedAt:db.serverDate()})
-    await tx.collection(AI_LEDGER).doc(aiLedgerDocId(owner,chargeId,'refund')).set({ownerOpenId:owner,chargeId,type:'refund',deltaCredits:reservedBonus+reservedPaid,bonusDelta:reservedBonus,paidDelta:reservedPaid,createdAt:db.serverDate()})
-    await tx.commit()
-    return {refunded:true,usage:shapeUsage(next)}
-  }catch(err){await tx.rollback().catch(()=>{});throw err}
+  const session=await requireSession(token)
+  const result=await billing.refund(session.ownerOpenId,body.chargeId,body.settlementToken)
+  return {...result,usage:shapeUsage(result.usage)}
 }
 
 async function resolveImageUrls(records){const fileIDs=[];for(const r of records){for(const item of (Array.isArray(r.imageMeta)?r.imageMeta:[])){if(item&&item.cloudFileID&&!fileIDs.includes(item.cloudFileID))fileIDs.push(item.cloudFileID)}}if(!fileIDs.length)return {};const map={};try{const res=await app.getTempFileURL({fileList:fileIDs});for(const item of (res&&res.fileList)||[]){if(item&&item.fileID)map[item.fileID]=item.tempFileURL||item.download_url||''}}catch(err){console.warn('[webDiary] temp URL failed',err&&err.message)}return map}

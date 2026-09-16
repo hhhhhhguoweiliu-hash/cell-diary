@@ -29,7 +29,7 @@ export function estimateAiCreditReserve(question: string, context: string, image
   const textChars = Math.max(0, question.length + context.length + 1_200);
   const estimatedTextTokens = Math.ceil(textChars / 1.8);
   const estimatedInputTokens = estimatedTextTokens + Math.max(0, imageCount) * AI_CREDIT_POLICY.imageReserveTokens;
-  const estimatedOutputTokens = Math.min(maxOutputTokens, imageCount ? 1_200 : 700);
+  const estimatedOutputTokens = Math.max(1, maxOutputTokens);
   const base = creditsFromTokens({ inputTokens: estimatedInputTokens, outputTokens: estimatedOutputTokens, totalTokens: estimatedInputTokens + estimatedOutputTokens });
   return Math.min(AI_CREDIT_POLICY.maxReserveCredits, Math.max(AI_CREDIT_POLICY.minRequestCredits, Math.ceil(base * AI_CREDIT_POLICY.reserveBuffer)));
 }
