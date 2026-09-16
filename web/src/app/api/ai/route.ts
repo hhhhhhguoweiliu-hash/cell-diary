@@ -269,7 +269,7 @@ export async function POST(request: Request) {
 
     const maxOutputTokens = images.length ? 2200 : 1400;
     reservedCost = estimateAiCreditReserve(question, context, images.length, maxOutputTokens);
-    const reservation = await callWebDiary<AiReservation>("reserveAiCredits", { reserveCost: reservedCost, imageCount: images.length }, sessionToken);
+    const reservation = await callWebDiary<AiReservation>("reserveAiCredits", { billingVersion: 2, reserveCost: reservedCost, imageCount: images.length }, sessionToken);
     chargeId = reservation.chargeId;
     settlementToken = reservation.settlementToken;
 

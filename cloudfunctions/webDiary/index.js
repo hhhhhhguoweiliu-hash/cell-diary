@@ -159,6 +159,7 @@ async function addUsage(owner,delta){
 
 async function reserveAiCredits(token,body){
   const session=await requireSession(token)
+  if(body.billingVersion!==2)throw new Error('AI_CLIENT_UPDATE_REQUIRED')
   return billing.reserve(session.ownerOpenId,body.reserveCost)
 }
 async function settleAiCredits(token,body){
