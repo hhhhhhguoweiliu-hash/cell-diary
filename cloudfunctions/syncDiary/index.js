@@ -68,11 +68,14 @@ function shapedUsage(data){
 }
 async function usageStatus(owner){return shapedUsage(await rawUsage(owner))}
 async function patchUsage(owner,patch){
-  const current=await rawUsage(owner),next=Object.assign({ownerOpenId:owner,usedBytes:Number(current.usedBytes||0),quotaBytes:Number(current.quotaBytes||0),plan:current.plan||'free-text'},current,patch,{ownerOpenId:owner,updatedAt:db.serverDate()})
-  delete next._id;delete next._openid
-  if(!next.createdAt)next.createdAt=db.serverDate()
-  await db.collection(USAGE).doc(hash(owner)).set({data:next})
-  return shapedUsage(next)
+  const tx=await adminDb.startTransaction()
+  try{
+    const ref=tx.collection(USAGE).doc(hash(owner)),result=await ref.get(),current=(Array.isArray(result.data)?result.data[0]:result.data)||{}
+    const next=Object.assign({ownerOpenId:owner,usedBytes:0,quotaBytes:0,plan:'free-text'},current,patch,{ownerOpenId:owner,updatedAt:adminDb.serverDate()})
+    delete next._id;delete next._openid
+    if(!next.createdAt)next.createdAt=adminDb.serverDate()
+    await ref.set(next);await tx.commit();return shapedUsage(next)
+  }catch(err){await tx.rollback().catch(()=>{});throw err}
 }
 async function setSyncPreferences(owner,event){
   const current=await rawUsage(owner),t=now()

@@ -11,6 +11,7 @@ on:
       - "cloudfunctions/contentCheck/**"
       - "cloudfunctions/reminderService/**"
       - "cloudfunctions/aiAccount/**"
+      - "cloudfunctions/virtualPayNotify/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -25,8 +26,15 @@ on:
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
+      - "scripts/test-virtual-pay.js"
+      - "scripts/test-virtual-pay-setup.js"
+      - "scripts/test-payment-session.js"
+      - "scripts/virtual-pay-config.js"
+      - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
+      - "docs/AI_CREDITS_PAYMENTS_CONTRIBUTIONS.md"
+      - "cloudbaserc.virtual-pay.json"
       - ".github/workflows/mini-program-ci.yml"
   push:
     branches: [main]
@@ -39,6 +47,7 @@ on:
       - "cloudfunctions/contentCheck/**"
       - "cloudfunctions/reminderService/**"
       - "cloudfunctions/aiAccount/**"
+      - "cloudfunctions/virtualPayNotify/**"
       - "miniprogram/app.js"
       - "miniprogram/app.json"
       - "project.config.json"
@@ -53,8 +62,15 @@ on:
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
+      - "scripts/test-virtual-pay.js"
+      - "scripts/test-virtual-pay-setup.js"
+      - "scripts/test-payment-session.js"
+      - "scripts/virtual-pay-config.js"
+      - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
       - "docs/WECHAT_NEXT_ACTION_REMINDERS.md"
+      - "docs/AI_CREDITS_PAYMENTS_CONTRIBUTIONS.md"
+      - "cloudbaserc.virtual-pay.json"
       - ".github/workflows/mini-program-ci.yml"
   workflow_dispatch:
 
@@ -98,8 +114,20 @@ jobs:
       - name: Test Failure Diary outcome semantics
         run: node scripts/test-failure-diary.js
 
+      - name: Test transactional AI billing and model gates
+        run: node scripts/test-ai-billing.js
+
       - name: Guard sync, AI credits and virtual-payment policy
         run: node scripts/test-sync-entitlement-policy.js
+
+      - name: Test virtual-payment signing and callback signature
+        run: node scripts/test-virtual-pay.js
+
+      - name: Test Windows payment configuration and callback replay
+        run: node scripts/test-virtual-pay-setup.js
+
+      - name: Test payment login and session exchange
+        run: node scripts/test-payment-session.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash
@@ -114,3 +142,5 @@ jobs:
           node --check cloudfunctions/contentCheck/index.js
           node --check cloudfunctions/reminderService/index.js
           node --check cloudfunctions/aiAccount/index.js
+          node --check cloudfunctions/aiAccount/virtual-pay-core.js
+          node --check cloudfunctions/virtualPayNotify/index.js

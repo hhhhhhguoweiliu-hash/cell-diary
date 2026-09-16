@@ -42,3 +42,23 @@
 ```
 
 规则：不要把普通技术困难轻易标记为“需要用户”。只有真正需要方向选择、外部账户、付款、凭证、生产权限、不可逆动作或物理设备验证时才进入这里。
+
+### BLOCK-VPAY-055 — Local payment values and real payment acceptance
+- Status: OPEN.
+- Scope: PR #55 / feat/virtual-pay-live-fulfillment.
+- Callback token injection and public challenge verified on 2026-09-14. Both functions previously had empty environment maps.
+- Codex cannot inherit variables set only in another already-running PowerShell. Current process and user environment have no CD_VPAY_OFFER_ID / CD_VPAY_APP_KEY / CD_VPAY_PRODUCTS_JSON.
+- User needs to run the Checkout stage in the shell containing these variables, or set them locally first. Never send their values to chat; never commit them.
+- WeChat settings need the new locally protected token, JSON/plaintext, and xpay_goods_deliver_notify. The account owner must perform the real payment.
+- Continue code/tests autonomously; do not claim real fulfillment or merge based on challenge alone.
+#### BLOCK-VPAY-055 B64 retry
+- RESOLVED for Checkout configuration: user ran repaired Checkout in original shell and reported PASS; independent cloud readback confirms B64 catalog, legacy JSON removal, enablement prerequisites and Active function.
+- Remaining: actual WeChat paid order pending -> fulfilled, expected entitlement once, single ledger entry. Configuration success does not fulfill that acceptance; keep PR unmerged.
+#### BLOCK-VPAY-055 invalid AppSecret (2026-09-15)
+- Current cloud secret fails independent official WeChat credential validation with 40125. AppID/project and cloud environment match. Secret must be corrected for that mini-program; no code change can generate a valid secret.
+- Local action: scripts/setup-virtual-pay.ps1 -Stage Session -ReadAppSecret. Hidden input, validate before write, no callback/product changes. Reply with PASS/error code only.
+- aiAccount repair deployed; new quota frontend must be recompiled. Real payment and exactly-once acceptance remain pending; PR #55 unmerged.
+### 2026-09-16 — AI credit enforcement release boundary
+- Payment/AppSecret blocker RESOLVED by user-reported successful payment and live single-fulfillment ledger/wallet readback.
+- Direct model group disable remains pending approval: cloudbase/hunyuan-exp/hunyuan-v3/hunyuan-image are still enabled. Automatic review rejected disabling the four environment-wide groups without explicit authorization. User approved only the separate one-time short TokenHub probe; it passed. Do not treat that as permission to disable groups.
+- Recompile mini-program and verify one authenticated metered request, reported cost, and refreshed balance. Web Preview only; no production promotion or PR merge.

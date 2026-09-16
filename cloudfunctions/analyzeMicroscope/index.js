@@ -1,7 +1,13 @@
 const https=require('https')
 const tcb=require('@cloudbase/node-sdk')
+const wxCloud=require('wx-server-sdk')
+const crypto=require('crypto')
+const {createBilling,credits,estimateReserve,wallet}=require('./ai-billing')
+wxCloud.init({env:wxCloud.DYNAMIC_CURRENT_ENV})
 
 const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV,timeout:90000})
+const db=app.database()
+const billing=createBilling(db)
 const MODEL=process.env.VISION_MODEL||'deepseek/deepseek-v4-flash-vision-exp'
 const API_BASE=String(process.env.VISION_API_BASE||'https://tokenhub.tencentmaas.com/v1').replace(/\/+$/,'')
 const PROVIDER=process.env.VISION_PROVIDER||(API_BASE.includes('api.deepseek.com')?'DeepSeek API':'Tencent TokenHub')
@@ -160,67 +166,71 @@ async function requestVision(apiKey,imageDataUri,context){
   }catch(err){
     const msg=String(err&&err.message||'')
     if(!msg.includes('UPSTREAM_HTTP_400'))throw err
-    console.warn('Structured JSON mode rejected; retrying compatibility mode:',msg)
+    console.warn('Structured JSON mode rejected; retrying compatibility mode')
     const fallback=Object.assign({},base)
     delete fallback.response_format
     return requestJson(apiKey,fallback)
   }
 }
 
-exports.main=async(event)=>{
-  const fileID=clean(event&&event.fileID,1000)
-  if(!fileID)return {success:false,error:'IMAGE_REQUIRED'}
-  const apiKey=getApiKey()
-  if(!apiKey)return {success:false,error:'VISION_API_KEY_MISSING'}
-
+const TEXT_MODEL=process.env.TEXT_AI_MODEL||MODEL
+const TEXT_SYSTEM='你是科研记录助手。仅根据用户提供的事实整理细胞培养记录，不补造数值、实验条件或结论。区分观察与推测；证据不足时说明信息不足。不要诊断或替代实验室SOP。输出中文纯文本，使用【整理后的记录】和【辅助提示】两个标题，提示人工复核。'
+function safeCode(error){
+  const code=String(error&&error.message||'')
+  return /^(AI_[A-Z_]+|OPENID_REQUIRED|IMAGE_REQUIRED|IMAGE_TOO_LARGE|IMAGE_ACCESS_DENIED|TEXT_REQUIRED|INPUT_TOO_LONG|VISION_API_KEY_MISSING)$/.test(code)?code:'AI_UPSTREAM_FAILED'
+}
+exports.main=async(event={})=>{
+  let reservation=null,ownedFile='',owner=''
   try{
-    const downloaded=await app.downloadFile({fileID})
-    const imageDataUri=toDataUri(fileID,downloaded&&downloaded.fileContent)
-    let response=await requestVision(apiKey,imageDataUri,event&&event.context||{})
-    let text=extractText(response)
-
-    if(!text){
-      const choice=response&&response.choices&&response.choices[0]
-      const message=choice&&choice.message||{}
-      console.warn('Vision response had no final content; retrying once without JSON mode',{finishReason:choice&&choice.finish_reason,hasReasoning:!!message.reasoning_content,usage:response&&response.usage||null})
-      response=await requestJson(apiKey,{
-        model:MODEL,
-        stream:false,
-        temperature:0.1,
-        max_tokens:2400,
-        thinking:{type:'disabled'},
-        messages:[
-          {role:'system',content:'只输出最终 JSON 结果，不要思考过程、Markdown 或额外解释。'},
-          {role:'user',content:[
-            {type:'text',text:buildPrompt(event&&event.context||{})+'\n请现在直接输出最终JSON。'},
-            {type:'image_url',image_url:{url:imageDataUri}}
-          ]}
-        ]
-      })
-      text=extractText(response)
+    owner=String(wxCloud.getWXContext().OPENID||'')
+    if(!owner)throw new Error('OPENID_REQUIRED')
+    const prefix='ai-inputs/'+crypto.createHash('sha256').update(owner).digest('hex').slice(0,32)+'/'
+    if(event.action==='uploadAccess'){
+      const rows=await db.collection('cell_diary_storage_usage').doc(crypto.createHash('sha256').update(owner).digest('hex').slice(0,32)).get()
+      const row=Array.isArray(rows.data)?rows.data[0]:rows.data
+      const balance=wallet(row||{}).balance
+      if(balance<1)throw new Error('AI_CREDIT_EXHAUSTED')
+      return {success:true,uploadPrefix:prefix,balance}
     }
-
-    if(!text){
-      const choice=response&&response.choices&&response.choices[0]
-      const message=choice&&choice.message||{}
-      console.error('Vision model returned empty final content',{finishReason:choice&&choice.finish_reason,hasReasoning:!!message.reasoning_content,usage:response&&response.usage||null})
-      throw new Error(`EMPTY_VISION_RESPONSE${choice&&choice.finish_reason?`_${choice.finish_reason}`:''}`)
+    const isText=event.action==='text'
+    if(event.action&&!isText)throw new Error('AI_ACTION_INVALID')
+    const text=isText?String(event.text||'').trim():buildPrompt(event.context||{})
+    if(!text)throw new Error('TEXT_REQUIRED')
+    if(text.length>20000)throw new Error('INPUT_TOO_LONG')
+    if(!isText){
+      const fileID=String(event.fileID||'')
+      if(!fileID)throw new Error('IMAGE_REQUIRED')
+      // Never download or delete an arbitrary file supplied by a client.
+      const path=fileID.match(/^cloud:\/\/[^/]+\/(.+)$/)
+      if(!path||!path[1].startsWith(prefix)||!/^\d+_[a-z0-9]+\.(jpg|jpeg|png|webp)$/.test(path[1].slice(prefix.length)))throw new Error('IMAGE_ACCESS_DENIED')
+      ownedFile=fileID
     }
-
-    return {
-      success:true,
-      schemaVersion:'vision-v0.3.1',
-      provider:PROVIDER,
-      model:MODEL,
-      analysis:parseJson(text),
-      usage:response.usage||null,
-      analyzedAt:Date.now()
+    const apiKey=getApiKey()
+    if(!apiKey)throw new Error('VISION_API_KEY_MISSING')
+    reservation=await billing.reserve(owner,estimateReserve(text,isText?0:1,isText?1400:1800))
+    let response
+    if(isText){
+      response=await requestJson(apiKey,{model:TEXT_MODEL,stream:false,max_tokens:1400,temperature:0.2,thinking:{type:'disabled'},messages:[{role:'system',content:TEXT_SYSTEM},{role:'user',content:text}]})
+    }else{
+      const downloaded=await app.downloadFile({fileID:ownedFile})
+      response=await requestVision(apiKey,toDataUri(ownedFile,downloaded&&downloaded.fileContent),event.context||{})
     }
-  }catch(err){
-    const message=err&&err.message?err.message:'VISION_FAILED'
-    console.error('analyzeMicroscope failed',{provider:PROVIDER,model:MODEL,error:message})
-    return {success:false,error:message,provider:PROVIDER,model:MODEL}
+    const answer=extractText(response)
+    if(!answer)throw new Error('AI_EMPTY_RESPONSE')
+    const usage=response.usage||{}
+    const inputTokens=Number.isFinite(Number(usage.prompt_tokens))?Math.max(0,Number(usage.prompt_tokens)):Math.ceil(text.length/1.8)+1200+(isText?0:5000)
+    const outputTokens=Number.isFinite(Number(usage.completion_tokens))?Math.max(0,Number(usage.completion_tokens)):Math.ceil(answer.length/1.8)
+    const settlement=await billing.settle(owner,reservation.chargeId,reservation.settlementToken,credits(inputTokens,outputTokens),{inputTokens,outputTokens})
+    return {success:true,provider:PROVIDER,model:isText?TEXT_MODEL:MODEL,creditCost:settlement.cost,creditBalance:settlement.balance,
+      ...(isText?{text:answer}:{schemaVersion:'vision-v0.3.1',analysis:parseJson(answer),usage:response.usage||null,analyzedAt:Date.now()})}
+  }catch(error){
+    if(reservation){
+      try{await billing.refund(owner,reservation.chargeId,reservation.settlementToken)}catch(refundError){console.error('AI refund requires reconciliation',{code:safeCode(refundError),chargeId:reservation.chargeId})}
+    }
+    const code=safeCode(error)
+    console.warn('Metered AI failed',{code})
+    return {success:false,error:code}
   }finally{
-    try{await app.deleteFile({fileList:[fileID]})}catch(cleanErr){console.warn('temporary AI image cleanup failed',cleanErr&&cleanErr.message)}
+    if(ownedFile)try{await app.deleteFile({fileList:[ownedFile]})}catch(error){console.warn('AI temporary image cleanup failed')}
   }
 }

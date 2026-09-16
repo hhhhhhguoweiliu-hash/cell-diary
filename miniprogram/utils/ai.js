@@ -1,5 +1,5 @@
-const ONLINE_PROVIDER='CloudBase DeepSeek'
-const ONLINE_MODEL='deepseek-v4-flash-202605'
+const ONLINE_PROVIDER='云端计费 AI'
+const ONLINE_MODEL='科研记录助手'
 const recordOperations=require('./record-operations')
 
 function generateRecord(input){
@@ -27,7 +27,7 @@ function buildPrompt(record){
 }
 
 function getOnlineStatus(){
-  const available=typeof wx!=='undefined'&&wx.cloud&&wx.cloud.extend&&wx.cloud.extend.AI&&typeof wx.cloud.extend.AI.createModel==='function'
+  const available=typeof wx!=='undefined'&&wx.cloud&&typeof wx.cloud.callFunction==='function'
   return {available:!!available,provider:ONLINE_PROVIDER,model:ONLINE_MODEL}
 }
 
@@ -65,16 +65,12 @@ function buildOnlineMessages(input,cell,records=[]){
 async function generateRecordOnline(input,{cell=null,records=[],onChunk}={}){
   const status=getOnlineStatus()
   if(!status.available)throw new Error('CLOUDBASE_AI_UNAVAILABLE')
-  const model=wx.cloud.extend.AI.createModel('cloudbase')
-  const res=await model.streamText({data:{model:ONLINE_MODEL,messages:buildOnlineMessages(input,cell,records)}})
-  let text=''
-  for await(const chunk of res.textStream){
-    text+=String(chunk||'')
-    if(typeof onChunk==='function')onChunk(text)
-  }
-  text=text.trim()
-  if(!text)throw new Error('EMPTY_AI_RESPONSE')
-  return {text,provider:ONLINE_PROVIDER,model:ONLINE_MODEL}
+  const messages=buildOnlineMessages(input,cell,records)
+  const call=await wx.cloud.callFunction({name:'analyzeMicroscope',data:{action:'text',text:messages[1].content}})
+  const result=call&&call.result
+  if(!result||!result.success)throw new Error(result&&result.error||'AI_FAILED')
+  if(typeof onChunk==='function')onChunk(result.text)
+  return result
 }
 
 module.exports={

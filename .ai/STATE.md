@@ -157,3 +157,45 @@ TIFF 验收通过后再讨论网页与小程序统一账号、Cell/Record 同步
 - 不把网页 IndexedDB 宣传为云备份。
 - 不把同行判断当 Ground Truth。
 - 小程序源码根保持 `miniprogram/`。
+
+## 2026-09-14 — PR #55 Windows virtual-payment callback
+
+- Actual checkout: C:\00000\mnt\data\CELL-DIARY-V02; branch feat/virtual-pay-live-fulfillment. Base observed: 2dbf691; PR #55 OPEN, not merged. Older Web state above is not the current branch.
+- Installed CLI help confirmed 3.8.1 lacks --env/--env-mode. Source confirms --yes selects overwrite. Legacy local JSON had UTF-8 BOM; decoded JSON parses.
+- setup now uses fn detail --json -> complete environment merge -> owner-only temporary BOM-free JSON -> config update fn --config-file --yes -> full readback. Failed reads abort. Raw CLI output suppressed. CLI pinned to 3.8.1, deployment/login opt-in.
+- LIVE VERIFIED: a freshly generated token replaced the old exposed token; virtualPayNotify readback matched; public GET challenge returned exact echo; invalid signature returned HTTP 401. Token stored only under ignored .tools/virtual-pay/message-token.dpapi using Windows DPAPI. No payment/database mutation by challenge probes.
+- Before injection, both virtualPayNotify and aiAccount environment maps were empty. Current Codex process/user environment lacks CD_VPAY_OFFER_ID / APP_KEY / PRODUCTS_JSON / WECHAT_APP_SECRET. No AppKey guessed or recovered from screenshots. Checkout was NOT enabled.
+- Catalog validation requires exact AI_200, space_1gb_year, starter_bundle; bundle grants 500 credits + 1073741824 bytes / 365 days. Existing documentation price examples still require comparison with published WeChat prices.
+- Tests: setup merge/fail-closed/catalog checks; actual callback handler against isolated transaction adapter proves sequential replay does not double grant bundle; existing signing test, entitlement policy guard, mini release guard and PowerShell parser PASS. This does not prove live paid-order/concurrent callback acceptance.
+- Next: in user's existing PowerShell with local payment variables, run scripts/setup-virtual-pay.ps1 -Stage Checkout. Use -Stage Verify -CopyToken to paste token directly into WeChat JSON/plaintext message push. URL and instructions: docs/VIRTUAL_PAY_WINDOWS_SETUP.md.
+- Keep PR unmerged until real pending -> fulfilled -> expected entitlement once + one ledger entry acceptance. No real payment performed this turn.
+### 2026-09-14 — PR #55 Base64 catalog follow-up
+- User isolated config updates: disable / offer / env PASS; products FAIL. Checkout now validates local CD_VPAY_PRODUCTS_JSON, writes only VIRTUAL_PAY_PRODUCTS_B64 (UTF-8 Base64), and removes the legacy cloud JSON key from the merged environment map.
+- aiAccount prefers B64, decodes UTF-8 and parses JSON. Absent/empty B64 permits legacy JSON fallback; malformed B64 or decoded JSON fails closed. No secret or product environment values logged.
+- Tests PASS: Chinese catalog roundtrip, B64 precedence, legacy fallback, malformed payload rejection, legacy key removal with unrelated fields preserved, existing signing and callback replay, entitlement policy.
+- Updated aiAccount deployed successfully. The first Codex-process retry lacked local inputs; the user then ran Checkout in the original PowerShell and explicitly reported PASS. Independent live readback confirmed valid UTF-8 B64 catalog, no legacy JSON key, enabled checkout with required signing fields present, and aiAccount Active. No values were printed.
+- Callback challenge and invalid-signature rejection reverified PASS. Code commit ac67784 pushed; all PR checks for that commit passed. Checkout configuration acceptance is complete. PR remains unmerged; real pending -> fulfilled -> exactly-once payment acceptance still outstanding.
+### 2026-09-15 — PR #55 session exchange repair
+- Starting checkout 7b4b83c already contains wx-server-sdk {data:order} and safe quota UI fixes; preserved both.
+- Root cause confirmed independently: official WeChat stable_token call with existing cloud AppID/AppSecret returned 40125 (no login code used). AppID matches project, namespace matches cloud.init; secret has no outer whitespace and is not the payment AppKey. Actual valid AppSecret remains required.
+- Removed dual-provider exchange. Each fresh wx.login code is exchanged once via REST; trusted cloud APPID/configured/client AppID and returned OPENID are checked. Expected errors are returned as fixed business codes rather than uncaught -504002; logs contain only safe lengths/hashes and numeric codes.
+- Added Session stage with hidden local AppSecret input, official credential validation before writing, and complete environment readback. No callback/product values changed. User was asked to run -Stage Session -ReadAppSecret locally; no secret requested in chat.
+- aiAccount deployment PASS; existing callback challenge and invalid-signature rejection PASS. virtualPayNotify code and exactly-once logic unchanged.
+- Tests PASS: session success/errors, one provider/request, identity mismatch/missing identity, no raw secret/code/session in logs, pending order write, fresh front-end login, concurrent tap guard, no payment after failed login, existing signing/B64/callback replay/policy tests and mini release guard. PowerShell syntax PASS.
+- Remaining: valid AppSecret verification and one real device payment pending -> fulfilled -> exactly one grant/ledger. New quota page requires recompile/device preview. PR stays unmerged.
+### 2026-09-15 — payment credit enforcement audit
+- User reported a real payment succeeded. Read-only cloud audit confirmed fulfilled order, one matching fulfillment ledger entry, and real paid wallet credit. Private balances/order identifiers remain in local audit report, not Git.
+- Enforcement NOT accepted: deployed webDiary code lacks reserveAiCredits/AI_CREDIT_EXHAUSTED; deployed analyzeMicroscope reaches model without a wallet read (reproduced with isolated synthetic model/file mocks); mini text AI calls CloudBase model directly without wallet service.
+- Local webDiary has reserveCost/reservedCost identifier mismatch: zero wallet blocks as intended, positive-wallet reservation throws ReferenceError and rolls back. Reproduced with isolated transactions. Do not blindly deploy current webDiary as a fix.
+- Audit only: no real AI call, no live balance mutation, no business deployment. Next implementation must unify server-side billing and verify exhaustion/concurrency/refund/settlement on isolated data. PR #55 remains unmerged.
+### 2026-09-16 — AI credit enforcement implementation
+- User authorized completing enforcement after confirming a successful payment. Shared transaction billing now gates mini text/image and Web requests; settlement capabilities prevent client settlement of server-owned charges. Sync writes no longer overwrite concurrently changed wallets. Payment callback unchanged.
+- Synthetic billing/model-gate tests and payment/session/policy regressions PASS. Live deployment and legacy direct-AI permission closure remain in progress; do not claim production acceptance or merge PR #55.
+
+### 2026-09-16 — deployed billing acceptance
+- Implementation checkpoints 2cbebdb and 8459450 pushed to PR #55; PR remains OPEN/unmerged.
+- Three functions deployed/read back; existing credentials preserved, live runtime Nodejs16.13 retained by CLI, timeout 120/30/30. No callback code modified.
+- Online isolated database test PASS: spend to zero -> reject next reservation; concurrent last balance, duplicate settlement/refund, capability rejection and exact ledger counts. Test-only rows cleaned and absence verified. Real purchased/bonus wallet and single fulfillment ledger unchanged.
+- Seven wallet/payment/session collections set ADMINONLY and read back. New mini handler rejects missing trusted identity. Authorized 16-token maximum synthetic provider probe PASS.
+- Local payment/config/session/callback/policy/mini checks PASS; Web typecheck/lint, 40 tests and build PASS. Initial PR CI/Preview PASS; final checkpoint checked separately.
+- Still gated: explicit approval to disable four legacy direct model groups (automatic approval rejected global change); user has authorized ONLY short TokenHub test so far. Device recompile/new AI request remains required; Web production not promoted. Do not report legacy bypass fully closed.

@@ -100,3 +100,19 @@
 - Codex 可以把一个大任务拆成子任务，但不得借拆分扩大原始任务范围。
 - Codex 可以新增“明确 bug 修复/测试修复”任务，但若涉及产品方向变化，应先进入 `IDEA_INBOX.md`。
 - 每个任务完成后写：完成时间、commit SHA、测试、残留风险，并改成 `DONE`。
+
+### TASK-VPAY-055 — Windows CLI setup and live fulfillment
+- Status: BLOCKED (remaining local payment credentials / WeChat settings / real payment).
+- Authorized: user 2026-09-14 request to continue PR #55 without merging.
+- Completed: CLI-compatible scripts/docs, fresh token injection, live challenge and invalid signature rejection, local callback replay tests.
+- Remaining: configure local OfferID/AppKey/products after challenge; save WeChat push page; authorize and verify one real payment and duplicate-notification behavior.
+- Do not merge until the user's requested real-payment acceptance passes.
+#### TASK-VPAY-055 B64 follow-up
+- B64 code/tests/docs done and aiAccount deployed. User original-shell Checkout PASS; independent cloud validation and callback verification PASS. Configuration milestone DONE; real paid-order acceptance remains outstanding, do not merge.
+#### TASK-VPAY-055 session repair (2026-09-15)
+- Code/tests and aiAccount deployment done; callback unchanged and verified. BLOCKED for real purchase by externally invalid AppSecret (WeChat 40125), until user supplies valid credential locally via Session stage. Then real-device payment acceptance; no merge before acceptance.
+### TASK-AI-CREDIT-ENFORCEMENT — RUNNING (2026-09-16)
+- Authorized by user: complete server billing and exhausted-credit denial. Implementation and isolated tests complete; deploy/readback, legacy permission audit and device acceptance remain.
+
+#### TASK-AI-CREDIT-ENFORCEMENT checkpoint
+- Backend/source/tests/deployment/live isolated billing DONE. Remaining BLOCKED on explicit legacy-model disable approval and real-device recompile/acceptance. Do not merge PR #55 or promote Web production.
