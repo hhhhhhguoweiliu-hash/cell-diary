@@ -60,6 +60,15 @@ async function main(){
   db=database(30,0);h=await handler(db,{fail:true});result=await h.call({action:'text',text:'测试'});assert.equal(result.error,'AI_UPSTREAM_FAILED');assert.equal(db.wallet().aiCreditsBalance,30);assert.equal(db.rows('cell_diary_ai_charges')[0].status,'refunded')
   db=database(30,0);h=await handler(db);result=await h.call({action:'text',text:'测试'});assert.equal(result.success,true);assert.equal(result.creditCost,1);assert.equal(db.wallet().aiCreditsBalance,29);assert.equal(h.counts().calls,1)
   result=await h.call({fileID});assert.equal(result.success,true);assert.equal(db.wallet().aiCreditsBalance,28);assert.equal(h.counts().downloads,1);assert.equal(h.counts().deletes,1)
+  const mini=require('../miniprogram/utils/ai')
+  const previousWx=global.wx
+  try{
+    let clientCalls=0
+    global.wx={cloud:{callFunction:async args=>{clientCalls++;assert.equal(args.name,'analyzeMicroscope');assert.equal(args.data.action,'text');return {result:{success:false,error:'AI_CREDIT_EXHAUSTED'}}}}}
+    await assert.rejects(mini.generateRecordOnline('synthetic record'),/AI_CREDIT_EXHAUSTED/);assert.equal(clientCalls,1)
+    global.wx.cloud.callFunction=async()=>({result:{success:true,text:'synthetic answer',creditCost:1,creditBalance:9}})
+    const miniAnswer=await mini.generateRecordOnline('synthetic record');assert.equal(miniAnswer.creditCost,1);assert.equal(miniAnswer.creditBalance,9)
+  }finally{global.wx=previousWx}
   assert(!fs.readFileSync(path.join(root,'miniprogram/utils/ai.js'),'utf8').includes('extend.AI'),'no direct client AI bypass')
   console.log('AI billing PASS: exhaustion, bonus-first, exactly-once settlement/refund, concurrent last credit, ownership, expiry, model gate, failure refund, text/image success')
 }

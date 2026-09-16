@@ -113,3 +113,6 @@
 - Code/tests and aiAccount deployment done; callback unchanged and verified. BLOCKED for real purchase by externally invalid AppSecret (WeChat 40125), until user supplies valid credential locally via Session stage. Then real-device payment acceptance; no merge before acceptance.
 ### TASK-AI-CREDIT-ENFORCEMENT — RUNNING (2026-09-16)
 - Authorized by user: complete server billing and exhausted-credit denial. Implementation and isolated tests complete; deploy/readback, legacy permission audit and device acceptance remain.
+
+#### TASK-AI-CREDIT-ENFORCEMENT checkpoint
+- Backend/source/tests/deployment/live isolated billing DONE. Remaining BLOCKED on explicit legacy-model disable approval and real-device recompile/acceptance. Do not merge PR #55 or promote Web production.

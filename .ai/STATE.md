@@ -191,3 +191,11 @@ TIFF 验收通过后再讨论网页与小程序统一账号、Cell/Record 同步
 ### 2026-09-16 — AI credit enforcement implementation
 - User authorized completing enforcement after confirming a successful payment. Shared transaction billing now gates mini text/image and Web requests; settlement capabilities prevent client settlement of server-owned charges. Sync writes no longer overwrite concurrently changed wallets. Payment callback unchanged.
 - Synthetic billing/model-gate tests and payment/session/policy regressions PASS. Live deployment and legacy direct-AI permission closure remain in progress; do not claim production acceptance or merge PR #55.
+
+### 2026-09-16 — deployed billing acceptance
+- Implementation checkpoints 2cbebdb and 8459450 pushed to PR #55; PR remains OPEN/unmerged.
+- Three functions deployed/read back; existing credentials preserved, live runtime Nodejs16.13 retained by CLI, timeout 120/30/30. No callback code modified.
+- Online isolated database test PASS: spend to zero -> reject next reservation; concurrent last balance, duplicate settlement/refund, capability rejection and exact ledger counts. Test-only rows cleaned and absence verified. Real purchased/bonus wallet and single fulfillment ledger unchanged.
+- Seven wallet/payment/session collections set ADMINONLY and read back. New mini handler rejects missing trusted identity. Authorized 16-token maximum synthetic provider probe PASS.
+- Local payment/config/session/callback/policy/mini checks PASS; Web typecheck/lint, 40 tests and build PASS. Initial PR CI/Preview PASS; final checkpoint checked separately.
+- Still gated: explicit approval to disable four legacy direct model groups (automatic approval rejected global change); user has authorized ONLY short TokenHub test so far. Device recompile/new AI request remains required; Web production not promoted. Do not report legacy bypass fully closed.

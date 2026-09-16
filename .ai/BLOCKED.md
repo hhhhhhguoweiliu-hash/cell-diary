@@ -58,3 +58,7 @@
 - Current cloud secret fails independent official WeChat credential validation with 40125. AppID/project and cloud environment match. Secret must be corrected for that mini-program; no code change can generate a valid secret.
 - Local action: scripts/setup-virtual-pay.ps1 -Stage Session -ReadAppSecret. Hidden input, validate before write, no callback/product changes. Reply with PASS/error code only.
 - aiAccount repair deployed; new quota frontend must be recompiled. Real payment and exactly-once acceptance remain pending; PR #55 unmerged.
+### 2026-09-16 — AI credit enforcement release boundary
+- Payment/AppSecret blocker RESOLVED by user-reported successful payment and live single-fulfillment ledger/wallet readback.
+- Direct model group disable remains pending approval: cloudbase/hunyuan-exp/hunyuan-v3/hunyuan-image are still enabled. Automatic review rejected disabling the four environment-wide groups without explicit authorization. User approved only the separate one-time short TokenHub probe; it passed. Do not treat that as permission to disable groups.
+- Recompile mini-program and verify one authenticated metered request, reported cost, and refreshed balance. Web Preview only; no production promotion or PR merge.

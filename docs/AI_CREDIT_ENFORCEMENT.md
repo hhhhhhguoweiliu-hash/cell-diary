@@ -27,3 +27,12 @@ Deploy the three functions using `cloudbaserc.ai-billing.json`; preserve existin
 5. A process kill or database outage after reservation can leave a `reserved` charge. Inspect the immutable ledger and provider outcome before reconciliation; do not blindly refund active requests. Ordinary handled provider failures refund automatically. No automatic stale-charge sweep is enabled in this revision.
 
 Live deployment, platform permissions and real-device acceptance are recorded separately in `.ai/STATE.md`; local tests alone do not establish them.
+
+## 2026-09-16 acceptance
+
+- Deployed and read back analyzeMicroscope/webDiary/syncDiary; existing environment variables preserved. CLI updated timeouts to 120/30/30 seconds but retained existing Nodejs16.13 runtimes (runtime migration is not claimed).
+- Live isolated wallet acceptance PASS: 5 credits consumed as 2 then 3; next request denied at zero; concurrent last-balance reservation has one winner; duplicate settlement/refund and wrong capability verified; 3 charges and 6 ledger entries. Synthetic rows were precisely cleaned and absence verified. Real paid wallet unchanged.
+- Wallet, charges, AI ledger, payment orders/ledger, Web sessions and pairing codes are ADMINONLY, read back after changes. No client-side direct DB access to these collections exists in the current mini-program.
+- One explicitly authorized synthetic TokenHub connectivity probe passed. Live mini function rejects missing trusted OpenID. Device-authenticated new-client invocation remains to be accepted.
+- Billing protocol version 2 is required before Web reservation, so old clients cannot strand credits without a settlement capability. Preview must include the matching route change.
+- Direct CloudBase model groups remain enabled: platform-wide disable requires explicit user approval; requested, not yet received. Source removal alone is not full legacy revocation.
