@@ -123,3 +123,6 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 ### TASK-20260918-RETENTION implementation checkpoint
 - DONE locally and cloud: editing, recap, shared community, moderation bridge, refund replay safety; tests and synthetic browser workflow passed.
 - Delivery in progress: PR/CI/deployment check; no real payment repeated and no production demo data seeded.
+
+### TASK-20260918-RETENTION — DELIVERED
+- PR #56 merged, all CI green; live community Web and backend verified; developer build 3.2.344 uploaded and QR generated. Real-device acceptance and WeChat formal publication remain owner actions.

@@ -58,3 +58,10 @@
 - [腾讯文档协作与分享说明](https://cloud.tencent.com/document/product/1663/103166)：分享范围和协作权限分开。这里采用无需登录阅读、连接身份后参与、明确确认公开。
 
 这些实践支持设计取舍，不证明显微日记会自动获得大流量。可持续的传播理由是“这段内容能帮到另一个具体的人”。
+
+## 最终交付记录
+
+- [PR #56](https://github.com/hhhhhhguoweiliu-hash/cell-diary/pull/56) 已合并，merge commit `3c45a9b`；实现提交 `62b006f`、`096b233`。PR 与 main 检查均通过。
+- [正式社区](https://cell-diary.vercel.app/community) 已部署，浏览器和正式 API 匿名读取通过，社区保持真实空白状态。
+- [小程序开发版上传](https://github.com/hhhhhhguoweiliu-hash/cell-diary/actions/runs/35339129710) 成功，版本 **3.2.344**；[预览二维码流程](https://github.com/hhhhhhguoweiliu-hash/cell-diary/actions/runs/35339129662) 成功。尚未代用户提交微信审核或正式发布。
+- 手机验收：打开已有记录 → 补充备注并保存 → 确认照片仍在且没有多一条记录 → 回到 Cell 查看最近操作 → 检查并复制摘要。网页用连接码登录后发一条真实且可公开的问题，让一位自愿同学回复并从分享链接重新打开。

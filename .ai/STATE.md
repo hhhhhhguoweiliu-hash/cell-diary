@@ -168,3 +168,10 @@ tag 说明已经明确记录这一决定。
 - virtualPayNotify and webDiary deployed; callback valid/invalid signature PASS; environments preserved except explicitly added community flag and protected WeChat moderation credentials. Four community collection ACLs ADMINONLY; live anonymous filters + denied anonymous publish PASS.
 - Generic contentCheck invoke lacks WeChat OpenAPI context (-501001); official WeChat HTTP function bridge tested PASS and deployed. Existing mini contentCheck untouched. Old model access untouched.
 - Next: GitHub PR checks and deployment readiness. Device acceptance and WeChat review/release require account owner. See docs/RECORD_EDIT_COMMUNITY_RELEASE.md.
+
+## 2026-09-18 — delivered
+- PR #56 merged as 3c45a9b (implementation commits 62b006f, 096b233), pushed. All PR and main CI checks green.
+- Production Web deployment 6523197143 succeeded. https://cell-diary.vercel.app/community verified in browser and via its API: anonymous read succeeds, genuine empty community, no browser errors. Protected Preview is not used as public delivery.
+- WeChat developer upload 35339129710 succeeded: version 3.2.344. Preview workflow 35339129662 succeeded; QR artifact generated. WeChat formal review/release not performed.
+- Original C:/00000/mnt/data/CELL-DIARY-V02 main fast-forwarded to release; pre-existing untracked marketing files left intact.
+- User-only next steps: real-device editing/recap acceptance, decide WeChat submission/release, initial willing community participation and judgment on reports. No unresolved credential request.
