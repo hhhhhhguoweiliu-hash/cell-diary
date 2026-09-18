@@ -74,6 +74,8 @@ function buildAIObservations(ai){
 Page({
   data:{id:'',record:null,cell:null,imageItems:[],aiObservations:[],cloudImageBusy:-1,timeEditOpen:false,recordDate:'',recordTime:'',maxRecordDate:''},
   onLoad(options){this.setData({id:options.id||''});this.load()},
+  onShow(){if(this.data.id)this.load()},
+  editRecord(){wx.navigateTo({url:`/pages/add/add?recordId=${encodeURIComponent(this.data.id)}`})},
   load(){
     const r=storage.getRecord(this.data.id)
     if(!r){wx.showToast({title:'记录不存在',icon:'none'});return}
@@ -86,7 +88,7 @@ Page({
     const plating=recordOperations.normalizePlating(r)
     const tiffFiles=storage.normalizeTiffFiles(r.tiffFiles).map(item=>Object.assign({},item,{sizeText:formatBytes(item.size)}))
     const hasPlatingDetails=!!(plating.plateId||plating.plateFormat||plating.wells.length||plating.seedingDensity||plating.volume)
-    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),enteredAtText:r.enteredAt?fmt.formatDateTime(r.enteredAt):'',scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails,tiffFiles}),cell,imageItems,aiObservations,recordDate:datePart(r.createdAt),recordTime:timePart(r.createdAt),maxRecordDate:datePart(Date.now())})
+    this.setData({record:Object.assign({},r,{tags:Array.isArray(r.tags)?r.tags:[],isKey:!!r.isKey,createdAtText:fmt.formatDateTime(r.createdAt),enteredAtText:r.enteredAt?fmt.formatDateTime(r.enteredAt):'',editedAtText:r.editedAt?fmt.formatDateTime(r.editedAt):'',scoreText:scoreText[r.score]||'未评级',operationText:recordOperations.operationText(r),plating:Object.assign({},plating,{formatText:recordOperations.effectivePlateFormat(plating),wellsText:plating.wells.join('、')}),hasPlatingDetails,tiffFiles}),cell,imageItems,aiObservations,recordDate:datePart(r.createdAt),recordTime:timePart(r.createdAt),maxRecordDate:datePart(Date.now())})
   },
   toggleRecordTimeEdit(){
     if(!this.data.record)return

@@ -116,3 +116,6 @@
 
 #### TASK-AI-CREDIT-ENFORCEMENT checkpoint
 - Backend/source/tests/deployment/live isolated billing DONE. Remaining BLOCKED on explicit legacy-model disable approval and real-device recompile/acceptance. Do not merge PR #55 or promote Web production.
+
+## TASK-20260918-RETENTION — RUNNING
+User authorized: fix completed-record editing and refund replay; deliver bounded cross-user Web community and useful sharing; verify, commit and report genuine release blockers. Preserve privacy, free data access, current mini source root and old model access.

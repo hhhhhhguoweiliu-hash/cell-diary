@@ -155,3 +155,9 @@ tag 说明已经明确记录这一决定。
 8. `CHANGELOG.md`
 
 一句话：显微日记已经进入“可商业化 alpha”状态：跨端记录/云图 + 服务端 AI credits + 微信虚拟支付 + exactly-once 到账均已形成；下一步是轻回归、安全轮换和真实用户/付费验证，而不是继续重复修旧链路。
+
+## 2026-09-18 — record editing, payment safety and community delivery
+- Base refreshed to origin/main 5929f44; isolated branch feat/record-edit-community-growth. User authorizes implementing audit findings and reported record-editing friction; old model entry points remain enabled.
+- Payment refund/delivery replay fixed locally using durable fulfillment evidence; new regression checks pass.
+- Mini record editing reuses the existing form; original ID, entry time, media, cloud links and AI history preserved; stale/deleted edits fail safely. Tests and release guard pass.
+- Web community and meaningful sharing implementation in progress; do not describe local-only posts as a live community. No new paid service purchased.

@@ -113,6 +113,26 @@ function updateRecordTime(id,value){
   return updated
 }
 
+function editObservation(id,form,expectedSnapshot){
+  const record=getRecord(id);if(!record)throw new Error('RECORD_NOT_FOUND')
+  if(!expectedSnapshot||JSON.stringify(record)!==expectedSnapshot)throw new Error('RECORD_EDIT_CONFLICT')
+  const createdAt=resolveObservationTime(form.recordedAt,Date.now())
+  const confluence=Number(form.confluence)
+  if(!Number.isFinite(confluence)||confluence<0||confluence>100)throw new Error('INVALID_CONFLUENCE')
+  const operations=recordOperations.normalizeOperations(form)
+  const patch={createdAt,confluence,operations,operation:operations[0],
+    plating:recordOperations.hasOperation({operations},'铺板')?recordOperations.normalizePlating(form):null,
+    tags:cleanTags(form.tags),isKey:!!form.isKey,contamination:!!form.contamination,detachment:!!form.detachment,
+    score:['good','watch','bad'].includes(form.score)?form.score:record.score,
+    editedAt:Date.now(),editCount:Number(record.editCount||0)+1}
+  for(const key of ['passage','condition','experimentGroup','morphology','medium','note','nextActionType','nextActionDate'])patch[key]=String(form[key]??'').trim()
+  // Cloud images and AI refer to image indices. Text edits preserve all assets,
+  // record identity, original entry time, unknown fields and AI history.
+  const updated=updateRecord(id,patch)
+  refreshCellSnapshot(record.cellId)
+  return updated
+}
+
 function refreshCellSnapshot(cellId) {
   const records=getRecords(cellId).sort((a,b)=>b.createdAt-a.createdAt); const latest=records[0]
   if(!latest) return updateCell(cellId,{lastConfluence:null,lastScore:'',lastRecordAt:0})
@@ -170,4 +190,4 @@ function migrateLegacy() {
 function ensureData() { if(!wx.getStorageSync(CELLS_KEY)) saveCells([]); if(!wx.getStorageSync(RECORDS_KEY)) saveRecords([]); migrateLegacy(); if(cloudSync.hasConsent())setTimeout(()=>cloudSync.flush().catch(()=>{}),1200) }
 function clearAll() { wx.removeStorageSync(CELLS_KEY); wx.removeStorageSync(RECORDS_KEY); wx.removeStorageSync(MIGRATION_KEY); saveCells([]); saveRecords([]); wx.setStorageSync(MIGRATION_KEY,true); cloudSync.queueMutation({op:'clearAll'}) }
 
-module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,updateRecord,updateRecordTime,normalizeTiffFiles,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,mergeCloudSnapshot,ensureData,clearAll }
+module.exports={ getCells,saveCells,getCell,createCell,updateCell,removeCell,archiveCell,getAllRecords,getRecords,getRecord,addObservation,editObservation,updateRecord,updateRecordTime,normalizeTiffFiles,normalizeImageMeta,updateImageMeta,removeRecord,buildBackup,restoreBackup,mergeCloudSnapshot,ensureData,clearAll }

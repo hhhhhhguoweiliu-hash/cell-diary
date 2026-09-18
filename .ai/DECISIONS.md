@@ -75,3 +75,8 @@
 - ChatGPT：汇总、去重、拆任务、排优先级、维护跨项目/跨会话状态。
 - Codex：编码、测试、修复、commit、把对话中的重要信息落库。
 - 状态：ACTIVE
+
+## 2026-09-18 — existing-user value and community
+- User reports 87 free users; paid entry not publicly launched. Minimize cash/time input and fund growth through service revenue.
+- Web community is a strongly requested experience. Prioritize bounded real interaction and useful sharing over ornamental gamification.
+- Users must be able to correct completed observations without deleting/recreating records.

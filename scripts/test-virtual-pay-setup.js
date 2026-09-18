@@ -109,6 +109,27 @@ async function test() {
   assert.equal(JSON.parse((await main(event)).body).ErrCode, 0)
   assert.deepEqual(rows.get(`cell_diary_storage_usage/${id(owner)}`), first)
   assert.equal([...rows.keys()].filter(k => k.startsWith('cell_diary_payment_ledger/')).length, 1)
+  const refund = { ...event, body: JSON.stringify({ Event: 'xpay_refund_notify', OutTradeNo: order, RefundFee: 1490 }) }
+  assert.equal(JSON.parse((await main(refund)).body).ErrCode, 0)
+  assert.equal(rows.get(orderKey).status, 'refund_pending_review')
+  const refunded = structuredClone([...rows])
+  assert.equal(JSON.parse((await main(refund)).body).ErrCode, 0)
+  assert.deepEqual([...rows], refunded, 'duplicate refund is a no-op')
+  assert.equal(JSON.parse((await main(event)).body).ErrCode, 0)
+  assert.deepEqual([...rows], refunded, 'delivery after refund cannot grant or overwrite either ledger')
+  // Durable ledger still prevents grants if a legacy/manual process changes status.
+  rows.set(orderKey, { ...rows.get(orderKey), status: 'pending', fulfilledAt: 0 })
+  assert.equal(JSON.parse((await main(event)).body).ErrCode, 0)
+  assert.deepEqual(rows.get(`cell_diary_storage_usage/${id(owner)}`), first)
+  const earlierOrder = 'refund-before-delivery'
+  const earlierKey = `cell_diary_virtual_pay_orders/${id(`pay|${earlierOrder}`)}`
+  rows.set(earlierKey, { ownerOpenId: owner, productId: 'starter_bundle', status: 'pending', priceCents: 1490, env: 0, grant: products[2].grant })
+  const withOrder = payload => ({ ...event, body: JSON.stringify({ ...payload, OutTradeNo: earlierOrder }) })
+  assert.equal(JSON.parse((await main(withOrder(JSON.parse(refund.body)))).body).ErrCode, 0)
+  assert.equal(JSON.parse((await main(withOrder(JSON.parse(event.body)))).body).ErrMsg, 'PAYMENT_REFUND_REVIEW_REQUIRED')
+  assert.deepEqual(rows.get(`cell_diary_storage_usage/${id(owner)}`), first, 'refund-first delivery cannot grant')
+  assert.equal(rows.get(earlierKey).status, 'refund_pending_review')
+  console.log('Refund/delivery reordering, replay and durable grant ledger: PASS')
   console.log('Setup merge/fail-closed/catalog/challenge + actual callback sequential replay: PASS')
 }
 test().catch(error => { console.error(error); process.exitCode = 1 })

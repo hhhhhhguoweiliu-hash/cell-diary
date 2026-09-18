@@ -1,5 +1,7 @@
 <view class="container" wx:if="{{record}}">
   <view class="detail-head"><view><view class="cell-name">{{cell.alias || record.cellName}}</view><view class="muted small">{{record.createdAtText}} · <text class="time-edit-link" bindtap="toggleRecordTimeEdit">{{timeEditOpen?'取消修改':'修改时间'}}</text></view><view wx:if="{{record.enteredAtText}}" class="muted tiny">实际录入：{{record.enteredAtText}}</view></view><view class="head-badges"><view wx:if="{{record.isKey}}" class="key-badge">★ 关键</view><view class="score score-{{record.score}}">{{record.scoreText}}</view></view></view>
+  <button class="btn-ghost" bindtap="editRecord">补充 / 修改记录</button>
+  <view wx:if="{{record.editedAtText}}" class="small muted">最近修改：{{record.editedAtText}}</view>
   <view wx:if="{{timeEditOpen}}" class="card section time-edit-card">
     <view class="section-title">修改记录时间</view>
     <view class="small muted time-edit-hint">这里表示实验实际发生时间。修改后会自动重排时间线；录入时间不会改变。</view>
