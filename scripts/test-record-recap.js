@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict')
+const {recentOperations,buildRecap}=require('../miniprogram/utils/record-recap')
+const records=[{id:'private-id',createdAt:100000,operation:'换液',confluence:null,note:'PRIVATE_NOTE',images:['PRIVATE_IMAGE'],ai:{secret:'PRIVATE_AI'}},
+  {id:'recent-id',createdAt:200000,operations:['传代','铺板'],confluence:30,score:'watch'}]
+const original=JSON.stringify(records)
+const recent=recentOperations(records)
+assert.equal(recent.find(x=>x.operation==='换液').recordId,'private-id')
+assert.equal(recent.find(x=>x.operation==='加药').time,'暂无记录')
+const recap=buildRecap({name:'Synthetic cell',alias:'PRIVATE_ALIAS'},records)
+for(const privateValue of ['PRIVATE_NOTE','PRIVATE_IMAGE','PRIVATE_AI','PRIVATE_ALIAS','private-id'])assert.equal(recap.includes(privateValue),false)
+assert.ok(recap.includes('汇合度 未填写'))
+assert.equal(recap.includes('汇合度 0%'),false)
+assert.ok(recap.includes('传代 → 铺板'))
+assert.equal(JSON.stringify(records),original)
+assert.ok(buildRecap({name:'Synthetic'},[]).includes('还没有观察记录'))
+console.log('Record recap PASS: most recent operations, missing data, no notes/images/IDs/AI leakage, no mutation')
+
+const {buildSummary}=require("../miniprogram/utils/experiment-summary")
+assert.equal(buildSummary({},[{confluence:80}]).status,"尚未评级")
+assert.equal(buildSummary({},[{confluence:null}]).confluence,"暂无数据")

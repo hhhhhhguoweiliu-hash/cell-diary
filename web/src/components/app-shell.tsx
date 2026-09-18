@@ -18,7 +18,7 @@ const navigation = [
   { href: "/microscopy-import", label: "显微图片", icon: "⌗" },
 ];
 
-const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/sync", "/protocols", "/ai"].includes(item.href));
+const mobileNavigation = navigation.filter((item) => ["/", "/cells", "/sync", "/community", "/protocols", "/ai"].includes(item.href));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { state, source } = useData();

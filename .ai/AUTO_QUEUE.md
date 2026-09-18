@@ -119,3 +119,7 @@
 
 ## TASK-20260918-RETENTION — RUNNING
 User authorized: fix completed-record editing and refund replay; deliver bounded cross-user Web community and useful sharing; verify, commit and report genuine release blockers. Preserve privacy, free data access, current mini source root and old model access.
+
+### TASK-20260918-RETENTION implementation checkpoint
+- DONE locally and cloud: editing, recap, shared community, moderation bridge, refund replay safety; tests and synthetic browser workflow passed.
+- Delivery in progress: PR/CI/deployment check; no real payment repeated and no production demo data seeded.

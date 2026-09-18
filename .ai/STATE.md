@@ -161,3 +161,10 @@ tag 说明已经明确记录这一决定。
 - Payment refund/delivery replay fixed locally using durable fulfillment evidence; new regression checks pass.
 - Mini record editing reuses the existing form; original ID, entry time, media, cloud links and AI history preserved; stale/deleted edits fail safely. Tests and release guard pass.
 - Web community and meaningful sharing implementation in progress; do not describe local-only posts as a live community. No new paid service purchased.
+
+## 2026-09-18 — implementation acceptance checkpoint
+- Record editing, last-operation lookup, local help/handoff recap and shared text community implemented on feat/record-edit-community-growth. Payment safety checkpoint: 62b006f.
+- Full mini CI-equivalent regressions PASS. Community concurrency/ownership/moderation/withdrawal tests PASS. Browser synthetic two-account publish/reply, anonymous read, author withdrawal and 390px layout PASS; no synthetic production posts.
+- virtualPayNotify and webDiary deployed; callback valid/invalid signature PASS; environments preserved except explicitly added community flag and protected WeChat moderation credentials. Four community collection ACLs ADMINONLY; live anonymous filters + denied anonymous publish PASS.
+- Generic contentCheck invoke lacks WeChat OpenAPI context (-501001); official WeChat HTTP function bridge tested PASS and deployed. Existing mini contentCheck untouched. Old model access untouched.
+- Next: GitHub PR checks and deployment readiness. Device acceptance and WeChat review/release require account owner. See docs/RECORD_EDIT_COMMUNITY_RELEASE.md.

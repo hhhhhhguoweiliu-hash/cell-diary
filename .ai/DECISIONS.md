@@ -80,3 +80,8 @@
 - User reports 87 free users; paid entry not publicly launched. Minimize cash/time input and fund growth through service revenue.
 - Web community is a strongly requested experience. Prioritize bounded real interaction and useful sharing over ornamental gamification.
 - Users must be able to correct completed observations without deleting/recreating records.
+
+### 2026-09-18 — community scope and sharing
+- First shared Web release is text discussion with explicit consent, anonymous read links, authenticated writes, author withdrawal and reports. Existing local drafts never publish automatically.
+- Low-budget retention experiment: accurate correction, last operations, contextual help and follow-up outcomes. Do not infer health from confluence or invent experimental conclusions.
+- Free records/community; existing paid AI/storage unchanged. Old model entry points stay open as user requested.

@@ -13,6 +13,8 @@ on:
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - "scripts/test-sync-entitlement-policy.js"
+      - "scripts/test-community.js"
+      - "scripts/test-community-moderation.js"
       - ".github/workflows/web-network-ci.yml"
   push:
     branches: [main]
@@ -27,6 +29,8 @@ on:
       - "shared/contracts/**"
       - "scripts/validate-contracts.mjs"
       - "scripts/test-sync-entitlement-policy.js"
+      - "scripts/test-community.js"
+      - "scripts/test-community-moderation.js"
       - ".github/workflows/web-network-ci.yml"
   workflow_dispatch:
 
@@ -46,6 +50,11 @@ jobs:
 
       - name: Test transactional AI billing and model gates
         run: node scripts/test-ai-billing.js
+
+      - name: Test shared community permissions and lifecycle
+        run: |
+          node scripts/test-community.js
+          node scripts/test-community-moderation.js
 
       - name: Guard sync consent, multi-image AI, credits and payment policy
         run: node scripts/test-sync-entitlement-policy.js
