@@ -34,3 +34,5 @@ ChatGPT PM 后续整理时负责：
 4. 需要用户拍板的，给用户做简短决策摘要；
 5. 只有用户确认实施后，才提升为 `AUTO_QUEUE.md` 的任务；
 6. 被拒绝或延后的想法保留记录，避免未来反复讨论同一件事。
+## 2026-09-18 — retention hypotheses to validate
+- Experienced students lose novelty; test repeated value in finding previous operations, comparing changes, getting peer feedback and handing over work. These are hypotheses, not proven new pain points or permission for unlimited features.

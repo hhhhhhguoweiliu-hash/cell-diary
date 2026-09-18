@@ -3,6 +3,7 @@ const fmt=require('../../utils/format')
 const experimentSummary=require('../../utils/experiment-summary')
 const recordOperations=require('../../utils/record-operations')
 const reminders=require('../../utils/reminders')
+const recap=require('../../utils/record-recap')
 
 // Mini-program release policy: AI/assistant features are disabled here.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
@@ -37,10 +38,14 @@ Page({
       keyEventCount:sourceRecords.filter(r=>r.isKey||['传代','冻存','复苏','加药','转染'].some(op=>recordOperations.hasOperation(r,op))).length,
       currentPassage:cell.passage||'-'
     }
-    this.setData({cell:viewCell,records,trend,due,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary,lifecycle})
+    this.setData({cell:viewCell,records,trend,due,photos:photos.slice(0,12),tagSummary,keyCount,favoriteCount,summary,lifecycle,recentOperations:recap.recentOperations(sourceRecords)})
     wx.setNavigationBarTitle({title:cell.alias||cell.name})
   },
   addRecord(){wx.navigateTo({url:`/pages/add/add?cellId=${this.data.id}`})},
+  openRecap(){this.setData({recapOpen:!this.data.recapOpen,recapText:recap.buildRecap(this.data.cell,storage.getRecords(this.data.id))})},
+  editRecap(e){this.setData({recapText:e.detail.value})},
+  copyRecap(){wx.setClipboardData({data:this.data.recapText||'',success:()=>wx.showToast({title:'摘要已复制',icon:'success'})})},
+  askWithContext(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}&mode=help`})},
   async manageReminder(){
     wx.showLoading({title:'查询提醒'})
     try{
@@ -52,7 +57,7 @@ Page({
 取消后不会影响本地的“下一步”记录。`,confirmText:'取消提醒',cancelText:'保留提醒',success:res=>{if(res.confirm)reminders.cancelByCell(this.data.id).then(()=>wx.showToast({title:'提醒已取消',icon:'success'})).catch(err=>wx.showToast({title:reminders.friendlyError(err),icon:'none'}))}})
     }catch(err){wx.hideLoading();wx.showToast({title:reminders.friendlyError(err),icon:'none'})}
   },
-  openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
+  openRecord(e){if(!e.currentTarget.dataset.id)return;wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
   previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
   compare(){wx.navigateTo({url:`/pages/compare/compare?cellId=${this.data.id}`})},
   growth(){wx.navigateTo({url:`/pages/growth/growth?cellId=${this.data.id}`})},

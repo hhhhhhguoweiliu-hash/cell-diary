@@ -5,6 +5,8 @@ const app=tcb.init({env:tcb.SYMBOL_CURRENT_ENV})
 const db=app.database()
 const _=db.command
 const billing=require('./ai-billing').createBilling(db)
+const communityModule=require('./community')
+const community=communityModule.createCommunity({db,moderate:require('./community-moderation').createTextModerator()})
 
 const CELLS='cell_diary_cells'
 const RECORDS='cell_diary_records'
@@ -32,6 +34,7 @@ const TRAINING_REWARD_PER_IMAGE=2
 const SPACE_GRACE_MS=45*24*60*60*1000
 const ACTIONS=new Set(['redeemPairCode','status','unlink','snapshot','pushSnapshot','spaceStatus','setPreferences','prepareVisionImage','authorizeVisionImage','deleteVisionImage','reserveAiCredits','settleAiCredits','refundAiCredits','contributeImages','revokeContribution','contributionStatus'])
 let collectionsReady=false
+for(const action of communityModule.ACTIONS)ACTIONS.add(action)
 let collectionsReadyPromise=null
 
 function now(){return Date.now()}
@@ -218,7 +221,16 @@ exports.main=async(event,context)=>{
     await ensureCollections()
     const body=parseBody(event,context),action=clean(body&&body.action,40),token=clean(body&&body.sessionToken,500)
     let result
-    if(action==='redeemPairCode')result=await redeem(body.code,body,event,context)
+    if(communityModule.ACTIONS.includes(action)){
+      // Enabled only after all community collections have ADMINONLY readback.
+      if(process.env.COMMUNITY_ENABLED!=='true')throw new Error('COMMUNITY_UNAVAILABLE')
+      const publicRead=action==='communityList'||action==='communityGet'
+      let owner=''
+      if(token){try{owner=(await requireSession(token)).ownerOpenId}catch(error){if(!publicRead)throw error}}
+      if(!publicRead&&!owner)throw new Error('WEB_SESSION_REQUIRED')
+      result=await community.dispatch(action,body,owner)
+    }
+    else if(action==='redeemPairCode')result=await redeem(body.code,body,event,context)
     else if(action==='status')result=await status(token)
     else if(action==='unlink')result=await unlink(token)
     else if(action==='snapshot')result=await snapshot(token)

@@ -114,11 +114,15 @@ async function fulfill(fields){
   try{
     const order=firstDoc(await tx.collection(ORDERS).doc(orderId).get())
     validatePaidOrder(order,fields)
-    if(order.status==='fulfilled'){
+    // Refund review changes order.status; the committed grant must remain final.
+    const paidLedger=firstDoc(await tx.collection(LEDGER).doc(ledgerId).get())
+    if(order.status==='fulfilled'||order.fulfilledAt||paidLedger){
       await tx.rollback().catch(()=>{})
       return {idempotent:true,outTradeNo:fields.outTradeNo}
     }
     if(order.status==='refunded')throw new Error('PAYMENT_ORDER_ALREADY_REFUNDED')
+    if(order.status==='refund_pending_review'||order.refundStatus==='recorded')throw new Error('PAYMENT_REFUND_REVIEW_REQUIRED')
+    if(order.status!=='pending')throw new Error('PAYMENT_ORDER_NOT_PENDING')
     const owner=order.ownerOpenId,usageId=usageDocId(owner),usageRow=firstDoc(await tx.collection(USAGE).doc(usageId).get())||{},w=wallet(usageRow),grant=order.grant||{}
     const aiPaidCredits=integer(grant.aiPaidCredits,0,100000000),spaceBytes=integer(grant.spaceBytes,0,1024*1024*1024*1024),spaceDays=integer(grant.spaceDays,0,3650),spacePlan=clean(grant.spacePlan||order.productId,80)
     const refundDebt=Math.max(0,Number(usageRow.aiCreditsPaidRefundDebt||0)),creditAgainstDebt=Math.min(refundDebt,aiPaidCredits),creditedAi=aiPaidCredits-creditAgainstDebt

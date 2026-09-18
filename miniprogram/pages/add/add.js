@@ -40,7 +40,7 @@ function buildWellGrid(format,selected){
 
 Page({
   data:{
-    cellId:'',cell:null,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1,reminderBusy:false,reminderTouched:false,
+    cellId:'',cell:null,editingId:'',saving:false,latestRecord:null,customConditionVisible:false,passageAutoIncremented:false,today:'',tiffBusy:false,tiffCanvasWidth:1,tiffCanvasHeight:1,reminderBusy:false,reminderTouched:false,
     conditions:['常氧','缺氧','低血清','无血清','其他'],
     groupPresets:['正常对照','阴性对照','阳性对照','处理组'],
     morphologies:['正常','铺路石样','梭形','圆缩','极化明显','碎片增多','状态不均一','其他'],
@@ -53,6 +53,7 @@ Page({
     form:{recordDate:'',recordTime:'',passage:'',condition:'',experimentGroup:'',tags:[],isKey:false,confluence:70,morphology:'',medium:'',operation:'无操作',operations:['无操作'],plating:{plateId:'',plateFormat:'',customPlateFormat:'',wells:[],seedingDensity:'',volume:''},score:'good',contamination:false,detachment:false,images:[],tiffFiles:[],note:'',ai:null,nextActionType:'',nextActionDate:'',reminderEnabled:false,reminderTime:'09:00',reminderTemplateId:'',reminderConfigVersion:0}
   },
   onLoad(options){
+    if(options.recordId){this.loadEditRecord(options.recordId);return}
     const cell=storage.getCell(options.cellId||'')
     if(!cell){wx.showModal({title:'无法记录',content:'请先建立细胞档案。',showCancel:false,success:()=>wx.navigateBack()});return}
     const latest=storage.getRecords(cell.id).sort((a,b)=>b.createdAt-a.createdAt)[0]||null
@@ -77,8 +78,24 @@ Page({
     }
     this.setData({cellId:cell.id,cell,latestRecord,today:inputDate(now),customConditionVisible,customPlateFormatVisible:inheritedPlateFormat==='其他',wellGrid:buildWellGrid(inheritedPlateFormat,[]),form:Object.assign({},this.data.form,inherited)})
   },
+  loadEditRecord(recordId){
+    const record=storage.getRecord(recordId),cell=record&&storage.getCell(record.cellId)
+    if(!record||!cell){wx.showModal({title:'无法编辑',content:'这条记录已不存在，请返回后刷新。',showCancel:false,success:()=>wx.navigateBack()});return}
+    this.editSnapshot=JSON.stringify(record)
+    this.originalRecord=clone(record)
+    const operations=recordOperations.normalizeOperations(record),plating=recordOperations.normalizePlating(record)
+    const tags=[...new Set(this.data.recordTags.map(x=>x.label).concat(record.tags||[]))]
+    this.setData({editingId:record.id,cellId:record.cellId,cell,latestRecord:null,today:inputDate(Date.now()),
+      customConditionVisible:!!record.condition&&!this.data.conditions.includes(record.condition),
+      customPlateFormatVisible:plating.plateFormat==='其他',wellGrid:buildWellGrid(plating.plateFormat,plating.wells),selectedWellText:wellSelectionText(plating.wells),
+      operationOptions:buildOperationOptions(operations),operationSummary:operations.join(' → '),platingVisible:operations.includes('铺板'),
+      recordTags:tags.map(label=>({label,selected:(record.tags||[]).includes(label)})),
+      form:Object.assign({},this.data.form,clone(record),{recordDate:inputDate(record.createdAt),recordTime:inputTime(record.createdAt),operations,plating,reminderEnabled:false})})
+    if(wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'补充 / 修改记录'})
+  },
   onShow(){this.consumeDesktopImportPending()},
   consumeDesktopImportPending(){
+    if(this.data.editingId)return
     let pending=null
     try{pending=wx.getStorageSync(DESKTOP_IMPORT_PENDING_KEY)}catch(err){}
     if(!pending||!Array.isArray(pending.items))return
@@ -138,7 +155,7 @@ Page({
       'form.operations':next,'form.operation':next[0],operationOptions:buildOperationOptions(next),
       operationSummary:next.join(' → '),platingVisible:next.includes('铺板')
     }
-    if(hasPassage&&!hadPassage&&currentPassage!==''&&Number.isFinite(Number(currentPassage))){
+    if(!this.data.editingId&&hasPassage&&!hadPassage&&currentPassage!==''&&Number.isFinite(Number(currentPassage))){
       patch['form.passage']=String(Number(currentPassage)+1);patch.passageAutoIncremented=true
     }else if(hadPassage&&!hasPassage&&this.data.passageAutoIncremented&&currentPassage!==''&&Number.isFinite(Number(currentPassage))){
       patch['form.passage']=String(Math.max(0,Number(currentPassage)-1));patch.passageAutoIncremented=false
@@ -279,6 +296,7 @@ Page({
   saveFile(tempFilePath){return new Promise((resolve,reject)=>wx.saveFile({tempFilePath,success:r=>resolve(r.savedFilePath),fail:reject}))},
   previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.form.images})},
   removeImage(e){
+    if(this.data.editingId)return
     const index=Number(e.currentTarget.dataset.index),images=[...this.data.form.images],removed=images.splice(index,1)[0]
     const tiffFiles=[...(this.data.form.tiffFiles||[])],source=tiffFiles.find(item=>item.previewPath===removed)||null
     const nextTiffs=source?tiffFiles.filter(item=>item.id!==source.id):tiffFiles
@@ -287,6 +305,7 @@ Page({
     if(source)this.removeSavedFile(source.originalPath)
   },
   finishAfterSave(form){
+    if(this.data.editingId){this.leaveRecordPage();return}
     const records=storage.getRecords(this.data.cellId).sort((a,b)=>a.createdAt-b.createdAt)
     const dayCount=uniqueRecordDays(records)
     let prompt=null
@@ -314,9 +333,12 @@ Page({
   },
   leaveRecordPage(){wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:`/pages/cell/cell?id=${this.data.cellId}`})})},
   async save(){
+    if(this.data.saving||this.saved)return
+    this.setData({saving:true})
     try{
       const form=clone(this.data.form)
-      const recordedAt=observationTime(form.recordDate,form.recordTime)
+      const unchangedTime=this.originalRecord&&form.recordDate===inputDate(this.originalRecord.createdAt)&&form.recordTime===inputTime(this.originalRecord.createdAt)
+      const recordedAt=unchangedTime?this.originalRecord.createdAt:observationTime(form.recordDate,form.recordTime)
       if(!Number.isFinite(recordedAt)){wx.showToast({title:'请选择有效记录时间',icon:'none'});return}
       if(recordedAt>Date.now()){wx.showToast({title:'记录时间不能晚于现在',icon:'none'});return}
       form.recordedAt=recordedAt
@@ -330,7 +352,9 @@ Page({
         const scheduledAt=reminders.combineLocal(form.nextActionDate,form.reminderTime)
         if(!Number.isFinite(scheduledAt)||scheduledAt<=Date.now()){wx.showToast({title:'提醒时间需要晚于现在',icon:'none'});return}
       }
-      const record=storage.addObservation(this.data.cellId,form)
+      const record=this.data.editingId?storage.editObservation(this.data.editingId,form,this.editSnapshot):storage.addObservation(this.data.cellId,form)
+      this.saved=true
+      if(this.data.editingId){this.editSnapshot=JSON.stringify(record);this.originalRecord=clone(record)}
       if(this.data.reminderTouched){
         try{
           if(form.reminderEnabled)await reminders.upsert({cell:this.data.cell,record,actionType:form.nextActionType,date:form.nextActionDate,time:form.reminderTime,templateId:form.reminderTemplateId,configVersion:form.reminderConfigVersion})
@@ -342,11 +366,12 @@ Page({
           return
         }
       }
-      wx.showToast({title:'记录已保存',icon:'success'})
+      wx.showToast({title:this.data.editingId?'修改已保存':'记录已保存',icon:'success'})
       setTimeout(()=>this.finishAfterSave(form),320)
     }catch(err){
       const message=String(err&&err.message||'')
-      wx.showToast({title:message==='RECORD_TIME_IN_FUTURE'?'记录时间不能晚于现在':'保存失败',icon:'none'})
-    }
+      if(message==='RECORD_EDIT_CONFLICT')wx.showModal({title:'记录已有更新',content:'本页未覆盖新内容。请先复制你补充的文字，返回详情后重新编辑。',showCancel:false})
+      else wx.showToast({title:message==='RECORD_TIME_IN_FUTURE'?'记录时间不能晚于现在':message==='RECORD_NOT_FOUND'?'记录已被删除':'保存失败',icon:'none'})
+    }finally{this.setData({saving:false})}
   }
 })

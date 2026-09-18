@@ -196,6 +196,7 @@ export default function SyncPage() {
       action={<span className={`ai-status ${status.linked ? "ready" : ""}`}>{status.linked ? "已关联小程序" : "尚未关联"}</span>}
     />
 
+    {status.linked && <p><Link className="button secondary" href="/community">前往实验交流社区</Link></p>}
     {!status.linked ? <section className="panel-card" style={{ maxWidth: 760 }}>
       <span className="card-kicker">LINK ACCOUNT</span>
       <h2>用小程序连接这台电脑</h2>

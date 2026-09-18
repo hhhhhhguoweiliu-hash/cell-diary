@@ -289,7 +289,7 @@ input:focus, textarea:focus, select:focus { border-color: #6d9880; box-shadow: 0
   .dev-banner { height: auto; min-height: 58px; padding: 10px 17px; }
   .dev-banner span { max-width: 245px; }
   .page-frame { padding: 28px 16px 92px; }
-  .mobile-nav { position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); padding: 7px; border: 1px solid rgba(255,255,255,.3); border-radius: 18px; background: rgba(18,55,44,.94); box-shadow: 0 14px 45px rgba(16,45,36,.28); backdrop-filter: blur(16px); }
+  .mobile-nav { position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 30; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 7px; border: 1px solid rgba(255,255,255,.3); border-radius: 18px; background: rgba(18,55,44,.94); box-shadow: 0 14px 45px rgba(16,45,36,.28); backdrop-filter: blur(16px); }
   .mobile-nav a { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; color: rgba(255,255,255,.72); font-size: 8px; }
   .mobile-nav span { font-family: Georgia, serif; font-size: 15px; }
   .page-header { display: block; }
@@ -319,3 +319,17 @@ input:focus, textarea:focus, select:focus { border-color: #6d9880; box-shadow: 0
   .public-timeline article > .media-image, .public-no-image { grid-column: 1 / -1; }
   .public-brand { padding: 0 18px; }
 }
+
+/* Small, readable community pilot; long scientific text must wrap on phones. */
+.community-intro, .community-thread, .community-local-drafts { margin: 20px 0; padding: 24px; }
+.community-intro p, .community-thread p { line-height: 1.8; }
+.community-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.community-search { display: flex; align-items: end; gap: 12px; margin: 20px 0; flex-wrap: wrap; }
+.community-search .field-label { flex: 1; min-width: 200px; }
+.community-consent { display: flex; align-items: start; gap: 10px; margin: 16px 0; line-height: 1.7; font-size: 13px; }
+.community-consent input { flex: 0 0 auto; width: auto; margin-top: 6px; }
+.community-notice { padding: 14px 18px; background: #eef3ee; border-radius: 12px; overflow-wrap: anywhere; }
+.community-thread h1 { font-size: clamp(22px, 4vw, 32px); overflow-wrap: anywhere; }
+.community-thread textarea { width: 100%; }
+.community-local-drafts > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
+@media (max-width: 600px) { .community-thread, .community-intro { padding: 18px; } .community-thread .form-actions, .community-post .form-actions { flex-wrap: wrap; } }

@@ -62,3 +62,8 @@
 - Payment/AppSecret blocker RESOLVED by user-reported successful payment and live single-fulfillment ledger/wallet readback.
 - Direct model group disable remains pending approval: cloudbase/hunyuan-exp/hunyuan-v3/hunyuan-image are still enabled. Automatic review rejected disabling the four environment-wide groups without explicit authorization. User approved only the separate one-time short TokenHub probe; it passed. Do not treat that as permission to disable groups.
 - Recompile mini-program and verify one authenticated metered request, reported cost, and refreshed balance. Web Preview only; no production promotion or PR merge.
+
+## 2026-09-18 — current release boundary supersedes old payment blockers
+- PR #55 has merged; payment acceptance and alpha tag were completed in the prior stage. Do not reopen old AppSecret/Checkout blockers. User explicitly requests keeping old model entry points open.
+- This iteration: code, cloud deployment, callback and community read checks complete. Human work remaining: accept the mini-program developer build on a real device, submit/release through WeChat if desired; recruit initial willing community participants and exercise judgment on reports. No credential paste requested.
+- Vercel connector currently lists zero projects despite GitHub having successful deployments for cell-diary; use GitHub deployment evidence rather than claiming connector access.

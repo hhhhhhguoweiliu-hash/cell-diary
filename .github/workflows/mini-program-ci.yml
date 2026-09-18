@@ -19,6 +19,8 @@ on:
       - "scripts/validate-mini-program.js"
       - "scripts/audit-privacy-apis.js"
       - "scripts/test-mini-record-operations.js"
+      - "scripts/test-record-edit.js"
+      - "scripts/test-record-recap.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
@@ -55,6 +57,8 @@ on:
       - "scripts/validate-mini-program.js"
       - "scripts/audit-privacy-apis.js"
       - "scripts/test-mini-record-operations.js"
+      - "scripts/test-record-edit.js"
+      - "scripts/test-record-recap.js"
       - "scripts/test-storage-upgrade-compatibility.js"
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
@@ -95,6 +99,11 @@ jobs:
 
       - name: Test record operation compatibility
         run: node scripts/test-mini-record-operations.js
+
+      - name: Test record editing and local recaps
+        run: |
+          node scripts/test-record-edit.js
+          node scripts/test-record-recap.js
 
       - name: Test storage upgrade compatibility
         run: node scripts/test-storage-upgrade-compatibility.js
