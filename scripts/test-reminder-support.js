@@ -38,7 +38,7 @@ if(view.indexOf('提醒时间')>view.indexOf('bindtap="enableReminderByTap"'))th
 if(view.includes('bindchange="onReminderToggle"'))throw new Error('requestSubscribeMessage must be driven by explicit tap, not switch change')
 for(const token of ["status:'pending'","status:'sent'","status:'cancelled'","status:'superseded'",'subscribeMessage.send','attempts>=3','miniProgramState(r.miniprogramState)','miniprogramState:miniProgramState(event.miniprogramState)'])if(!cloud.includes(token))throw new Error(`missing cloud reminder guard ${token}`)
 if(cloud.includes("miniprogramState:'formal'"))throw new Error('send path must not hard-code formal runtime during preview/trial testing')
-if(!cloud.includes("if(!action)return sendDue()"))throw new Error('timer entry must send due reminders')
+if(!cloud.includes("event.Type!=='Timer'")||!cloud.includes('TIMER_REQUIRED'))throw new Error('delivery must require the server timer')
 const openapi=(config.permissions&&config.permissions.openapi)||[]
 if(openapi.length!==1||openapi[0]!=='subscribeMessage.send')throw new Error('reminder service should only require subscribeMessage.send OpenAPI permission')
 const trigger=(config.triggers||[]).find(item=>item&&item.name==='reminder-every-5-min')

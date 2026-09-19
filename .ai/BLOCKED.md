@@ -1,5 +1,8 @@
 # BLOCKED — 需要用户或外部条件的问题
 
+> **2026-09-19 当前状态校正**：PR #55 已合并，默认 Web/小程序云函数 AI 路由已有服务端计费；旧模型组依用户要求仍启用。PR #56 已合并，社区已上线。旧章节的“PR55 冻结/计费尚未部署/等待关闭旧模型才能合并”是历史记录，不是当前执行指令。详见 `docs/RELEASE_AUDIT_2026-09-19.md`（在 docs 内引用时使用同目录文件）。
+
+
 用途：夜班遇到不能安全自行决定的问题时写这里，然后继续其他 `READY` 任务。
 
 ## BLOCK-WEB-PREVIEW — PR #52 远端预览验收
@@ -67,3 +70,9 @@
 - PR #55 has merged; payment acceptance and alpha tag were completed in the prior stage. Do not reopen old AppSecret/Checkout blockers. User explicitly requests keeping old model entry points open.
 - This iteration: code, cloud deployment, callback and community read checks complete. Human work remaining: accept the mini-program developer build on a real device, submit/release through WeChat if desired; recruit initial willing community participants and exercise judgment on reports. No credential paste requested.
 - Vercel connector currently lists zero projects despite GitHub having successful deployments for cell-diary; use GitHub deployment evidence rather than claiming connector access.
+
+## 当前外部确认项 — 2026-09-19
+- 微信跨端 AI 权益售卖是否符合当前规则：等待官方答复，问题文本见发行核查报告。
+- Web 社区主体/域名/接入所在地相关资质：需运营主体核实；未声称已经完成。
+- 提醒定时器恢复：代码/模拟发送测试已完成，启用会实际向用户发送已订阅通知，等待本次明确授权。
+- PR #13 仍 PARKED；旧模型保持开放是用户决定，不再列为 PR #55 的合并 blocker。

@@ -4,7 +4,7 @@ import { callWebDiary, WEB_SESSION_COOKIE } from "@/lib/server/web-diary";
 
 export const runtime = "nodejs";
 const actions: Record<string, string> = { list: "communityList", get: "communityGet", publish: "communityPublish", reply: "communityReply", withdraw: "communityWithdraw", withdrawReply: "communityWithdrawReply", report: "communityReport" };
-const fields = ["postId", "replyId", "requestId", "title", "body", "topic", "kind", "cursor", "mine", "unanswered", "publishConsent", "reason"];
+const fields = ["postId", "replyId", "requestId", "title", "body", "topic", "kind", "cursor", "mine", "unanswered", "publishConsent", "aiGenerated", "reason"];
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   const expected = new URL(request.url);

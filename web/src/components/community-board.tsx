@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/data-provider";
 import { PageHeader } from "@/components/ui";
-import { communityError, communityKinds, communityRequest, communityStarters, type CommunityFeed, type CommunityKind, type CommunityPost, type CommunityThread } from "@/lib/community";
+import { communityError, communityShareText, communityKinds, communityRequest, communityStarters, type CommunityFeed, type CommunityKind, type CommunityPost, type CommunityThread } from "@/lib/community";
 
 const date = (value: number) => new Date(value).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const DRAFT_KEY = "cell_diary_community_draft_v1";
@@ -21,10 +21,10 @@ function useRequestId() {
 async function sharePost(post: CommunityPost) {
   const url = `${window.location.origin}/community/${post.id}`;
   if (navigator.share) {
-    try { await navigator.share({ title: post.title, text: `${communityKinds[post.kind]} · ${post.topic || "细胞培养"}`, url }); return "已打开系统分享"; }
+    try { await navigator.share({ title: communityShareText(post), text: `${communityShareText(post)}\n${communityKinds[post.kind]} · ${post.topic || "细胞培养"}`, url }); return "已打开系统分享"; }
     catch (error) { if (error instanceof Error && error.name === "AbortError") return "已取消分享"; }
   }
-  await navigator.clipboard.writeText(`${post.title}\n${url}`);
+  await navigator.clipboard.writeText(`${communityShareText(post)}\n${url}`);
   return "链接已复制，可发给同学；对方无需登录即可阅读";
 }
 function PostCard({ post }: { post: CommunityPost }) {
@@ -33,6 +33,7 @@ function PostCard({ post }: { post: CommunityPost }) {
     <header><span className="community-kind">{communityKinds[post.kind]}</span><time dateTime={new Date(post.createdAt).toISOString()}>{date(post.createdAt)}</time></header>
     <div className="community-author">{post.author}{post.topic && <> · #{post.topic}</>}</div>
     <h2><Link href={`/community/${post.id}`}>{post.title}</Link></h2>
+    {post.aiGenerated && <p className="community-ai-label">作者声明：含 AI 生成内容 · 请核验</p>}
     <p className="community-body">{post.body.length > 220 ? `${post.body.slice(0, 220)}…` : post.body}</p>
     <div className="form-actions"><Link className="button secondary" href={`/community/${post.id}`}>{post.replyCount ? `${post.replyCount} 条回复 · 继续交流` : "还没有回复 · 帮他看看"}</Link><button className="button secondary" onClick={() => void sharePost(post).then(setNotice).catch(() => setNotice("复制失败，请打开内容后复制浏览器地址。"))}>分享给同学</button></div>
     {notice && <p role="status">{notice}</p>}
@@ -48,6 +49,7 @@ export function CommunityBoard() {
   const [title, setTitle] = useState(""), [body, setBody] = useState(""), [topic, setTopic] = useState("");
   const [consent, setConsent] = useState(false), [sending, setSending] = useState(false), [notice, setNotice] = useState("");
   const [showDrafts, setShowDrafts] = useState(false);
+  const [aiGenerated, setAiGenerated] = useState(false);
   const requestId = useRequestId();
   const requestSequence = useRef({ value: 0 }), submitLock = useRef(false);
   const load = useCallback(async (cursor = "") => {
@@ -70,18 +72,18 @@ export function CommunityBoard() {
     try {
       const raw = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
       if (raw && typeof raw.kind === "string" && Object.hasOwn(communityKinds, raw.kind) && typeof raw.title === "string" && typeof raw.body === "string") {
-        setKind(raw.kind); setTitle(raw.title.slice(0, 100)); setBody(raw.body.slice(0, 1800)); setTopic(String(raw.topic || "").slice(0, 40));
+        setAiGenerated(raw.aiGenerated === true); setKind(raw.kind); setTitle(raw.title.slice(0, 100)); setBody(raw.body.slice(0, 1800)); setTopic(String(raw.topic || "").slice(0, 40));
       }
     } catch { setNotice("本机草稿无法读取，原内容未覆盖。"); }
   }
   function saveDraft() {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind, title, body, topic })); setNotice("草稿已保存在当前浏览器，尚未公开。"); }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind, title, body, topic, aiGenerated })); setNotice("草稿已保存在当前浏览器，尚未公开。"); }
     catch { setNotice("浏览器无法保存草稿，请先复制正文留存。"); }
   }
   async function publish(event: FormEvent) {
     event.preventDefault(); if (!consent || submitLock.current) return;
     submitLock.current = true; setSending(true); setNotice("");
-    const content = { kind, title, body, topic };
+    const content = { kind, title, body, topic, aiGenerated };
     try {
       const result = await communityRequest<{ id: string }>({ action: "publish", ...content, publishConsent: true, requestId: requestId.make(content) });
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* publication succeeded even if draft cleanup is unavailable */ }
@@ -98,6 +100,7 @@ export function CommunityBoard() {
       <label className="field-label">细胞名称或话题（可选）<input maxLength={40} value={topic} onChange={event => setTopic(event.target.value)} placeholder="便于有相关经验的人找到" /></label>
       <label className="field-label">正文<textarea required maxLength={1800} rows={9} value={body} onChange={event => setBody(event.target.value)} placeholder={communityStarters[kind]} /></label>
       <p className="small-muted">{body.length}/1800 字。先说明观察事实，再说明判断；同行经验需结合你的实验条件复核。目前支持文字交流，图片仍保留在你的原记录中。</p>
+      <label className="community-consent"><input type="checkbox" checked={aiGenerated} onChange={event => setAiGenerated(event.target.checked)} />包含 AI 生成或改写的内容</label><p className="small-muted">使用 AI 生成或改写时请主动声明；发布后会显示标识，分享时也会保留。未标识不代表内容已经核实。</p>
       <label className="community-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />我确认只公开以上文字，已去除未经授权的个人和课题组信息。其他记录和图片不会一起公开。</label>
       <div className="form-actions"><button type="button" className="button secondary" onClick={saveDraft}>保存本机草稿</button><button className="button primary" disabled={!feed?.linked || !consent || !title.trim() || !body.trim() || sending}>{sending ? "检查并发布中…" : "确认公开发布"}</button></div>
     </form>}
@@ -109,7 +112,7 @@ export function CommunityBoard() {
     {busy && <p role="status">正在读取交流…</p>}
     {!busy && !error && feed && !feed.items.length && <div className="panel-card community-empty"><strong>这里还没有交流内容</strong><p>可以从一个具体的问题，或一次后来有了结果的经历开始。</p><button className="button secondary" onClick={openComposer}>写第一条交流</button></div>}
     {feed?.cursor && <button className="button secondary" disabled={busy} onClick={() => void load(feed.cursor)}>查看更多</button>}
-    {!!state.communityPosts?.length && <section className="panel-card community-local-drafts"><h2>以前保存在本机的内容</h2><p>这些内容仍只在本浏览器。选择载入后，需要你重新确认才会公开。</p><button className="button secondary" onClick={() => setShowDrafts(!showDrafts)}>{showDrafts ? "收起" : "查看本机草稿"}</button>{showDrafts && state.communityPosts.map(post => <div key={post.id}><span>{post.title}</span><button className="button secondary" onClick={() => { setKind(post.kind); setTitle(post.title.slice(0, 100)); setBody(post.body.slice(0, 1800)); setTopic((post.tags[0] || "").slice(0, 40)); setConsent(false); setOpen(true); }}>载入为草稿</button></div>)}</section>}
+    {!!state.communityPosts?.length && <section className="panel-card community-local-drafts"><h2>以前保存在本机的内容</h2><p>这些内容仍只在本浏览器。选择载入后，需要你重新确认才会公开。</p><button className="button secondary" onClick={() => setShowDrafts(!showDrafts)}>{showDrafts ? "收起" : "查看本机草稿"}</button>{showDrafts && state.communityPosts.map(post => <div key={post.id}><span>{post.title}</span><button className="button secondary" onClick={() => { setAiGenerated(false); setKind(post.kind); setTitle(post.title.slice(0, 100)); setBody(post.body.slice(0, 1800)); setTopic((post.tags[0] || "").slice(0, 40)); setConsent(false); setOpen(true); }}>载入为草稿</button></div>)}</section>}
   </>;
 }
 
@@ -117,6 +120,7 @@ export function CommunityPostView({ postId }: { postId: string }) {
   const [thread, setThread] = useState<CommunityThread | null>(null), [error, setError] = useState("");
   const [reply, setReply] = useState(""), [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [consent, setConsent] = useState(false);
+  const [aiGenerated, setAiGenerated] = useState(false);
   const requestId = useRequestId(), submitLock = useRef(false), requestSequence = useRef({ value: 0 });
   const load = useCallback(async (cursor = "") => {
     const sequence = ++requestSequence.current.value;
@@ -131,8 +135,8 @@ export function CommunityPostView({ postId }: { postId: string }) {
     event.preventDefault(); if (submitLock.current || !consent) return;
     submitLock.current = true; setBusy(true); setNotice("");
     try {
-      await communityRequest({ action: "reply", postId, body: reply, publishConsent: true, requestId: requestId.make({ postId, reply }) });
-      requestId.reset(); setReply(""); setConsent(false); setNotice("回复已发布。感谢你补充经验。"); await load();
+      await communityRequest({ action: "reply", postId, body: reply, aiGenerated, publishConsent: true, requestId: requestId.make({ postId, reply, aiGenerated }) });
+      requestId.reset(); setAiGenerated(false); setReply(""); setConsent(false); setNotice("回复已发布。感谢你补充经验。"); await load();
     } catch (cause) { setNotice(communityError(cause)); }
     finally { submitLock.current = false; setBusy(false); }
   }
@@ -158,9 +162,10 @@ export function CommunityPostView({ postId }: { postId: string }) {
     {error && <div className="panel-card" role="alert"><p>{error}</p><button className="button secondary" onClick={() => void load()}>重新读取</button></div>}
     {!thread && !error && <p role="status">正在读取这段交流…</p>}
     {thread && <>
-      <article className="panel-card community-thread"><span className="community-kind">{communityKinds[thread.post.kind]}</span><h1>{thread.post.title}</h1><p className="community-author">{thread.post.author} · {date(thread.post.createdAt)}{thread.post.topic && <> · #{thread.post.topic}</>}</p><p className="community-body">{thread.post.body}</p><div className="form-actions"><button className="button primary" onClick={() => void sharePost(thread.post).then(setNotice).catch(() => setNotice("请复制浏览器地址分享。"))}>分享这段交流</button>{thread.post.isOwner && <button disabled={busy} className="button secondary" onClick={() => void withdraw()}>撤回内容</button>}{thread.linked && <button className="button secondary" onClick={() => void report()}>举报</button>}</div></article>
-      <section className="panel-card community-thread"><h2>一起交流 · {thread.post.replyCount} 条回复</h2>{!thread.replies.length && <p>还没有回复。可以补充自己的观察，或询问缺少的实验条件。</p>}{thread.replies.map(item => <article className="community-comment" key={item.id}><strong>{item.author}</strong><p className="community-body">{item.body}</p><time>{date(item.createdAt)}</time>{item.isOwner && <button className="button secondary" onClick={() => void withdrawReply(item.id)}>撤回回复</button>}</article>)}{thread.cursor && <button className="button secondary" onClick={() => void load(thread.cursor)}>更多回复</button>}
-        {thread.linked ? <form onSubmit={sendReply}><label className="field-label">补充经验或追问<textarea required maxLength={600} rows={4} value={reply} onChange={event => setReply(event.target.value)} placeholder="说明你的条件和依据；也欢迎作者补充后续结果。" /></label><label className="community-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />确认公开这段回复</label><button className="button primary" disabled={busy || !reply.trim() || !consent}>{busy ? "正在发布…" : "发布回复"}</button></form> : <p>可以直接阅读；想参与讨论，请先 <Link href="/sync?returnTo=community">连接小程序</Link>，再回到本页。</p>}
+      <article className="panel-card community-thread"><span className="community-kind">{communityKinds[thread.post.kind]}</span><h1>{thread.post.title}</h1><p className="community-author">{thread.post.author} · {date(thread.post.createdAt)}{thread.post.topic && <> · #{thread.post.topic}</>}</p>{thread.post.aiGenerated && <p className="community-ai-label">作者声明：含 AI 生成内容 · 请核验</p>}<p className="community-body">{thread.post.body}</p><div className="form-actions"><button className="button primary" onClick={() => void sharePost(thread.post).then(setNotice).catch(() => setNotice("请复制浏览器地址分享。"))}>分享这段交流</button>{thread.post.isOwner && <button disabled={busy} className="button secondary" onClick={() => void withdraw()}>撤回内容</button>}{thread.linked && <button className="button secondary" onClick={() => void report()}>举报</button>}</div></article>
+      <section className="panel-card community-thread"><h2>一起交流 · {thread.post.replyCount} 条回复</h2>{!thread.replies.length && <p>还没有回复。可以补充自己的观察，或询问缺少的实验条件。</p>}{thread.replies.map(item => <article className="community-comment" key={item.id}><strong>{item.author}</strong>{item.aiGenerated && <p className="community-ai-label">作者声明：含 AI 生成内容 · 请核验</p>}<p className="community-body">{item.body}</p><time>{date(item.createdAt)}</time>{item.isOwner && <button className="button secondary" onClick={() => void withdrawReply(item.id)}>撤回回复</button>}</article>)}{thread.cursor && <button className="button secondary" onClick={() => void load(thread.cursor)}>更多回复</button>}
+        {thread.linked ? <form onSubmit={sendReply}><label className="field-label">补充经验或追问<textarea required maxLength={600} rows={4} value={reply} onChange={event => setReply(event.target.value)} placeholder="说明你的条件和依据；也欢迎作者补充后续结果。" /></label><label className="community-consent"><input type="checkbox" checked={aiGenerated} onChange={event => setAiGenerated(event.target.checked)} />包含 AI 生成或改写的内容</label><p className="small-muted">使用 AI 生成或改写时请主动声明；发布后会显示标识，分享时也会保留。未标识不代表内容已经核实。</p>
+      <label className="community-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />确认公开这段回复</label><button className="button primary" disabled={busy || !reply.trim() || !consent}>{busy ? "正在发布…" : "发布回复"}</button></form> : <p>可以直接阅读；想参与讨论，请先 <Link href="/sync?returnTo=community">连接小程序</Link>，再回到本页。</p>}
       </section>
       <aside className="panel-card community-thread"><strong>你也遇到过类似情况？</strong><p>先保存自己的观察和操作，再来交流。别人的经验不等于你这次实验的确定结论。</p><Link className="button secondary" href="/microscopy-import">开始整理我的记录</Link></aside>
     </>}

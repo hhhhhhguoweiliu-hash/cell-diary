@@ -18,8 +18,8 @@ describe("community trust boundary", () => {
     expect((await POST(request({ action: "publish", sessionToken: "forged" }))).status).toBe(401);
     expect(mocks.call).not.toHaveBeenCalled();
     mocks.token = "trusted-cookie";
-    await POST(request({ action: "reply", postId: "post-test", body: "hello", ownerOpenId: "victim", sessionToken: "forged", publishConsent: true }));
-    expect(mocks.call).toHaveBeenCalledWith("communityReply", { postId: "post-test", body: "hello", publishConsent: true }, "trusted-cookie");
+    await POST(request({ action: "reply", postId: "post-test", body: "hello", ownerOpenId: "victim", sessionToken: "forged", publishConsent: true, aiGenerated: true }));
+    expect(mocks.call).toHaveBeenCalledWith("communityReply", { postId: "post-test", body: "hello", publishConsent: true, aiGenerated: true }, "trusted-cookie");
   });
   it("rejects cross-origin writes, inherited actions and malformed bodies", async () => {
     expect((await POST(request({ action: "publish" }, "https://attacker.test"))).status).toBe(403);

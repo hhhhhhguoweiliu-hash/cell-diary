@@ -333,3 +333,5 @@ input:focus, textarea:focus, select:focus { border-color: #6d9880; box-shadow: 0
 .community-thread textarea { width: 100%; }
 .community-local-drafts > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
 @media (max-width: 600px) { .community-thread, .community-intro { padding: 18px; } .community-thread .form-actions, .community-post .form-actions { flex-wrap: wrap; } }
+
+.community-ai-label { padding: 8px 12px; border-left: 3px solid #8a6b25; background: #fff8e5; color: #624a18; font-size: 0.875rem; }

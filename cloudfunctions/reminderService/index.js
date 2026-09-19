@@ -37,7 +37,8 @@ async function sendDue(){
   let sent=0,failed=0
   for(const r of due){
     try{
-      const claimed=await db.collection(COLLECTION).doc(r._id).update({data:{status:'sending',updatedAt:Date.now()}})
+      // Claim only a still-pending row; overlapping timers must not both send it.
+      const claimed=await db.collection(COLLECTION).where({_id:r._id,status:'pending',scheduledAt:r.scheduledAt}).update({data:{status:'sending',updatedAt:Date.now()}})
       if(!claimed||!claimed.stats||!claimed.stats.updated)continue
       const spec=templateForRecord(r,c),data={}
       if(spec.legacy){
@@ -62,9 +63,13 @@ async function sendDue(){
 }
 exports.main=async(event={})=>{
   const action=event.action||''
-  if(!action)return sendDue()
+  const owner=cloud.getWXContext().OPENID
+  if(!action||action==='sendDue'){
+    if(owner||event.Type!=='Timer'||event.TriggerName!=='reminder-every-5-min')return {ok:false,error:'TIMER_REQUIRED'}
+    return sendDue()
+  }
   if(action==='getConfig'){const c=cfg();return {ok:true,templateId:c.templateId,configVersion:c.configVersion}}
-  const owner=cloud.getWXContext().OPENID;if(!owner)return {ok:false,error:'OPENID_REQUIRED'}
+  if(!owner)return {ok:false,error:'OPENID_REQUIRED'}
   await ensure()
   if(action==='getByCell'){
     const rows=(await db.collection(COLLECTION).where({owner,cellId:clean(event.cellId,100),status:_.in(['pending','sending'])}).orderBy('updatedAt','desc').limit(1).get()).data||[]
@@ -82,6 +87,5 @@ exports.main=async(event={})=>{
     const now=Date.now(),doc={owner,cellId,cellName:clean(event.cellName,80),recordId,actionType,scheduledAt,status:'pending',templateId:c.templateId,configVersion:Number(event.configVersion||VERSION),miniprogramState:miniProgramState(event.miniprogramState),attempts:0,lastError:'',lastErrorCode:'',createdAt:now,updatedAt:now}
     const added=await db.collection(COLLECTION).add({data:doc});return {ok:true,id:added._id,miniprogramState:doc.miniprogramState}
   }
-  if(action==='sendDue')return sendDue()
   return {ok:false,error:'UNKNOWN_ACTION'}
 }

@@ -1,6 +1,6 @@
 export type CommunityKind = "question" | "experience" | "protocol" | "result";
-export type CommunityPost = { id: string; kind: CommunityKind; title: string; body: string; topic: string; author: string; createdAt: number; replyCount: number; isOwner: boolean };
-export type CommunityReply = { id: string; body: string; author: string; createdAt: number; isOwner: boolean };
+export type CommunityPost = { id: string; kind: CommunityKind; title: string; body: string; topic: string; author: string; createdAt: number; replyCount: number; isOwner: boolean; aiGenerated?: boolean };
+export type CommunityReply = { id: string; body: string; author: string; createdAt: number; isOwner: boolean; aiGenerated?: boolean };
 export type CommunityFeed = { items: CommunityPost[]; cursor: string; linked: boolean };
 export type CommunityThread = { post: CommunityPost; replies: CommunityReply[]; cursor: string; linked: boolean };
 export const communityKinds: Record<CommunityKind, string> = { question: "帮我看看", experience: "经验交流", protocol: "方法讨论", result: "后来怎样了" };
@@ -31,4 +31,8 @@ export async function communityRequest<T>(body: Record<string, unknown>): Promis
   const result = await response.json();
   if (!response.ok || !result.success) throw new Error(result.error || "COMMUNITY_UNAVAILABLE");
   return result.result as T;
+}
+
+export function communityShareText(post: CommunityPost) {
+  return `${post.aiGenerated ? "[含 AI 生成内容] " : ""}${post.title}`;
 }

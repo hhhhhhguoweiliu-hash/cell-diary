@@ -76,6 +76,20 @@ async function run() {
   assert.equal(page1.items.length, 20); assert.equal(page2.items.length, 7)
   assert.equal(new Set([...page1.items, ...page2.items].map(item => item.id)).size, 27)
   assert.equal((await service.dispatch('communityList', { mine: true }, 'eve')).items.length, 5)
+  // Author declarations survive public DTOs and replies; old clients still retry.
+  await assert.rejects(service.dispatch('communityPublish', publish({ aiGenerated: 'yes' }), 'ai-user'), /INPUT_INVALID/)
+  const aiPayload = publish({ aiGenerated: true, topic: 'ai-label' })
+  const aiPost = await service.dispatch('communityPublish', aiPayload, 'ai-user')
+  assert.equal((await service.dispatch('communityGet', { postId: aiPost.id })).post.aiGenerated, true)
+  assert.equal((await service.dispatch('communityList', { topic: 'ai-label' })).items[0].aiGenerated, true)
+  assert.equal((await service.dispatch('communityPublish', aiPayload, 'ai-user')).idempotent, true)
+  await assert.rejects(service.dispatch('communityPublish', { ...aiPayload, aiGenerated: false }, 'ai-user'), /REQUEST_CONFLICT/)
+  await service.dispatch('communityReply', { ...reply, postId: aiPost.id, aiGenerated: true }, 'ai-reply-user')
+  assert.equal((await service.dispatch('communityGet', { postId: aiPost.id })).replies[0].aiGenerated, true)
+  assert.equal((await service.dispatch('communityPublish', publish({ aiGenerated: false }), 'owner-0')).idempotent, true)
+  const legacyRow = rows.get(`${COLLECTIONS[0]}/${aiPost.id}`)
+  delete legacyRow.aiGenerated
+  assert.equal((await service.dispatch('communityGet', { postId: aiPost.id })).post.aiGenerated, false)
   console.log('Community PASS: anonymous reads, authenticated writes, privacy, consent, moderation rejection/outage, concurrent retry idempotency, ownership, withdrawal, reports, rate caps, pagination')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

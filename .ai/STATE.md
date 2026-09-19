@@ -1,6 +1,9 @@
 # STATE — 可恢复项目状态
 
-> 最后更新：2026-09-18  
+> **2026-09-19 当前状态校正**：PR #55 已合并，默认 Web/小程序云函数 AI 路由已有服务端计费；旧模型组依用户要求仍启用。PR #56 已合并，社区已上线。旧章节的“PR55 冻结/计费尚未部署/等待关闭旧模型才能合并”是历史记录，不是当前执行指令。详见 `docs/RELEASE_AUDIT_2026-09-19.md`（在 docs 内引用时使用同目录文件）。
+
+
+> 最后更新：2026-09-19
 > 本文件只保存“下一轮 AI 恢复工作所需的当前状态”。  
 > 最新阶段交接：`docs/HANDOFF_2026-09-18.md`。若旧 handoff / 旧 STATE 与本文件冲突，以最新 handoff、当前 `main` 和线上验收结果为准。
 
@@ -175,3 +178,12 @@ tag 说明已经明确记录这一决定。
 - WeChat developer upload 35339129710 succeeded: version 3.2.344. Preview workflow 35339129662 succeeded; QR artifact generated. WeChat formal review/release not performed.
 - Original C:/00000/mnt/data/CELL-DIARY-V02 main fast-forwarded to release; pre-existing untracked marketing files left intact.
 - User-only next steps: real-device editing/recap acceptance, decide WeChat submission/release, initial willing community participation and judgment on reports. No unresolved credential request.
+
+## 2026-09-19 发行核查修复
+
+- 旧截图“PR55冻结/线上计费未部署”已由 GitHub、线上函数及无会话 HTTP 401 回读证伪；旧模型组依用户要求保留，历史直连面不能宣称全部已封闭。
+- 统一版本来源与 CI 注入；无入口 AI 源文件保留但从微信包排除。
+- 社区 AI 来源声明/公开标识/分享标识、AI 助手输出标识已实现并测试；webDiary 更新部署成功且保留全部环境变量。
+- 模板已绑定、提醒函数已部署；真正缺少定时器。已部署定时入口校验和原子抢单修复，尚未启用发送，等待本次明确授权。
+- 根目录误生成文件隔离可恢复，本地支付配置只允许当前 Windows 用户访问；不打印敏感值、不轮换正在工作的消息 Token。
+- 详细证据、剩余主体/微信官方确认项见 `docs/RELEASE_AUDIT_2026-09-19.md`。

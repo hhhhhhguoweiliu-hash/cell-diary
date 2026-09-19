@@ -80,7 +80,7 @@
   <view class="card section"><view class="section-title">体验数据</view><button class="btn-ghost" bindtap="clearDemo">清除体验数据</button></view>
   <view class="card section" wx:if="{{archived.length}}"><view class="section-title">已归档培养批次</view><view class="small muted desc">归档不删除历史。</view><view wx:for="{{archived}}" wx:key="id" class="archive-row"><view><view class="name">{{item.alias || item.name}}</view><view class="small muted">{{item.name}} · P{{item.passage || '-'}}</view></view><button class="restore" data-id="{{item.id}}" bindtap="restoreCell">恢复</button></view></view>
   <view class="card section" wx:if="{{templates.length}}"><view class="section-title">我的常用模板</view><view class="small muted desc">删除模板不会影响已经建立的 Cell。</view><view wx:for="{{templates}}" wx:key="id" class="archive-row"><view><view class="name">{{item.label}}</view><view class="small muted">{{item.name}}</view></view><button class="restore delete-template" data-id="{{item.id}}" bindtap="removeTemplate">删除</button></view></view>
-  <view class="card section"><view class="section-title">版本更新与数据保护</view><view class="small muted desc">普通版本更新不会主动清空本地记录；卸载、清理微信数据或换设备前请先导出备份。</view></view>
+  <view class="card section"><view class="section-title">版本更新与数据保护 · {{appVersion}}</view><view class="small muted desc">普通版本更新不会主动清空本地记录；卸载、清理微信数据或换设备前请先导出备份。</view></view>
 
   <!-- release boundary tokens: 文字同步、图片同步、AI 分析与模型训练是独立授权；购买空间不自动授权。 -->
   <button class="danger-btn" bindtap="clearAll">清空全部本地数据</button>

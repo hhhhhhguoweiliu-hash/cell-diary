@@ -3,7 +3,16 @@
   "cloudfunctionRoot": "cloudfunctions/",
   "miniprogramRoot": "miniprogram/",
   "packOptions": {
-    "ignore": []
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "pages/ai-assistant"
+      },
+      {
+        "type": "file",
+        "value": "utils/ai.js"
+      }
+    ]
   },
   "setting": {
     "bundle": false,

@@ -1,5 +1,8 @@
 # AUTO QUEUE — Codex 可执行任务队列
 
+> **2026-09-19 当前状态校正**：PR #55 已合并，默认 Web/小程序云函数 AI 路由已有服务端计费；旧模型组依用户要求仍启用。PR #56 已合并，社区已上线。旧章节的“PR55 冻结/计费尚未部署/等待关闭旧模型才能合并”是历史记录，不是当前执行指令。详见 `docs/RELEASE_AUDIT_2026-09-19.md`（在 docs 内引用时使用同目录文件）。
+
+
 用途：这是 Codex 自动执行的**唯一正式任务池**之一。未经用户明确要求的 IDEA 不得直接放进这里。
 
 ## 状态定义
@@ -101,7 +104,9 @@
 - Codex 可以新增“明确 bug 修复/测试修复”任务，但若涉及产品方向变化，应先进入 `IDEA_INBOX.md`。
 - 每个任务完成后写：完成时间、commit SHA、测试、残留风险，并改成 `DONE`。
 
-### TASK-VPAY-055 — Windows CLI setup and live fulfillment
+## 历史执行记录（下列 09-14 至 09-18 checkpoint 已由最新交付状态覆盖）
+
+### TASK-VPAY-055 — DONE · Windows CLI setup and live fulfillment
 - Status: BLOCKED (remaining local payment credentials / WeChat settings / real payment).
 - Authorized: user 2026-09-14 request to continue PR #55 without merging.
 - Completed: CLI-compatible scripts/docs, fresh token injection, live challenge and invalid signature rejection, local callback replay tests.
@@ -111,13 +116,13 @@
 - B64 code/tests/docs done and aiAccount deployed. User original-shell Checkout PASS; independent cloud validation and callback verification PASS. Configuration milestone DONE; real paid-order acceptance remains outstanding, do not merge.
 #### TASK-VPAY-055 session repair (2026-09-15)
 - Code/tests and aiAccount deployment done; callback unchanged and verified. BLOCKED for real purchase by externally invalid AppSecret (WeChat 40125), until user supplies valid credential locally via Session stage. Then real-device payment acceptance; no merge before acceptance.
-### TASK-AI-CREDIT-ENFORCEMENT — RUNNING (2026-09-16)
+### TASK-AI-CREDIT-ENFORCEMENT — DONE (2026-09-16; 09-19 verified)
 - Authorized by user: complete server billing and exhausted-credit denial. Implementation and isolated tests complete; deploy/readback, legacy permission audit and device acceptance remain.
 
 #### TASK-AI-CREDIT-ENFORCEMENT checkpoint
 - Backend/source/tests/deployment/live isolated billing DONE. Remaining BLOCKED on explicit legacy-model disable approval and real-device recompile/acceptance. Do not merge PR #55 or promote Web production.
 
-## TASK-20260918-RETENTION — RUNNING
+## TASK-20260918-RETENTION — DONE
 User authorized: fix completed-record editing and refund replay; deliver bounded cross-user Web community and useful sharing; verify, commit and report genuine release blockers. Preserve privacy, free data access, current mini source root and old model access.
 
 ### TASK-20260918-RETENTION implementation checkpoint
@@ -126,3 +131,8 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 
 ### TASK-20260918-RETENTION — DELIVERED
 - PR #56 merged, all CI green; live community Web and backend verified; developer build 3.2.344 uploaded and QR generated. Real-device acceptance and WeChat formal publication remain owner actions.
+
+## TASK-20260919-RELEASE-AUDIT — implementation DONE, delivery in progress
+- Scope: verify screenshot, version/package cleanup, community AI labels, reminder trigger audit and safe delivery guard, current-state documentation.
+- Local regressions passed; cloud webDiary/reminderService deployed with unchanged environment. Timer activation requires pending explicit authorization for user notifications.
+- No model group shutdown, no new payment, no production demo posts.
