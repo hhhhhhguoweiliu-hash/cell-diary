@@ -53,7 +53,8 @@ async function provision() {
 async function deploy(name) {
   const config = name === 'virtualPayNotify' ? 'cloudbaserc.virtual-pay.json' : 'cloudbaserc.ai-billing.json'
   const before = environment(detail(name), name)
-  cli(['fn', 'deploy', name, '--config-file', path.join(ROOT, config), '--yes'], false)
+  // These source-only packages are small; direct ZIP avoids COS upload timeouts.
+  cli(['fn', 'deploy', name, '--deployMode', 'zip', '--config-file', path.join(ROOT, config), '--yes'], false)
   const after = detail(name), variables = environment(after, name)
   if (Object.keys(before).length !== Object.keys(variables).length || !Object.entries(before).every(([key, value]) => variables[key] === value)) throw new Error('ENVIRONMENT_CHANGED')
   const marker = name === 'webDiary' ? "require('./community')" : 'PAYMENT_REFUND_REVIEW_REQUIRED'

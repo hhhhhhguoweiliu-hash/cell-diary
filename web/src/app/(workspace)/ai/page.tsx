@@ -9,7 +9,7 @@ import { buildAssistantContext } from "@/lib/ai-context";
 import { MAX_AI_VISION_BYTES, MAX_AI_VISION_IMAGES, MAX_AI_VISION_TOTAL_BYTES } from "@/lib/ai-vision";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_PIXELS, fitWithin, isTiffName } from "@/lib/microscopy-import";
 
-type ChatMessage = { id: string; role: "user" | "assistant"; text: string };
+type ChatMessage = { id: string; role: "user" | "assistant" | "system"; text: string };
 type LocalImage = { source: "local"; id: string; name: string; dataUrl: string; size: number };
 type CloudImage = { source: "cloud"; name: string; fileID: string; url: string; recordId: string };
 type Usage = {
@@ -260,11 +260,11 @@ export default function AiAssistantPage() {
       });
       const payload = await response.json() as { success?: boolean; answer?: string; error?: string; creditBalance?: number; creditCost?: number };
       const answer = response.ok && payload.success ? (payload.answer || "AI 暂时没有返回可用文本。") : aiError(payload.error || `HTTP_${response.status}`);
-      setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: answer }]);
+      setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: response.ok && payload.success && payload.answer ? "assistant" : "system", text: answer }]);
       if (typeof payload.creditBalance === "number") setUsage((current) => ({ ...(current || {}), aiCreditsBalance: payload.creditBalance }));
       if (response.ok && payload.success && typeof payload.creditCost === "number") setImageMessage(`本次实际消耗 ${payload.creditCost} credits；按模型实际 token 用量结算。`);
     } catch {
-      setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: "AI 服务暂时不可达。你的本地 Cell / Record 没有受到影响。" }]);
+      setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "system", text: "AI 服务暂时不可达。你的本地 Cell / Record 没有受到影响。" }]);
     } finally { setBusy(false); }
   }
 
@@ -362,7 +362,7 @@ export default function AiAssistantPage() {
         <div className="ai-suggestions">{promptSuggestions.map((prompt) => <button key={prompt} type="button" onClick={() => setQuestion(prompt)}>{prompt}</button>)}</div>
         <div className="ai-messages" aria-live="polite">
           {!messages.length && <div className="ai-empty"><strong>可以只聊天，也可以一次选择多张显微图片</strong><p>多图分析会先比较共同点与差异，再给出可验证的下一步。</p></div>}
-          {messages.map((message) => <article className={`ai-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "你" : "AI"}</span><p>{message.text}</p></article>)}
+          {messages.map((message) => <article className={`ai-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "你" : message.role === "assistant" ? "AI 生成 · 请核验" : "服务提示"}</span><p>{message.text}</p></article>)}
           {busy && <article className="ai-message assistant"><span>AI</span><p>{selectedImages.length ? `正在分析你主动选择的 ${selectedImages.length} 张显微图片……` : "正在基于你选择的文字上下文整理……"}</p></article>}
         </div>
         <form className="ai-composer" onSubmit={submit}>

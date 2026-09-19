@@ -13,10 +13,11 @@ function text(value, max, required = false) {
 function postId(value) { const id = text(value, 80, true); if (!/^post_[a-f0-9]{40}$/.test(id)) throw new Error('COMMUNITY_POST_NOT_FOUND'); return id }
 function publicPost(row, owner) {
   return { id: row.id, kind: row.kind, title: row.title, body: row.body, topic: row.topic, author: row.author,
+    aiGenerated: row.aiGenerated === true,
     createdAt: row.createdAt, replyCount: row.replyCount || 0, isOwner: Boolean(owner && row.ownerOpenId === owner) }
 }
 function publicReply(row, owner) {
-  return { id: row.id, body: row.body, author: row.author, createdAt: row.createdAt, isOwner: Boolean(owner && row.ownerOpenId === owner) }
+  return { id: row.id, body: row.body, aiGenerated: row.aiGenerated === true, author: row.author, createdAt: row.createdAt, isOwner: Boolean(owner && row.ownerOpenId === owner) }
 }
 function createCommunity({ db, moderate, clock = Date.now }) {
   async function transact(work) {
@@ -78,13 +79,15 @@ function createCommunity({ db, moderate, clock = Date.now }) {
     const author = `同学 ${digest(`community|${owner}`).slice(0, 6)}`
     if (action === 'communityPublish' || action === 'communityReply') {
       if (body.publishConsent !== true) throw new Error('COMMUNITY_PUBLISH_CONSENT_REQUIRED')
+      if (body.aiGenerated !== undefined && typeof body.aiGenerated !== 'boolean') throw new Error('COMMUNITY_INPUT_INVALID')
       const publish = action === 'communityPublish', key = requestKey(owner, body, publish ? 'post' : 'reply')
       const id = `${publish ? 'post' : 'reply'}_${key}`, collection = publish ? POSTS : COMMENTS
       const content = text(body.body, publish ? 1800 : 600, true)
       const title = publish ? text(body.title, 100, true) : '', topic = publish ? text(body.topic || '', 40) : ''
       if (publish && !KINDS.includes(body.kind)) throw new Error('COMMUNITY_INPUT_INVALID')
       const parentId = publish ? '' : postId(body.postId)
-      const fingerprint = digest(JSON.stringify({ content, title, topic, kind: publish ? body.kind : '', parentId }))
+      // Preserve fingerprints of older clients that omitted this declaration.
+      const fingerprint = digest(JSON.stringify({ content, title, topic, kind: publish ? body.kind : '', parentId, ...(body.aiGenerated ? { aiGenerated: true } : {}) }))
       const previous = first(await db.collection(collection).doc(id).get())
       if (previous) {
         if (previous.fingerprint !== fingerprint) throw new Error('COMMUNITY_REQUEST_CONFLICT')
@@ -103,7 +106,7 @@ function createCommunity({ db, moderate, clock = Date.now }) {
         }
         const parent = publish ? null : await loadPost(parentId, tx)
         const createdAt = clock()
-        const row = { id, ownerOpenId: owner, author, body: content, status: 'published', createdAt, sortKey: `${createdAt}_${key}`, fingerprint }
+        const row = { id, ownerOpenId: owner, author, body: content, aiGenerated: body.aiGenerated === true, status: 'published', createdAt, sortKey: `${createdAt}_${key}`, fingerprint }
         if (publish) Object.assign(row, { title, topic, kind: body.kind, replyCount: 0 })
         else {
           row.postId = parentId

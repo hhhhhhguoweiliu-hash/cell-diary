@@ -13,6 +13,9 @@ on:
       - "cloudfunctions/aiAccount/**"
       - "cloudfunctions/virtualPayNotify/**"
       - "miniprogram/app.js"
+      - "miniprogram/version.json"
+      - "scripts/stamp-mini-version.js"
+      - "scripts/test-mini-version.js"
       - "miniprogram/app.json"
       - "project.config.json"
       - "miniprogram/sitemap.json"
@@ -25,6 +28,7 @@ on:
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
       - "scripts/test-reminder-support.js"
+      - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
@@ -51,6 +55,9 @@ on:
       - "cloudfunctions/aiAccount/**"
       - "cloudfunctions/virtualPayNotify/**"
       - "miniprogram/app.js"
+      - "miniprogram/version.json"
+      - "scripts/stamp-mini-version.js"
+      - "scripts/test-mini-version.js"
       - "miniprogram/app.json"
       - "project.config.json"
       - "miniprogram/sitemap.json"
@@ -63,6 +70,7 @@ on:
       - "scripts/test-tiff-support.js"
       - "scripts/test-unified-image-import.js"
       - "scripts/test-reminder-support.js"
+      - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
@@ -92,7 +100,9 @@ jobs:
           node-version: "20"
 
       - name: Validate mini-program release structure and privacy guards
-        run: node scripts/validate-mini-program.js
+        run: |
+          node scripts/validate-mini-program.js
+          node scripts/test-mini-version.js
 
       - name: Audit WeChat privacy APIs and declarations
         run: node scripts/audit-privacy-apis.js
@@ -115,7 +125,9 @@ jobs:
         run: node scripts/test-unified-image-import.js
 
       - name: Test next-action WeChat reminders
-        run: node scripts/test-reminder-support.js
+        run: |
+          node scripts/test-reminder-support.js
+          node scripts/test-reminder-delivery.js
 
       - name: Test replyable Help share flow
         run: node scripts/test-help-share-guard.js

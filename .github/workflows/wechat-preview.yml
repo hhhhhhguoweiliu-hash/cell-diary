@@ -8,6 +8,8 @@ on:
       - 'miniprogram/utils/**'
       - 'cloudfunctions/syncDiary/**'
       - 'miniprogram/app.js'
+      - 'miniprogram/version.json'
+      - 'scripts/stamp-mini-version.js'
       - 'miniprogram/app.json'
       - 'miniprogram/app.wxss'
       - 'project.config.json'
