@@ -34,7 +34,7 @@ Page({
   onLoad(){this.refresh()},
   onPullDownRefresh(){this.refresh().finally(()=>wx.stopPullDownRefresh())},
   async refresh(){
-    this.setData({loading:true,paymentConfigured:false,products:[],paymentSupported:typeof wx.requestVirtualPayment==='function'})
+    this.setData({loading:true,paymentConfigured:false,products:[],paymentSupported:require('../../utils/virtual-pay-support').paymentSupported(wx)})
     try{
       const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'status'}})
       const result=res&&res.result&&res.result.success?res.result.result:null

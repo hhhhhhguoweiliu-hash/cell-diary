@@ -83,7 +83,7 @@ async function test() {
   }
   const token = 'test-only-token'
   const scope = { exports: {}, process: { env: { VIRTUAL_PAY_MESSAGE_TOKEN: token } },
-    require: name => name === '@cloudbase/node-sdk' ? { init: () => ({ database: () => db }) } : require(name),
+    require: name => name === '@cloudbase/node-sdk' ? { init: () => ({ database: () => db }) } : name.startsWith('./') ? require(path.join(__dirname,'../cloudfunctions/virtualPayNotify',name)) : require(name),
     console, URLSearchParams, Buffer }
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cloudfunctions/virtualPayNotify/index.js'), 'utf8'), scope)
   const main = scope.exports.main
@@ -129,6 +129,16 @@ async function test() {
   assert.equal(JSON.parse((await main(withOrder(JSON.parse(event.body)))).body).ErrMsg, 'PAYMENT_REFUND_REVIEW_REQUIRED')
   assert.deepEqual(rows.get(`cell_diary_storage_usage/${id(owner)}`), first, 'refund-first delivery cannot grant')
   assert.equal(rows.get(earlierKey).status, 'refund_pending_review')
+  const xmlOrder='xml-legacy-compatible'
+  rows.set(`cell_diary_virtual_pay_orders/${id(`pay|${xmlOrder}`)}`,{ownerOpenId:owner,productId:'AI_200',status:'pending',priceCents:390,env:0,grant:{aiPaidCredits:200}})
+  const xmlEvent={...event,body:`<xml><Event><![CDATA[xpay_goods_deliver_notify]]></Event><OutTradeNo>${xmlOrder}</OutTradeNo><OpenId>${owner}</OpenId><Env>0</Env><GoodsInfo><ProductId>AI_200</ProductId><ActualPrice>390</ActualPrice><Quantity>1</Quantity></GoodsInfo><WeChatPayInfo><MchOrderNo>000platform-id</MchOrderNo><TransactionId>transaction-xml</TransactionId></WeChatPayInfo></xml>`}
+  const xmlResponse=await main(xmlEvent)
+  assert.match(xmlResponse.headers['Content-Type'],/application\/xml/)
+  assert.match(xmlResponse.body,/<ErrCode>0<\/ErrCode>/)
+  assert.equal(rows.get(`cell_diary_virtual_pay_orders/${id(`pay|${xmlOrder}`)}`).wxOrderId,'000platform-id')
+  const xmlWallet=structuredClone(rows.get(`cell_diary_storage_usage/${id(owner)}`))
+  assert.match((await main(xmlEvent)).body,/<ErrCode>0<\/ErrCode>/)
+  assert.deepEqual(rows.get(`cell_diary_storage_usage/${id(owner)}`),xmlWallet)
   console.log('Refund/delivery reordering, replay and durable grant ledger: PASS')
   console.log('Setup merge/fail-closed/catalog/challenge + actual callback sequential replay: PASS')
 }

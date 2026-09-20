@@ -146,3 +146,6 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 ## TASK-20260920-PERSON-VIRTUAL-PAYMENT — BLOCKED (guide required)
 - 用户要求按指定个人主体指引完成接入并逐项验收文末清单。指引域名访问受明确安全阻止，需用户提供全文/PDF。
 - 完成独立工作：四组现有支付回归 PASS、修正 Base64 配置文档、建立验收准备记录。未伪造官方清单或声称接入完成。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — RUNNING
+- 用户安装技能并要求继续；已取得本地完整指引。资格用户确认、开发差异修复、本地回归和旧真单只读核对完成。下一步部署回读、逐项更新验收；#58 合并、IAP 开通/协议与真实新支付仍未执行。

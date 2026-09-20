@@ -212,3 +212,8 @@ tag 说明已经明确记录这一决定。
 - 用户指定个人主体 person 指引及文末部署前检查清单；原文未取得，浏览器访问被自动审批以域名站点安全限制明确拒绝。等待用户提供全文/PDF，不尝试其他抓取通道。
 - 支付签名、B64/回调重放、session、额度扣费四组现有本地测试重新 PASS；仅为现有实现基线，不是官方逐项验收。修正文档的云端 Products JSON 旧表述。
 - 未修改生产支付配置或重做付款，未合并 #58。见 docs/PERSON_VIRTUAL_PAYMENT_ACCEPTANCE.md。
+
+## 2026-09-20 personal-virtual-payment 技能实施 checkpoint
+- 已完整阅读用户安装技能 v1.0.2，13项清单写入 docs/PERSON_VIRTUAL_PAYMENT_ACCEPTANCE.md；不再以缺少本地指引为阻塞。用户确认个人/身份证/工具类目/认证备案满足。
+- 实现正式 env=0、iOS >=8.0.68、XML/JSON 兼容、平台订单号事务去重、主动查单与发货确认重试、指定 Timer。原 callback 与 query 共用事务模块且 CI 验证相同。
+- 全部本地脚本/结构/隐私审计 PASS；真实旧订单签名查单和金额/环境/商品B64校验 PASS（只读）。本轮尚待部署和真机/账单验收。

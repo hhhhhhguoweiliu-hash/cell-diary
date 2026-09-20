@@ -37,6 +37,7 @@ on:
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
       - "scripts/test-payment-session.js"
+      - "scripts/test-personal-virtual-payment.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -81,6 +82,7 @@ on:
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
       - "scripts/test-payment-session.js"
+      - "scripts/test-personal-virtual-payment.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -102,6 +104,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+
+      - name: Install payment callback parser
+        run: npm ci --prefix cloudfunctions/virtualPayNotify --ignore-scripts --no-audit --no-fund
 
       - name: Validate mini-program release structure and privacy guards
         run: |
@@ -154,7 +159,9 @@ jobs:
         run: node scripts/test-virtual-pay-setup.js
 
       - name: Test payment login and session exchange
-        run: node scripts/test-payment-session.js
+        run: |
+          node scripts/test-payment-session.js
+          node scripts/test-personal-virtual-payment.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash
