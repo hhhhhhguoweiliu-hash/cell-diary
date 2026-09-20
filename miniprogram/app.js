@@ -3,7 +3,7 @@ require('./utils/help-share-guard').install()
 App({
   globalData:{
     appName:'显微日记',
-    version:require('./version.json').version,
+    version:require('./version').version,
     cloudInitialized:false,
     cloudAvailable:false,
     cloudEnvId:'cloud1-d7gshvnkrf026e713'

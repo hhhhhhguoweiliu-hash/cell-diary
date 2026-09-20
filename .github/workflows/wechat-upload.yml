@@ -9,6 +9,7 @@ on:
       - 'cloudfunctions/syncDiary/**'
       - 'miniprogram/app.js'
       - 'miniprogram/version.json'
+      - 'miniprogram/version.js'
       - 'scripts/stamp-mini-version.js'
       - 'miniprogram/app.json'
       - 'miniprogram/app.wxss'

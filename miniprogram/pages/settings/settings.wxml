@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">显微日记 · v1.3</view><view class="title">数据与设置</view></view>
+  <view class="head"><view class="eyebrow">显微日记 · {{appVersion}}</view><view class="title">数据与设置</view></view>
   <view class="card summary"><view><text class="summary-strong">{{cellCount}}</text><text>培养中的细胞</text></view><view><text class="summary-strong">{{recordCount}}</text><text>观察记录</text></view></view>
 
   <view class="card section account-card">

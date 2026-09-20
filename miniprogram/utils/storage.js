@@ -139,7 +139,7 @@ function refreshCellSnapshot(cellId) {
   return updateCell(cellId,{passage:latest.passage,condition:latest.condition,medium:latest.medium,experimentGroup:latest.experimentGroup||getCell(cellId).experimentGroup||'',lastConfluence:latest.confluence,lastScore:latest.score,lastRecordAt:latest.createdAt})
 }
 
-function buildBackup(){return {schemaVersion:3,app:'显微日记',version:require('../version.json').version,exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}}
+function buildBackup(){return {schemaVersion:3,app:'显微日记',version:require('../version').version,exportedAt:new Date().toISOString(),cells:getCells(),records:getAllRecords()}}
 function restoreBackup(payload){
   if(!payload||!Array.isArray(payload.cells)||!Array.isArray(payload.records)) throw new Error('INVALID_BACKUP')
   saveCells(payload.cells);saveRecords(payload.records);wx.setStorageSync(MIGRATION_KEY,true)

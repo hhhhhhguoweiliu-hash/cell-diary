@@ -30,7 +30,7 @@ function paymentFailureCopy(stage){
 }
 
 Page({
-  data:{appVersion:require('../../version.json').version,loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
+  data:{appVersion:require('../../version').version,loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
   onLoad(){this.refresh()},
   onPullDownRefresh(){this.refresh().finally(()=>wx.stopPullDownRefresh())},
   async refresh(){
