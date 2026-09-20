@@ -1,5 +1,8 @@
 # AUTO QUEUE — Codex 可执行任务队列
 
+## TASK-20260921-ORDER-CENTER — RUNNING
+- 用户要求补齐 pages/quota/quota 订单中心；代码/回归、服务端部署与微信真实订单读取/详情显示通过，待CI及新开发版交付。正式提审仍由用户操作，不作过审保证。
+
 ## TASK-20260921-SETTINGS-BLANK — DONE
 - 修复开发版设置页空白：微信不支持将 version.json 作为运行模块，替换为构建生成 JS 模块；本地回归及微信模拟器显示通过。PR #59已合并8645628；全部CI通过，开发版3.2.347上传及手机预览成功。
 

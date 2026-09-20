@@ -108,7 +108,26 @@ async function resolveSessionKey(loginCode,wxContext,owner,loginAppId){
 function orderDocId(outTradeNo){return hash(`pay|${outTradeNo}`)}
 function orderView(row){
   if(!row)return null
-  return {outTradeNo:clean(row.outTradeNo,80),productId:clean(row.productId,80),label:clean(row.label,80),priceCents:integer(row.priceCents,0),priceText:clean(row.priceText,40),status:clean(row.status,40)||'pending',createdAt:Number(row.clientCreatedAt||0),paidAt:Number(row.paidAt||0)||null,fulfilledAt:Number(row.fulfilledAt||0)||null,transactionId:clean(row.transactionId,120)}
+  const grant=row.grant||{}
+  return {outTradeNo:clean(row.outTradeNo,80),productId:clean(row.productId,80),label:clean(row.label,80),priceCents:integer(row.priceCents,0),priceText:clean(row.priceText,40),status:clean(row.status,40)||'pending',createdAt:Number(row.clientCreatedAt||0),paidAt:Number(row.paidAt||0)||null,fulfilledAt:Number(row.fulfilledAt||0)||null,transactionId:clean(row.transactionId,120),refundRecordedAt:Number(row.refundRecordedAt||0)||null,refundFee:integer(row.refundFee,0),grant:{aiPaidCredits:integer(grant.aiPaidCredits,0),spaceBytes:integer(grant.spaceBytes,0),spaceDays:integer(grant.spaceDays,0)}}
+}
+async function listOrders(owner,event){
+  await ensureCollections()
+  const command=db.command,pageSize=10
+  let filter={ownerOpenId:owner}
+  if(event.cursor){
+    let cursor
+    try{
+      if(typeof event.cursor!=='string'||event.cursor.length>300)throw Error()
+      cursor=JSON.parse(Buffer.from(event.cursor,'base64url').toString('utf8'))
+      if(!Number.isSafeInteger(cursor.at)||cursor.at<0||!/^[a-f0-9]{32}$/.test(cursor.id))throw Error()
+    }catch(_){throw Error('PAYMENT_CURSOR_INVALID')}
+    filter=command.and([{ownerOpenId:owner},command.or([{clientCreatedAt:command.lt(cursor.at)},{clientCreatedAt:cursor.at,_id:command.lt(cursor.id)}])])
+  }
+  // Stable keyset pagination: new orders cannot shift older pages or expose another owner.
+  const res=await db.collection(ORDERS).where(filter).orderBy('clientCreatedAt','desc').orderBy('_id','desc').limit(pageSize+1).get()
+  const rows=res.data||[],items=rows.slice(0,pageSize),last=items[items.length-1]
+  return {items:items.map(orderView),nextCursor:rows.length>pageSize?Buffer.from(JSON.stringify({at:last.clientCreatedAt,id:last._id})).toString('base64url'):''}
 }
 async function createOrder(owner,event,wxContext){
   await ensureCollections()
@@ -166,5 +185,6 @@ exports.main=async(event)=>{
     }
   }
   if(action==='orderStatus')return {success:true,result:await getOrderStatus(owner,event)}
+  if(action==='listOrders')return {success:true,result:await listOrders(owner,event)}
   throw new Error('UNKNOWN_ACTION')
 }

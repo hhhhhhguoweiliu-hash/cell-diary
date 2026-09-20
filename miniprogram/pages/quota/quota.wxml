@@ -1,5 +1,41 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">显微日记 · 额度中心</view><view class="title">AI 与云空间</view><view class="small">版本 {{appVersion}}</view></view>
+  <view class="head"><view class="eyebrow">显微日记</view><view class="title">订单与额度</view><view class="small">版本 {{appVersion}}</view></view>
+
+  <view class="card section order-center">
+    <view class="section-title">我的订单</view>
+    <view class="small">仅展示当前微信账号的购买记录，按下单时间从新到旧排列。</view>
+    <view wx:if="{{ordersError}}" class="notice order-notice">{{ordersError}}</view>
+    <view wx:if="{{ordersLoaded && !orders.length && !ordersLoading && !ordersError}}" class="order-empty">暂无订单。购买后可在这里查看状态与权益。</view>
+    <view wx:for="{{orders}}" wx:key="outTradeNo" class="order-item">
+      <view class="order-heading"><view class="product-name">{{item.name}}</view><text class="order-status {{item.statusClass}}">{{item.statusText}}</text></view>
+      <view class="order-heading"><text class="small">{{item.createdText}}</text><text class="order-amount">{{item.amountText}}</text></view>
+      <view class="small order-id">订单号：{{item.outTradeNo}}</view>
+      <button class="ghost order-toggle" data-order="{{item.outTradeNo}}" bindtap="toggleOrder">{{expandedOrder === item.outTradeNo ? '收起详情' : '查看详情'}}</button>
+      <view wx:if="{{expandedOrder === item.outTradeNo}}" class="order-detail">
+        <view class="small">商品：{{item.name}}</view>
+        <view class="small">商品 ID：{{item.productId}}</view>
+        <view class="small">订单金额：{{item.amountText}}</view>
+        <view class="small">购买权益：{{item.benefitText}}</view>
+        <view class="small">下单时间：{{item.createdText}}</view>
+        <view wx:if="{{item.paidAt}}" class="small">支付时间：{{item.paidText}}</view>
+        <view wx:if="{{item.fulfilledAt}}" class="small">权益发放时间：{{item.fulfilledText}}</view>
+        <view wx:if="{{item.refundRecordedAt}}" class="small">退款通知时间：{{item.refundText}}</view>
+        <view wx:if="{{item.refundRecordedAt && item.refundFee > 0}}" class="small">退款通知金额：{{item.refundAmountText}}</view>
+        <view wx:if="{{item.status === 'pending'}}" class="notice order-notice">此状态不代表扣款失败。如已扣款，请勿重复支付，可刷新状态核对到账。</view>
+        <view wx:if="{{item.status === 'refund_pending_review'}}" class="notice order-notice">已收到退款通知，权益正在核对。实际退款进度请以原支付渠道为准。</view>
+        <view class="order-actions">
+          <button class="ghost" data-order="{{item.outTradeNo}}" bindtap="copyOrder">复制订单号</button>
+          <button class="ghost" loading="{{refreshingOrder === item.outTradeNo}}" disabled="{{!!refreshingOrder || ordersLoading}}" data-order="{{item.outTradeNo}}" bindtap="refreshOrder">刷新状态</button>
+        </view>
+        <view class="small order-help">订单问题或退款咨询：先复制订单号，再通过下方微信反馈提交问题描述。</view>
+        <button class="ghost" open-type="feedback">反馈此订单问题</button>
+      </view>
+    </view>
+    <view wx:if="{{ordersLoading}}" class="small order-empty">正在读取订单…</view>
+    <button wx:if="{{ordersCursor && !ordersLoading}}" class="ghost" bindtap="loadMoreOrders">加载更多订单</button>
+    <view wx:if="{{ordersLoaded && orders.length && !ordersCursor && !ordersLoading && !ordersError}}" class="small order-empty">已显示全部订单</view>
+    <button class="ghost" loading="{{ordersLoading}}" disabled="{{ordersLoading}}" bindtap="reloadOrders">{{ordersError ? '重试读取订单' : '刷新订单列表'}}</button>
+  </view>
 
   <view class="card metrics">
     <view><text class="metric-number">{{aiCredits}}</text><text class="metric-label">AI credits</text></view>
@@ -16,7 +52,7 @@
     <view class="row"><text>空间总额</text><text>{{spaceQuota}}</text></view>
     <view class="row"><text>空间状态</text><text>{{spaceStateText}}</text></view>
     <view wx:if="{{lastOrderText}}" class="notice">最近订单：{{lastOrderText}}</view>
-    <button class="ghost" loading="{{loading}}" bindtap="refresh">刷新额度</button>
+    <button class="ghost" loading="{{loading}}" bindtap="refreshAll">刷新额度</button>
   </view>
 
   <view class="card section">
