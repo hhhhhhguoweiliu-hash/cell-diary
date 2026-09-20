@@ -139,6 +139,6 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 
 - Final delivery: production Web checked; developer build 3.2.345 uploaded; all main CI successful. Timer activation remains pending the explicit notification answer.
 
-## TASK-20260920-WECHAT-REVIEW — RUNNING
+## TASK-20260920-WECHAT-REVIEW — BLOCKED (merge approval / owner verification)
 - 用户授权修复拒审及其他审核问题、启用提醒。代码及本地测试完成；提醒定时器启用并回读 PASS。
-- 待部署/提交验收；规则全文、后台 iOS/版本/主体信息受外部阻塞，不阻止代码修复。
+- 代码提交并推送、syncDiary 部署和全部 PR CI 已完成。自动审批拒绝合并 #58，要求本次明确授权；当前未合并、未上传新开发版。规则全文、后台 iOS/版本/主体信息仍需用户提供证据。
