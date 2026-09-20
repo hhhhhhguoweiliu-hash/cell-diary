@@ -90,6 +90,8 @@ async function test() {
   const query = { timestamp: '1788888888', nonce: 'test-nonce', echostr: 'challenge-ok' }
   query.signature = crypto.createHash('sha1').update([token, query.timestamp, query.nonce].sort().join('')).digest('hex')
   assert.equal((await main({ httpMethod: 'GET', queryStringParameters: query })).body, 'challenge-ok')
+  assert.equal((await main({ httpMethod: 'GET', queryStringParameters: query, body: '' })).body, 'challenge-ok')
+  assert.equal((await main({ httpMethod: 'GET', queryStringParameters: { ...query, signature: '0'.repeat(40) }, body: '' })).statusCode, 401)
   assert.equal((await main({ httpMethod: 'GET', queryStringParameters: { ...query, signature: '0'.repeat(40) } })).statusCode, 401)
   const id = x => crypto.createHash('sha256').update(x).digest('hex').slice(0, 32)
   const order = 'test-order', owner = 'synthetic-owner'

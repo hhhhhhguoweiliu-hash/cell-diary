@@ -75,7 +75,8 @@ exports.main=async(event,context)=>{
   if(!token)return http(503,{ErrCode:1,ErrMsg:'CALLBACK_NOT_CONFIGURED'})
   const query=queryMap(event,context),method=methodOf(event,context)
   let decoded
-  try{decoded=parseBody(event,context)}catch(_){return http(400,{ErrCode:1,ErrMsg:'CALLBACK_BODY_INVALID'})}
+  // Gateway GET challenges may carry body: ''. Their signature and echo live in the query.
+  try{decoded=method==='GET'?{body:{},format:'json'}:parseBody(event,context)}catch(_){return http(400,{ErrCode:1,ErrMsg:'CALLBACK_BODY_INVALID'})}
   const {body,format}=decoded
   const timestamp=clean(query.timestamp||body.timestamp,40),nonce=clean(query.nonce||body.nonce,120),signature=clean(query.signature||body.signature,120)
   if(!verifySignature(token,timestamp,nonce,signature))return http(401,{ErrCode:1,ErrMsg:'INVALID_SIGNATURE'})
