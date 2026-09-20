@@ -213,7 +213,7 @@ CloudBase 回调地址：
 2. 获取正式 `OfferID / AppKey`；
 3. 在“道具管理”创建并发布与本地 `CD_VPAY_PRODUCTS_JSON` 完全相同的 productId 和价格；
 4. 消息推送配置 `/virtualPayNotify`，选择 JSON + 明文，并填写同一个 Token；
-5. 把 OfferID/AppKey/Token/Products JSON 写入 CloudBase 云函数环境变量；
+5. 通过 `scripts/setup-virtual-pay.ps1` 从本地环境变量读取凭证；Checkout 校验 `CD_VPAY_PRODUCTS_JSON` 后以 UTF-8 Base64 写入云端 `VIRTUAL_PAY_PRODUCTS_B64`，不再写入 `VIRTUAL_PAY_PRODUCTS_JSON`。消息 Token 只配置在回调函数；不要手工粘贴完整商品环境值或密钥到聊天/日志；
 6. 部署 `aiAccount` 与 `virtualPayNotify`；
 7. 用一个低价正式道具完成一次真实付款，确认订单从 `pending → fulfilled`，AI/空间额度只增加一次。
 

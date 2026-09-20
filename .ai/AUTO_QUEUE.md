@@ -142,3 +142,7 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 ## TASK-20260920-WECHAT-REVIEW — BLOCKED (merge approval / owner verification)
 - 用户授权修复拒审及其他审核问题、启用提醒。代码及本地测试完成；提醒定时器启用并回读 PASS。
 - 代码提交并推送、syncDiary 部署和全部 PR CI 已完成。自动审批拒绝合并 #58，要求本次明确授权；当前未合并、未上传新开发版。规则全文、后台 iOS/版本/主体信息仍需用户提供证据。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — BLOCKED (guide required)
+- 用户要求按指定个人主体指引完成接入并逐项验收文末清单。指引域名访问受明确安全阻止，需用户提供全文/PDF。
+- 完成独立工作：四组现有支付回归 PASS、修正 Base64 配置文档、建立验收准备记录。未伪造官方清单或声称接入完成。
