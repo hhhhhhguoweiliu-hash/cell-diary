@@ -39,6 +39,7 @@ on:
       - "scripts/test-virtual-pay-setup.js"
       - "scripts/test-payment-session.js"
       - "scripts/test-personal-virtual-payment.js"
+      - "scripts/test-order-center.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -163,6 +164,7 @@ jobs:
         run: |
           node scripts/test-payment-session.js
           node scripts/test-personal-virtual-payment.js
+          node scripts/test-order-center.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash

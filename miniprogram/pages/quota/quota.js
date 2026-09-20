@@ -1,3 +1,4 @@
+const {displayOrder}=require('../../utils/order-display')
 function bytesLabel(value){
   const bytes=Math.max(0,Number(value||0))
   if(bytes>=1024*1024*1024)return `${(bytes/(1024*1024*1024)).toFixed(1)} GB`
@@ -30,9 +31,44 @@ function paymentFailureCopy(stage){
 }
 
 Page({
-  data:{appVersion:require('../../version').version,loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
-  onLoad(){this.refresh()},
-  onPullDownRefresh(){this.refresh().finally(()=>wx.stopPullDownRefresh())},
+  data:{appVersion:require('../../version').version,loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:'',orders:[],ordersLoading:false,ordersLoaded:false,ordersError:'',ordersCursor:'',expandedOrder:'',refreshingOrder:''},
+  onLoad(){return this.refreshAll()},
+  onPullDownRefresh(){this.refreshAll().finally(()=>wx.stopPullDownRefresh())},
+  refreshAll(){return Promise.all([this.refresh(),this.loadOrders(true)])},
+  reloadOrders(){return this.loadOrders(true)},
+  loadMoreOrders(){return this.loadOrders(false)},
+  async loadOrders(reset){
+    if(!reset&&(this.data.ordersLoading||!this.data.ordersCursor))return
+    const revision=reset?(this._ordersRevision||0)+1:(this._ordersRevision||0)
+    this._ordersRevision=revision
+    const cursor=reset?'':this.data.ordersCursor
+    this.setData({ordersLoading:true,ordersError:''})
+    try{
+      const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'listOrders',cursor}})
+      const result=res&&res.result&&res.result.success&&res.result.result
+      if(!result||!Array.isArray(result.items)||typeof result.nextCursor!=='string')throw Error('ORDER_LIST_UNAVAILABLE')
+      if(revision!==this._ordersRevision)return
+      const items=result.items.map(displayOrder),combined=reset?items:this.data.orders.concat(items)
+      const seen=new Set(),orders=combined.filter(item=>{if(!item.outTradeNo||seen.has(item.outTradeNo))return false;seen.add(item.outTradeNo);return true})
+      this.setData({orders,ordersLoaded:true,ordersCursor:result.nextCursor,expandedOrder:reset?'':this.data.expandedOrder})
+    }catch(_){if(revision===this._ordersRevision)this.setData({ordersError:'订单读取失败，请重试。已显示的记录可能不是最新状态。'})}
+    finally{if(revision===this._ordersRevision)this.setData({ordersLoading:false})}
+  },
+  toggleOrder(event){const id=event.currentTarget.dataset.order;if(this.data.orders.some(order=>order.outTradeNo===id))this.setData({expandedOrder:this.data.expandedOrder===id?'':id})},
+  copyOrder(event){const id=event.currentTarget.dataset.order;if(this.data.orders.some(order=>order.outTradeNo===id))wx.setClipboardData({data:id})},
+  async refreshOrder(event){
+    const id=event.currentTarget.dataset.order
+    if(this.data.refreshingOrder||this.data.ordersLoading||!this.data.orders.some(order=>order.outTradeNo===id))return
+    const revision=this._ordersRevision;this.setData({refreshingOrder:id})
+    try{
+      const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'orderStatus',outTradeNo:id}})
+      const order=res&&res.result&&res.result.success&&res.result.result
+      if(!order||order.outTradeNo!==id)throw Error('ORDER_STATUS_UNAVAILABLE')
+      if(revision===this._ordersRevision)this.setData({orders:this.data.orders.map(item=>item.outTradeNo===id?displayOrder(order):item)})
+      await this.refresh()
+    }catch(_){wx.showToast({title:'状态未能更新，请稍后重试',icon:'none'})}
+    finally{this.setData({refreshingOrder:''})}
+  },
   async refresh(){
     this.setData({loading:true,paymentConfigured:false,products:[],paymentSupported:require('../../utils/virtual-pay-support').paymentSupported(wx)})
     try{
@@ -86,12 +122,12 @@ Page({
       wx.hideLoading()
       if(settled&&settled.status==='fulfilled'){
         wx.showToast({title:'额度已到账',icon:'success'})
-        await this.refresh()
+        await this.refreshAll()
       }else if(settled&&settled.status==='refund_pending_review'){
-        await this.refresh()
+        await this.refreshAll()
         wx.showModal({title:'退款处理中',content:'该订单正在处理退款，请勿重复支付。可通过本页反馈入口联系维护者。',showCancel:false})
       }else{
-        await this.refresh()
+        await this.refreshAll()
         wx.showModal({title:'支付已提交',content:'支付结果正在确认，请勿重复购买。稍后刷新额度；如已扣款但持续未到账，可通过本页反馈入口联系维护者。',showCancel:false})
       }
     }catch(error){
@@ -100,6 +136,7 @@ Page({
       const safeCode=/^PAYMENT_[A-Z_]+$/.test(text)?text:'PAYMENT_REQUEST_FAILED'
       console.warn('[quota] virtual payment failed',{stage,errorCode:safeCode,errorLength:text.length})
       if(!/cancel/i.test(text))wx.showModal({title:'支付未完成',content:/^PAYMENT_APP_(SECRET|ID)_/.test(safeCode)?'支付服务配置异常，请联系开发者修复后再试。本次未产生扣款。':paymentFailureCopy(stage),showCancel:false})
+      if(stage!=='create-order')await this.loadOrders(true)
     }finally{this.setData({paying:false})}
   }
 })

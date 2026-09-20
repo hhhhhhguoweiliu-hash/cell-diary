@@ -53,7 +53,7 @@ async function test(){
  wx.requestVirtualPayment=undefined;wx.canIUse=()=>true
  await page.refresh();assert.equal(page.data.paymentSupported,false)
  wx.requestVirtualPayment=originalPayment;wx.cloud.callFunction=originalCall
- page.data.paymentSupported=true;page.data.paymentConfigured=true;page.refresh=async()=>{};page.waitForFulfillment=async()=>({status:'fulfilled'})
+ page.data.paymentSupported=true;page.data.paymentConfigured=true;page.refresh=async()=>{};page.loadOrders=async()=>{};page.waitForFulfillment=async()=>({status:'fulfilled'})
  const event={currentTarget:{dataset:{product:'AI_200'}}}
  const first=page.buy(event);await page.buy(event);assert.equal(loginCalls,1);releaseLogin();await first
  const second=page.buy(event);releaseLogin();await second
