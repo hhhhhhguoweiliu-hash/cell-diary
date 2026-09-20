@@ -154,3 +154,7 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 - 部署及自动补发获明确授权并完成；Active、回调 challenge/签名/XML、Timer 关闭保护/启用回读均 PASS；首次指定 Timer 入口检查1单/补发0单/失败0单。
 - 代码16018fd + GET空body修复c62190a；13项部署前清单逐项记录完成，完整业务验收未完成。
 - 后续：取得 #58 合并/开发版上传授权后，真机新支付、重复通知仅到账一次、丢回调补发及账单核对。iOS可选开通及协议由主体确认；正式发布独立处理。
+
+## TASK-20260921-MERGE-UPLOAD-58 — DONE
+- 用户明确授权合并/上传开发版；#58 已合并 1b040b2。上传 run 35524510481 成功，版本3.2.346；预览 run 35524510475 成功；合并后全部 CI 成功。
+- 仅交付开发版；真实新支付/到账一次/补发与账单验收、iOS后台确认、正式发布仍由主体完成。
