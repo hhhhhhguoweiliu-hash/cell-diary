@@ -17,7 +17,7 @@ function clearAuxiliaryLocalData(){
 
 Page({
  data:{
-   appVersion:require('../../version.json').version,cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,
+   appVersion:require('../../version').version,cellCount:0,recordCount:0,archived:[],templates:[],envId:cloudSync.ENV_ID,pairCode:'',pairExpireText:'',syncing:false,
    cloudConsent:false,imageCloudConsent:false,cloudUsageText:'未启用',cloudQuotaText:'未开通',cloudRemainingText:'—',cloudPlanText:'本地优先',cloudPlanActive:false,
    accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:'',accountBusy:false,
    importText:'',showImportPanel:false
