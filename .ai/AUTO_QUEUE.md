@@ -149,3 +149,8 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 
 ## TASK-20260920-PERSON-VIRTUAL-PAYMENT — RUNNING
 - 用户安装技能并要求继续；已取得本地完整指引。资格用户确认、开发差异修复、本地回归和旧真单只读核对完成。下一步部署回读、逐项更新验收；#58 合并、IAP 开通/协议与真实新支付仍未执行。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — DEPLOYED / OWNER ACCEPTANCE PENDING
+- 部署及自动补发获明确授权并完成；Active、回调 challenge/签名/XML、Timer 关闭保护/启用回读均 PASS；首次指定 Timer 入口检查1单/补发0单/失败0单。
+- 代码16018fd + GET空body修复c62190a；13项部署前清单逐项记录完成，完整业务验收未完成。
+- 后续：取得 #58 合并/开发版上传授权后，真机新支付、重复通知仅到账一次、丢回调补发及账单核对。iOS可选开通及协议由主体确认；正式发布独立处理。
