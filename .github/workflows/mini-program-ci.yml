@@ -30,6 +30,8 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-public-content-guard.js"
+      - "scripts/check-reminder-trigger.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
@@ -72,6 +74,8 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-public-content-guard.js"
+      - "scripts/check-reminder-trigger.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
@@ -130,7 +134,9 @@ jobs:
           node scripts/test-reminder-delivery.js
 
       - name: Test replyable Help share flow
-        run: node scripts/test-help-share-guard.js
+        run: |
+          node scripts/test-help-share-guard.js
+          node scripts/test-public-content-guard.js
 
       - name: Test Failure Diary outcome semantics
         run: node scripts/test-failure-diary.js

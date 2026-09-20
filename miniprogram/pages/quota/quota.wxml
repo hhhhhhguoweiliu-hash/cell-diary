@@ -1,5 +1,5 @@
 <view class="container">
-  <view class="head"><view class="eyebrow">显微日记 · 额度中心</view><view class="title">AI 与云空间</view></view>
+  <view class="head"><view class="eyebrow">显微日记 · 额度中心</view><view class="title">AI 与云空间</view><view class="small">版本 {{appVersion}}</view></view>
 
   <view class="card metrics">
     <view><text class="metric-number">{{aiCredits}}</text><text class="metric-label">AI credits</text></view>
@@ -21,13 +21,14 @@
 
   <view class="card section">
     <view class="section-title">购买额度</view>
-    <view class="small">所有付费都在微信小程序内完成；Web 端只显示和使用同一微信身份下的额度，不单独收费。客户端支付成功不会直接加额度，只有服务端收到微信发货回调并校验订单后才到账。</view>
-    <view wx:if="{{!paymentSupported}}" class="notice">当前微信/系统环境不支持虚拟支付。</view>
-    <view wx:elif="{{!paymentConfigured}}" class="notice">支付入口已预留，但当前账号尚未完成正式虚拟商品、OfferID/AppKey 和支付回调配置。这里不会伪造支付成功。</view>
+    <view class="small">所有付费都在微信小程序内完成，通过微信官方虚拟支付购买。AI credits 用于同一账号的配套网页 AI 服务；图片空间用于自愿开启的云图片同步。请先确认权益用途和有效期，再按官方支付页面提示完成购买。</view>
+    <view wx:if="{{loading}}" class="notice">正在读取最新额度和商品…</view>
+    <view wx:elif="{{!paymentSupported}}" class="notice">当前微信版本暂不能调用官方虚拟支付，请更新微信后重试。已有额度仍可使用。</view>
+    <view wx:elif="{{!paymentConfigured}}" class="notice">购买服务暂不可用，请稍后刷新。已有额度和免费记录仍可使用。</view>
     <block wx:else>
       <view wx:for="{{products}}" wx:key="productId" class="product">
         <view><view class="product-name">{{item.label}}</view><view class="small">{{item.description}}</view><view wx:if="{{item.benefitText}}" class="small">{{item.benefitText}}</view></view>
-        <button class="buy" loading="{{paying}}" data-product="{{item.productId}}" bindtap="buy">{{item.priceText || '购买'}}</button>
+        <button class="buy" loading="{{paying}}" disabled="{{loading || paying}}" data-product="{{item.productId}}" bindtap="buy">{{item.priceText || '购买'}}</button>
       </view>
     </block>
   </view>
@@ -36,4 +37,5 @@
     <view class="section-title">贡献返还额度</view>
     <view class="small">训练贡献与普通 AI 分析完全分开。Web 端主动提交的云图会先按图片内容去重并进入质量审核；只有审核通过的有效贡献才发放赠送 credits。重复上传同一内容不会重复领奖，授权可撤回。</view>
   </view>
+  <view class="card section"><view class="section-title">订单与服务反馈</view><view class="small">扣款后未到账或需要咨询退款，请提供订单时间和问题描述，不要发送支付密码或密钥。退款按官方支付渠道规则处理。</view><button class="ghost" open-type="feedback">通过微信反馈订单问题</button></view>
 </view>

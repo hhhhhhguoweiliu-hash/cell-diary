@@ -34,7 +34,7 @@
 
   <view class="card section">
     <view class="section-title">AI</view>
-    <view class="privacy-copy">当前微信小程序发行版不启用 AI 看图。建立账号、使用记录或加入课题组，都不代表同意把实验数据用于 AI 训练或模型改进。</view>
+    <view class="privacy-copy">当前微信小程序发行版不启用 AI 看图。额度中心可购买同一账号配套网页的 AI credits，购买本身不会自动发送实验内容给 AI。建立账号、使用记录或加入课题组，都不代表同意把实验数据用于 AI 训练或模型改进。</view>
   </view>
 
   <view class="card section">
@@ -42,5 +42,6 @@
     <view class="privacy-copy">普通版本更新不会主动清空本地 Cell / Record。卸载小程序、清理微信数据、更换设备或清理浏览器站点数据前，请先做好备份。</view>
   </view>
 
+  <view class="card section"><view class="section-title">删除与权益咨询</view><view class="privacy-copy">设置页“删除微信账号资料”仅删除昵称与头像，不等于注销或清除全部业务数据；本地记录、云端记录与已发布内容需要分别处理。涉及订单、额度、课题组或完整账号删除的需求，请通过微信反馈联系维护者；不要在反馈中填写密码或密钥。</view><button class="btn-ghost" open-type="feedback">隐私与账号问题反馈</button></view>
   <button class="btn-ghost privacy-contract" bindtap="openWechatPrivacy">查看微信隐私保护指引</button>
 </view>

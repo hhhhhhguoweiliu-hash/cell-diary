@@ -50,7 +50,7 @@
     <view class="sync-rule"><view><view class="sync-rule-title">空间额度</view></view><view>{{cloudQuotaText}}</view></view>
     <view class="sync-rule"><view><view class="sync-rule-title">剩余空间</view></view><view>{{cloudRemainingText}}</view></view>
     <navigator url="/pages/quota/quota"><button class="btn-primary">AI / 空间额度中心</button></navigator>
-    <view class="small muted desc">额度中心统一显示 AI credits 与图片空间；虚拟支付只有在正式商品和下单签名服务配置完成后才会启用。</view>
+    <view class="small muted desc">额度中心显示 AI credits 与图片空间。购买使用微信官方虚拟支付；不影响免费记录与备份。</view>
   </view>
 
   <view class="card section web-card">

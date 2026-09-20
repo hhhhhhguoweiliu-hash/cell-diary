@@ -85,3 +85,7 @@
 - First shared Web release is text discussion with explicit consent, anonymous read links, authenticated writes, author withdrawal and reports. Existing local drafts never publish automatically.
 - Low-budget retention experiment: accurate correction, last operations, contextual help and follow-up outcomes. Do not infer health from confluence or invent experimental conclusions.
 - Free records/community; existing paid AI/storage unchanged. Old model entry points stay open as user requested.
+
+## 2026-09-20
+- 用户明确批准恢复已订阅提醒定时发送。
+- 以最新拒审截图的官方全终端虚拟支付要求为准；不使用旧 iOS 禁支付假设，不通过改名权益或仅提审隐藏入口规避审核。现有旧模型入口继续保留。

@@ -138,3 +138,7 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 - No model group shutdown, no new payment, no production demo posts.
 
 - Final delivery: production Web checked; developer build 3.2.345 uploaded; all main CI successful. Timer activation remains pending the explicit notification answer.
+
+## TASK-20260920-WECHAT-REVIEW — RUNNING
+- 用户授权修复拒审及其他审核问题、启用提醒。代码及本地测试完成；提醒定时器启用并回读 PASS。
+- 待部署/提交验收；规则全文、后台 iOS/版本/主体信息受外部阻塞，不阻止代码修复。
