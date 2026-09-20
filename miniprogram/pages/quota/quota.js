@@ -30,11 +30,11 @@ function paymentFailureCopy(stage){
 }
 
 Page({
-  data:{loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
+  data:{appVersion:require('../../version.json').version,loading:false,paying:false,usage:null,aiCredits:'—',aiBonus:'—',aiPaid:'—',spaceUsed:'—',spaceQuota:'—',spaceRemaining:'—',spaceStateText:'—',paymentSupported:false,paymentConfigured:false,paymentEnv:0,products:[],lastOrderText:''},
   onLoad(){this.refresh()},
   onPullDownRefresh(){this.refresh().finally(()=>wx.stopPullDownRefresh())},
   async refresh(){
-    this.setData({loading:true,paymentSupported:typeof wx.requestVirtualPayment==='function'||wx.canIUse('requestVirtualPayment')})
+    this.setData({loading:true,paymentConfigured:false,products:[],paymentSupported:require('../../utils/virtual-pay-support').paymentSupported(wx)})
     try{
       const res=await wx.cloud.callFunction({name:'aiAccount',data:{action:'status'}})
       const result=res&&res.result&&res.result.success?res.result.result:null
@@ -42,7 +42,7 @@ Page({
       const usage=result.usage||{},recent=Array.isArray(result.recentOrders)?result.recentOrders:[]
       this.setData({usage,aiCredits:String(usage.aiCreditsBalance==null?'—':usage.aiCreditsBalance),aiBonus:String(usage.aiCreditsBonusBalance==null?'—':usage.aiCreditsBonusBalance),aiPaid:String(usage.aiCreditsPaidBalance==null?'—':usage.aiCreditsPaidBalance),spaceUsed:bytesLabel(usage.usedBytes),spaceQuota:usage.quotaBytes?bytesLabel(usage.quotaBytes):'未开通',spaceRemaining:bytesLabel(usage.remainingBytes),spaceStateText:spaceStateLabel(usage),paymentConfigured:!!result.virtualPaymentConfigured,paymentEnv:Number(result.paymentEnv||0),products:Array.isArray(result.products)?result.products:[],lastOrderText:orderStateLabel(recent[0])})
     }catch(error){
-      wx.showModal({title:'额度读取失败',content:String(error&&error.message||error),showCancel:false})
+      wx.showModal({title:'额度读取失败',content:'暂时无法读取最新额度和商品，请检查网络后重试。',showCancel:false})
     }finally{this.setData({loading:false})}
   },
   async waitForFulfillment(outTradeNo){
@@ -58,9 +58,9 @@ Page({
     return null
   },
   async buy(event){
-    if(this.data.paying)return
-    if(!this.data.paymentSupported){wx.showModal({title:'当前环境不支持',content:'当前微信/系统环境暂不能发起小程序虚拟支付。你仍可继续使用已有额度。',showCancel:false});return}
-    if(!this.data.paymentConfigured){wx.showModal({title:'支付尚未配置',content:'当前账号还没有完成正式虚拟商品、OfferID/AppKey 和支付回调配置。这里不会伪造支付成功。',showCancel:false});return}
+    if(this.data.paying||this.data.loading)return
+    if(!this.data.paymentSupported){wx.showModal({title:'当前环境不支持',content:'当前微信版本暂不能调用官方虚拟支付，请更新微信后重试。已有额度和免费记录仍可使用。',showCancel:false});return}
+    if(!this.data.paymentConfigured){wx.showModal({title:'支付尚未配置',content:'购买服务暂不可用，请稍后刷新。已有额度和免费记录仍可使用。',showCancel:false});return}
     const productId=event.currentTarget.dataset.product
     if(!productId)return
     this.setData({paying:true})
@@ -77,6 +77,7 @@ Page({
       const payOptions={mode:order.mode,paySig:order.paySig,signData:order.signData,signature:order.signature}
       if(order.offerId)payOptions.offerId=order.offerId
       if(order.env!=null)payOptions.env=order.env
+      if(!order||order.mode!=='short_series_goods'||!order.paySig||!order.signature||!order.signData)throw new Error('PAYMENT_ORDER_INVALID')
       stage='request-payment'
       await new Promise((resolve,reject)=>wx.requestVirtualPayment(Object.assign({},payOptions,{success:resolve,fail:reject})))
       stage='confirm'
@@ -86,9 +87,12 @@ Page({
       if(settled&&settled.status==='fulfilled'){
         wx.showToast({title:'额度已到账',icon:'success'})
         await this.refresh()
+      }else if(settled&&settled.status==='refund_pending_review'){
+        await this.refresh()
+        wx.showModal({title:'退款处理中',content:'该订单正在处理退款，请勿重复支付。可通过本页反馈入口联系维护者。',showCancel:false})
       }else{
         await this.refresh()
-        wx.showModal({title:'支付已提交',content:'客户端支付流程已完成，但额度只会在服务端收到微信发货回调后到账。当前仍在确认中，请稍后下拉刷新额度。',showCancel:false})
+        wx.showModal({title:'支付已提交',content:'支付结果正在确认，请勿重复购买。稍后刷新额度；如已扣款但持续未到账，可通过本页反馈入口联系维护者。',showCancel:false})
       }
     }catch(error){
       wx.hideLoading()

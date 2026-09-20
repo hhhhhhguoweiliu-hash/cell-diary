@@ -112,7 +112,7 @@ async function challenge(token, fetcher = fetch) {
 }
 function checkoutPatch(e) {
   if (!e.CD_VPAY_OFFER_ID || !e.CD_VPAY_APP_KEY || !e.CD_VPAY_PRODUCTS_JSON) throw new Error('LOCAL_OFFER_APPKEY_PRODUCTS_REQUIRED')
-  if (e.CD_VPAY_ENV && !['0', '1'].includes(e.CD_VPAY_ENV)) throw new Error('PAY_ENV_INVALID')
+  if (e.CD_VPAY_ENV && e.CD_VPAY_ENV !== '0') throw new Error('PAY_ENV_INVALID')
   const products = validateProducts(e.CD_VPAY_PRODUCTS_JSON)
   const patch = { VIRTUAL_PAY_ENABLED: '1', VIRTUAL_PAY_OFFER_ID: e.CD_VPAY_OFFER_ID,
     VIRTUAL_PAY_APP_KEY: e.CD_VPAY_APP_KEY,

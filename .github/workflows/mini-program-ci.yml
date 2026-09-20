@@ -30,11 +30,14 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-public-content-guard.js"
+      - "scripts/check-reminder-trigger.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
       - "scripts/test-payment-session.js"
+      - "scripts/test-personal-virtual-payment.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -72,11 +75,14 @@ on:
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
       - "scripts/test-help-share-guard.js"
+      - "scripts/test-public-content-guard.js"
+      - "scripts/check-reminder-trigger.js"
       - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
       - "scripts/test-payment-session.js"
+      - "scripts/test-personal-virtual-payment.js"
       - "scripts/virtual-pay-config.js"
       - "scripts/setup-virtual-pay.ps1"
       - "docs/WECHAT_PRIVACY_DECLARATIONS.md"
@@ -98,6 +104,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+
+      - name: Install payment callback parser
+        run: npm ci --prefix cloudfunctions/virtualPayNotify --ignore-scripts --no-audit --no-fund
 
       - name: Validate mini-program release structure and privacy guards
         run: |
@@ -130,7 +139,9 @@ jobs:
           node scripts/test-reminder-delivery.js
 
       - name: Test replyable Help share flow
-        run: node scripts/test-help-share-guard.js
+        run: |
+          node scripts/test-help-share-guard.js
+          node scripts/test-public-content-guard.js
 
       - name: Test Failure Diary outcome semantics
         run: node scripts/test-failure-diary.js
@@ -148,7 +159,9 @@ jobs:
         run: node scripts/test-virtual-pay-setup.js
 
       - name: Test payment login and session exchange
-        run: node scripts/test-payment-session.js
+        run: |
+          node scripts/test-payment-session.js
+          node scripts/test-personal-virtual-payment.js
 
       - name: Syntax-check mini-program JavaScript
         shell: bash

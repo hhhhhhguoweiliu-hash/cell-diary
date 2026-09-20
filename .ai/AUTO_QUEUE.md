@@ -138,3 +138,19 @@ User authorized: fix completed-record editing and refund replay; deliver bounded
 - No model group shutdown, no new payment, no production demo posts.
 
 - Final delivery: production Web checked; developer build 3.2.345 uploaded; all main CI successful. Timer activation remains pending the explicit notification answer.
+
+## TASK-20260920-WECHAT-REVIEW — BLOCKED (merge approval / owner verification)
+- 用户授权修复拒审及其他审核问题、启用提醒。代码及本地测试完成；提醒定时器启用并回读 PASS。
+- 代码提交并推送、syncDiary 部署和全部 PR CI 已完成。自动审批拒绝合并 #58，要求本次明确授权；当前未合并、未上传新开发版。规则全文、后台 iOS/版本/主体信息仍需用户提供证据。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — BLOCKED (guide required)
+- 用户要求按指定个人主体指引完成接入并逐项验收文末清单。指引域名访问受明确安全阻止，需用户提供全文/PDF。
+- 完成独立工作：四组现有支付回归 PASS、修正 Base64 配置文档、建立验收准备记录。未伪造官方清单或声称接入完成。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — RUNNING
+- 用户安装技能并要求继续；已取得本地完整指引。资格用户确认、开发差异修复、本地回归和旧真单只读核对完成。下一步部署回读、逐项更新验收；#58 合并、IAP 开通/协议与真实新支付仍未执行。
+
+## TASK-20260920-PERSON-VIRTUAL-PAYMENT — DEPLOYED / OWNER ACCEPTANCE PENDING
+- 部署及自动补发获明确授权并完成；Active、回调 challenge/签名/XML、Timer 关闭保护/启用回读均 PASS；首次指定 Timer 入口检查1单/补发0单/失败0单。
+- 代码16018fd + GET空body修复c62190a；13项部署前清单逐项记录完成，完整业务验收未完成。
+- 后续：取得 #58 合并/开发版上传授权后，真机新支付、重复通知仅到账一次、丢回调补发及账单核对。iOS可选开通及协议由主体确认；正式发布独立处理。

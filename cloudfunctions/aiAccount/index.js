@@ -10,6 +10,11 @@ const DEFAULT_AI_CREDITS=30
 const SPACE_GRACE_MS=45*24*60*60*1000
 let collectionsReady=false
 
+let queryService
+function paymentQuery(){
+  if(!queryService){const tcb=require('@cloudbase/node-sdk');queryService=require('./payment-query').createPaymentQuery({db:tcb.init({env:tcb.SYMBOL_CURRENT_ENV}).database()})}
+  return queryService
+}
 function hash(value){return require('crypto').createHash('sha256').update(String(value||'')).digest('hex').slice(0,32)}
 function clean(value,max=200){return String(value==null?'':value).trim().slice(0,max)}
 function integer(value,min=0,max=Number.MAX_SAFE_INTEGER){const n=Math.floor(Number(value||0));return Math.max(min,Math.min(max,Number.isFinite(n)?n:min))}
@@ -61,9 +66,9 @@ function paymentConfig(){
   const products=normalizeProducts(raw)
   const offerId=clean(process.env.VIRTUAL_PAY_OFFER_ID,80)
   const appKey=clean(process.env.VIRTUAL_PAY_APP_KEY,500)
-  const env=String(process.env.VIRTUAL_PAY_ENV||'0')==='1'?1:0
+  const env=Number(process.env.VIRTUAL_PAY_ENV||'0')
   const currencyType=clean(process.env.VIRTUAL_PAY_CURRENCY||'CNY',12)||'CNY'
-  const enabled=String(process.env.VIRTUAL_PAY_ENABLED||'')==='1'&&!!offerId&&!!appKey&&products.length>0
+  const enabled=env===0&&currencyType==='CNY'&&String(process.env.VIRTUAL_PAY_ENABLED||'')==='1'&&!!offerId&&!!appKey&&products.length>0
   return {enabled,products,offerId,appKey,env,currencyType}
 }
 function publicProducts(products){return products.map(item=>({productId:item.productId,label:item.label,description:item.description,priceText:item.priceText,kind:item.kind,benefitText:item.benefitText}))}
@@ -119,7 +124,7 @@ async function createOrder(owner,event,wxContext){
   const signed=buildSignedVirtualPayment({offerId:config.offerId,appKey:config.appKey,sessionKey,product,outTradeNo,env:config.env,currencyType:config.currencyType})
   const order={
     ownerOpenId:owner,outTradeNo,productId:product.productId,label:product.label,priceCents:product.priceCents,priceText:product.priceText,kind:product.kind,grant:product.grant,
-    env:config.env,currencyType:config.currencyType,offerId:config.offerId,status:'pending',clientCreatedAt:now(),createdAt:db.serverDate(),updatedAt:db.serverDate()
+    env:config.env,currencyType:config.currencyType,offerId:config.offerId,status:'pending',lastReconcileAt:now(),clientCreatedAt:now(),createdAt:db.serverDate(),updatedAt:db.serverDate()
   }
   await db.collection(ORDERS).doc(docId).set({data:order})
   return signed
@@ -129,6 +134,9 @@ async function getOrderStatus(owner,event){
   const outTradeNo=clean(event&&event.outTradeNo,80);if(!outTradeNo)throw new Error('PAYMENT_ORDER_REQUIRED')
   let row=null;try{row=firstDoc(await db.collection(ORDERS).doc(orderDocId(outTradeNo)).get())}catch(e){}
   if(!row||row.ownerOpenId!==owner)throw new Error('PAYMENT_ORDER_NOT_FOUND')
+  if(process.env.VIRTUAL_PAY_RECONCILE_ENABLED==='1'&&(row.status==='pending'||row.deliveryAckPending)){
+    try{await paymentQuery().reconcile(row,owner);row=firstDoc(await db.collection(ORDERS).doc(orderDocId(outTradeNo)).get())||row}catch(_){console.warn('[aiAccount] order reconciliation unavailable',{orderHash:hash(outTradeNo)})}
+  }
   return orderView(row)
 }
 async function recentOrders(owner){
@@ -140,7 +148,9 @@ async function recentOrders(owner){
 }
 
 exports.main=async(event)=>{
-  const wxContext=cloud.getWXContext()||{},owner=wxContext.OPENID;if(!owner)throw new Error('OPENID_REQUIRED')
+  const wxContext=cloud.getWXContext()||{},owner=wxContext.OPENID
+  if(!owner&&event&&event.Type==='Timer'&&event.TriggerName==='payment-reconcile-every-5-min')return {success:true,result:await paymentQuery().due()}
+  if(!owner)throw new Error('OPENID_REQUIRED')
   const action=clean(event&&event.action,40)||'status'
   if(action==='status'){
     const usage=shapeUsage(await rawUsage(owner)),config=paymentConfig()

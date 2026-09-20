@@ -59,6 +59,8 @@ function normalizeProducts(value) {
 
 function buildSignedVirtualPayment({ offerId, appKey, sessionKey, product, outTradeNo, env = 0, currencyType = 'CNY' }) {
   if (!offerId || !appKey || !sessionKey || !product || !outTradeNo) throw new Error('PAYMENT_SIGN_INPUT_MISSING')
+  if(Number(env)!==0||currencyType!=='CNY')throw new Error('PAYMENT_PRODUCTION_REQUIRED')
+  if(!/^[A-Za-z0-9][A-Za-z0-9_-]{7,31}$/.test(outTradeNo))throw new Error('PAYMENT_ORDER_ID_INVALID')
   const attach = stableJson({ order: outTradeNo, v: 1 })
   const signPayload = {
     attach,

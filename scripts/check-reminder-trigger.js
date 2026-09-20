@@ -6,6 +6,9 @@ function read() {
   if (!Array.isArray(triggers)) throw new Error('TRIGGER_READBACK_INVALID')
   return triggers
 }
+function triggerCron(value) {
+  try { const parsed = JSON.parse(value); return parsed && parsed.cron || value } catch (_) { return value }
+}
 function main() {
   let triggers = read()
   if (!triggers.length && process.argv.includes('--enable')) {
@@ -15,7 +18,8 @@ function main() {
   }
   if (!triggers.length) { console.log('Reminder timer: MISSING (no messages sent)'); process.exitCode = 2; return }
   const timer = triggers.find(item => item.TriggerName === name)
-  if (!timer || timer.Type !== 'timer' || timer.TriggerDesc !== cron || timer.Enable !== 1) throw new Error('TRIGGER_REVIEW_REQUIRED')
+  if (!timer || timer.Type !== 'timer' || triggerCron(timer.TriggerDesc) !== cron || timer.Enable !== 1) throw new Error('TRIGGER_REVIEW_REQUIRED')
   console.log('Reminder timer: PASS')
 }
-main()
+if (require.main === module) main()
+module.exports = { triggerCron }

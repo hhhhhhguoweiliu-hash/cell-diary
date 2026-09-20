@@ -45,8 +45,14 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Install payment callback parser
+        run: npm ci --prefix cloudfunctions/virtualPayNotify --ignore-scripts --no-audit --no-fund
+
       - name: Validate shared domain contract
         run: node scripts/validate-contracts.mjs
+
+      - name: Test personal virtual payment
+        run: node scripts/test-personal-virtual-payment.js
 
       - name: Test transactional AI billing and model gates
         run: node scripts/test-ai-billing.js

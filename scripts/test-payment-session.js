@@ -42,9 +42,18 @@ async function test(){
 
  let page,loginCalls=0,payCalls=0,createCalls=0,releaseLogin
  const frontLogs=[],sentCodes=[]
- const wx={getAccountInfoSync:()=>({miniProgram:{appId:appid}}),login:options=>{loginCalls++;releaseLogin=()=>options.success({code:'fresh-'+loginCalls})},cloud:{callFunction:async({data})=>{createCalls++;sentCodes.push(data.loginCode);assert.equal(data.loginAppId,appid);return {result:{success:true,result:{outTradeNo:'test-order',mode:'test',paySig:'test',signData:'test',signature:'test'}}}}},requestVirtualPayment:options=>{payCalls++;options.success()},showLoading:()=>{},hideLoading:()=>{},showToast:()=>{},showModal:()=>{}}
- vm.runInNewContext(fs.readFileSync(path.join(root,'miniprogram/pages/quota/quota.js'),'utf8'),{Page:p=>{page=p},wx,console:{warn:(...x)=>frontLogs.push(x)},setTimeout})
- page.setData=x=>Object.assign(page.data,x);page.data.paymentSupported=true;page.data.paymentConfigured=true;page.refresh=async()=>{};page.waitForFulfillment=async()=>({status:'fulfilled'})
+ const wx={getAccountInfoSync:()=>({miniProgram:{appId:appid}}),login:options=>{loginCalls++;releaseLogin=()=>options.success({code:'fresh-'+loginCalls})},cloud:{callFunction:async({data})=>{createCalls++;sentCodes.push(data.loginCode);assert.equal(data.loginAppId,appid);return {result:{success:true,result:{outTradeNo:'test-order',mode:'short_series_goods',paySig:'test',signData:'test',signature:'test'}}}}},requestVirtualPayment:options=>{payCalls++;options.success()},showLoading:()=>{},hideLoading:()=>{},showToast:()=>{},showModal:()=>{}}
+ vm.runInNewContext(fs.readFileSync(path.join(root,'miniprogram/pages/quota/quota.js'),'utf8'),{require:name=>require(path.join(root,'miniprogram/pages/quota',name)),Page:p=>{page=p},wx,console:{warn:(...x)=>frontLogs.push(x)},setTimeout})
+ page.setData=x=>Object.assign(page.data,x)
+ const originalCall=wx.cloud.callFunction
+ page.data.paymentConfigured=true;page.data.products=[{productId:'AI_200'}]
+ wx.cloud.callFunction=async()=>{throw Error('synthetic network failure')}
+ await page.refresh();assert.equal(page.data.paymentConfigured,false);assert.equal(page.data.products.length,0);assert.equal(page.data.loading,false)
+ const originalPayment=wx.requestVirtualPayment
+ wx.requestVirtualPayment=undefined;wx.canIUse=()=>true
+ await page.refresh();assert.equal(page.data.paymentSupported,false)
+ wx.requestVirtualPayment=originalPayment;wx.cloud.callFunction=originalCall
+ page.data.paymentSupported=true;page.data.paymentConfigured=true;page.refresh=async()=>{};page.waitForFulfillment=async()=>({status:'fulfilled'})
  const event={currentTarget:{dataset:{product:'AI_200'}}}
  const first=page.buy(event);await page.buy(event);assert.equal(loginCalls,1);releaseLogin();await first
  const second=page.buy(event);releaseLogin();await second
@@ -52,6 +61,14 @@ async function test(){
  wx.login=options=>options.success({code:''});await page.buy(event);assert.equal(createCalls,2);assert.equal(payCalls,2)
  wx.login=options=>options.success({code:'fresh-failure'});wx.cloud.callFunction=async()=>({result:{success:false,error:'PAYMENT_APP_SECRET_INVALID'}});await page.buy(event);assert.equal(payCalls,2)
  assert.ok(!JSON.stringify(frontLogs).includes('fresh-failure'))
+ wx.login=options=>options.success({code:'fresh-refund'});wx.cloud.callFunction=originalCall
+ const modals=[];wx.showModal=options=>modals.push(options)
+ page.waitForFulfillment=async()=>({status:'refund_pending_review'})
+ await page.buy(event);assert.equal(modals.at(-1).title,'退款处理中')
+ const beforePay=payCalls
+ wx.cloud.callFunction=async()=>({result:{success:true,result:{mode:'invalid-mode'}}})
+ await page.buy(event);assert.equal(payCalls,beforePay)
+ page.data.loading=true;const beforeLogin=loginCalls;await page.buy(event);assert.equal(loginCalls,beforeLogin)
  console.log('Session single exchange, credential errors, AppID/OpenID, safe logs, order writes and fresh wx.login/double-click guard: PASS')
 }
 test().catch(error=>{console.error(error);process.exitCode=1})

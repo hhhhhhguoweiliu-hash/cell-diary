@@ -1,9 +1,10 @@
 {
-  "name":"aiAccount",
-  "version":"1.0.1",
-  "main":"index.js",
-  "dependencies":{
-    "wx-server-sdk":"3.0.1",
-    "node-fetch":"^2.7.0"
+  "name": "aiAccount",
+  "version": "1.0.1",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "3.18.3",
+    "node-fetch": "^2.7.0",
+    "wx-server-sdk": "3.0.1"
   }
 }

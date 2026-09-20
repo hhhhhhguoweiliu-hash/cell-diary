@@ -8,7 +8,7 @@
       "name":"aiAccount",
       "runtime":"Nodejs20.19",
       "handler":"index.main",
-      "timeout":10,
+      "timeout":120,
       "memorySize":256,
       "installDependency":true,
       "ignore":["node_modules","node_modules/**/*",".git","*.log"]

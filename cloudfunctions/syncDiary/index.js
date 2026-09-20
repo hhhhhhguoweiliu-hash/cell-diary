@@ -1,6 +1,8 @@
 const cloud=require('wx-server-sdk')
 const tcb=require('@cloudbase/node-sdk')
 const crypto=require('crypto')
+const {createPublicContentGuard}=require('./public-content')
+const guardPublicContent=createPublicContentGuard(cloud)
 
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 const db=cloud.database()
@@ -191,7 +193,9 @@ async function listLabHelp(owner,event){const labId=clean(event.labId,160);await
 exports.main=async(event)=>{
   const {OPENID}=cloud.getWXContext();if(!OPENID)return {success:false,error:'OPENID_MISSING'}
   try{
-    await ensureCollections();const action=clean(event&&event.action,40)
+    const action=clean(event&&event.action,40)
+    await guardPublicContent(action,event)
+    await ensureCollections()
     if(action==='setSyncPreferences')return {success:true,result:await setSyncPreferences(OPENID,event)}
     if(action==='batchMutate')return {success:true,result:await batchMutate(OPENID,event.mutations)}
     if(action==='seed')return {success:true,result:await seed(OPENID,event.cells,event.records)}
