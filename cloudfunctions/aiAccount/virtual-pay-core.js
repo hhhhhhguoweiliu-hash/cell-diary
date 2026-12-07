@@ -33,13 +33,14 @@ function normalizeProduct(raw) {
   const description = clean(raw && raw.description, 180)
   const benefitText = clean(raw && raw.benefitText, 120)
   const kind = clean(raw && raw.kind, 40) || 'ai'
-  const priceCents = integer(raw && raw.priceCents, 1, 100000000)
+  const configuredPrice = raw && raw.priceCents
+  const priceCents = typeof configuredPrice === 'number' || typeof configuredPrice === 'string' ? Number(configuredPrice) : NaN
   const grant = raw && raw.grant && typeof raw.grant === 'object' ? raw.grant : raw || {}
   const aiPaidCredits = integer(grant.aiPaidCredits, 0, 100000000)
   const spaceBytes = integer(grant.spaceBytes, 0, 1024 * 1024 * 1024 * 1024)
   const spaceDays = integer(grant.spaceDays, 0, 3650)
   const spacePlan = clean(grant.spacePlan || raw && raw.spacePlan, 80)
-  if (!productId || !label || !priceCents) return null
+  if (!productId || !label || !Number.isSafeInteger(priceCents) || priceCents < 1 || priceCents > 100000000) return null
   if (!aiPaidCredits && !spaceBytes) return null
   return {
     productId,
@@ -48,7 +49,7 @@ function normalizeProduct(raw) {
     benefitText,
     kind,
     priceCents,
-    priceText: clean(raw && raw.priceText, 40) || `¥${(priceCents / 100).toFixed(2)}`,
+    priceText: `¥${(priceCents / 100).toFixed(2)}`,
     grant: { aiPaidCredits, spaceBytes, spaceDays, spacePlan },
   }
 }
@@ -61,13 +62,14 @@ function buildSignedVirtualPayment({ offerId, appKey, sessionKey, product, outTr
   if (!offerId || !appKey || !sessionKey || !product || !outTradeNo) throw new Error('PAYMENT_SIGN_INPUT_MISSING')
   if(Number(env)!==0||currencyType!=='CNY')throw new Error('PAYMENT_PRODUCTION_REQUIRED')
   if(!/^[A-Za-z0-9][A-Za-z0-9_-]{7,31}$/.test(outTradeNo))throw new Error('PAYMENT_ORDER_ID_INVALID')
+  if (!Number.isSafeInteger(product.priceCents) || product.priceCents < 1 || product.priceCents > 100000000) throw new Error('PAYMENT_PRICE_INVALID')
   const attach = stableJson({ order: outTradeNo, v: 1 })
   const signPayload = {
     attach,
     buyQuantity: 1,
     currencyType: clean(currencyType, 12) || 'CNY',
     env: integer(env, 0, 1),
-    goodsPrice: integer(product.priceCents, 1, 100000000),
+    goodsPrice: product.priceCents,
     offerId: String(offerId),
     outTradeNo: String(outTradeNo),
     productId: String(product.productId),

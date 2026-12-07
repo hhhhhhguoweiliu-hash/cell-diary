@@ -73,5 +73,5 @@
     <view class="section-title">贡献返还额度</view>
     <view class="small">训练贡献与普通 AI 分析完全分开。Web 端主动提交的云图会先按图片内容去重并进入质量审核；只有审核通过的有效贡献才发放赠送 credits。重复上传同一内容不会重复领奖，授权可撤回。</view>
   </view>
-  <view class="card section"><view class="section-title">订单与服务反馈</view><view class="small">扣款后未到账或需要咨询退款，请提供订单时间和问题描述，不要发送支付密码或密钥。退款按官方支付渠道规则处理。</view><button class="ghost" open-type="feedback">通过微信反馈订单问题</button></view>
+  <view class="card section"><view class="section-title">订单与服务反馈</view><view class="small">已扣款未到账时，请先刷新订单状态并避免重复支付。通过微信反馈时，可提供订单号、下单时间和问题描述。请勿发送支付密码、验证码或银行卡信息。退款进度以原支付渠道为准，无需转账办理退款。</view><button class="ghost" open-type="feedback">通过微信反馈订单问题</button></view>
 </view>

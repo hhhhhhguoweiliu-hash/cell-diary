@@ -69,6 +69,7 @@ for(const name of retiredPages){
 }
 const retiredRoute=new RegExp(`/pages/(?:${retiredPages.join('|')})/|help-share-guard|shared-cloud`)
 const outgoingShare=/onShareAppMessage|onShareTimeline|open-type=['"]share['"]|\b(?:shareAppMessage|showShareMenu|shareFileMessage|shareImageMessage)\b/
+const restrictedCustomerService=/open-type\s*=\s*['"]contact['"]|bindcontact\b|openCustomerServiceChat\b|message\/custom\/(?:send|typing)\b|user_enter_tempsession\b|\bcustomerServiceMessage\b/i
 const appShareBindings=new Map([
   [mini('pages','welcome','welcome.js'), ['onShareAppMessage: appShare.shareApp,','onShareTimeline: appShare.shareWelcomeTimeline,']],
   [mini('pages','index','index.js'), ['onShareAppMessage: appShare.shareApp,']],
@@ -76,6 +77,7 @@ const appShareBindings=new Map([
 ])
 for(const file of sourceFiles.filter(file=>/\.(js|wxml)$/.test(file)&&!file.startsWith(mini('vendor')+path.sep))){
   const text=fs.readFileSync(file,'utf8')
+  if(restrictedCustomerService.test(text))throw new Error(`${file}: restricted WeChat customer-service integration`)
   const allowedBindings=appShareBindings.get(file)||[]
   for(const binding of allowedBindings)assert.ok(text.includes(binding),`${file}: expected app share configuration ${binding}`)
   const remainingText=allowedBindings.reduce((source,binding)=>source.replace(binding,''),text)
@@ -83,6 +85,9 @@ for(const file of sourceFiles.filter(file=>/\.(js|wxml)$/.test(file)&&!file.star
   for(const preview of text.matchAll(/wx\.previewImage\(\s*\{([^\n]*)/g)){
     if(!/\bshowmenu\s*:\s*false\b/.test(preview[1]))throw new Error(`${file}: disable the native image preview sharing menu`)
   }
+}
+for(const file of walk(repo('cloudfunctions')).filter(file=>/\.(?:js|json)$/.test(file)&&!file.split(path.sep).includes('node_modules')&&!file.endsWith('package-lock.json'))){
+  if(restrictedCustomerService.test(fs.readFileSync(file,'utf8')))throw new Error(`${file}: restricted WeChat customer-service integration`)
 }
 
 const appShare=require(mini('utils','app-share.js'))

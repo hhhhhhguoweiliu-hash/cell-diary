@@ -14,6 +14,7 @@ const products = normalizeProducts([
     productId: 'ai_200',
     label: 'AI 200 credits',
     priceCents: 390,
+    priceText: '¥0.01',
     kind: 'ai',
     grant: { aiPaidCredits: 200 },
   },
@@ -26,6 +27,10 @@ const products = normalizeProducts([
 assert.strictEqual(products.length, 1, 'products without any entitlement grant must be rejected')
 assert.strictEqual(products[0].priceText, '¥3.90')
 assert.strictEqual(products[0].grant.aiPaidCredits, 200)
+for (const priceCents of [undefined, null, '', 0, -1, 'free', true, 1.5, 100000001]) {
+  assert.deepStrictEqual(normalizeProducts([{ ...products[0], priceCents }]), [], `invalid price: ${priceCents}`)
+}
+assert.strictEqual(normalizeProducts([{ ...products[0], priceCents: '390' }])[0].priceCents, 390)
 
 const outTradeNo = 'cd20260908221800abcdef'
 const signed = buildSignedVirtualPayment({
@@ -38,6 +43,10 @@ const signed = buildSignedVirtualPayment({
   currencyType: 'CNY',
 })
 assert.strictEqual(signed.mode, 'short_series_goods')
+assert.throws(() => buildSignedVirtualPayment({
+  offerId: 'test-offer', appKey: 'test-app', sessionKey: 'test-session',
+  product: { ...products[0], priceCents: 0 }, outTradeNo,
+}), /PAYMENT_PRICE_INVALID/)
 assert.strictEqual(signed.outTradeNo, outTradeNo)
 assert.strictEqual(
   signed.signData,
