@@ -35,7 +35,7 @@ Page({
  },
  async startWechatLogin(){
    if(this.data.accountBusy)return
-   wx.showModal({title:'建立微信账号？',content:'账号只用于识别你本人，以及以后显示课题组成员、Help 回复者和跨端账号关系。只有你主动保存时才会上传所选昵称和头像；不会因此自动开启 Cell / Record 云同步，也不会上传你的实验记录。',confirmText:'继续',cancelText:'暂不登录',success:async r=>{
+   wx.showModal({title:'建立微信账号？',content:'账号用于识别你本人和关联同一账号下的设备。只有你主动保存时才会上传所选昵称和头像；不会因此自动开启 Cell / Record 云同步，也不会上传你的实验记录。',confirmText:'继续',cancelText:'暂不登录',success:async r=>{
      if(!r.confirm)return
      this.setData({accountBusy:true});wx.showLoading({title:'连接微信账号',mask:true})
      try{const profile=normalizeAccountProfile(await accountStore.getProfile());if(profile){this.setData({accountLinked:true,accountProfile:profile,accountNickname:profile.nickname||'',accountAvatarPath:profile.avatarFileID||'',accountAvatarFileID:profile.avatarFileID||'',accountEditing:false});wx.showToast({title:'微信账号已关联',icon:'success'})}else{this.setData({accountEditing:true,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:''});wx.showToast({title:'请选择昵称和头像',icon:'none'})}}
@@ -57,7 +57,7 @@ Page({
  },
  deleteWechatProfile(){
    if(this.data.accountBusy)return
-   wx.showModal({title:'删除微信账号资料？',content:'会删除显微日记云端保存的昵称和头像，并解除本机账号资料显示。不会删除你的 Cell / Record、备份、Help Case 或课题组数据；这些数据仍按各自的删除规则管理。',confirmText:'删除资料',confirmColor:'#B44A52',success:async r=>{
+   wx.showModal({title:'删除微信账号资料？',content:'会删除显微日记云端保存的昵称和头像，并解除本机账号资料显示。你的 Cell / Record、备份等历史数据需要分别管理。',confirmText:'删除资料',confirmColor:'#B44A52',success:async r=>{
      if(!r.confirm)return
      this.setData({accountBusy:true});wx.showLoading({title:'删除账号资料',mask:true})
      try{await accountStore.deleteProfile();this.setData({accountLinked:false,accountProfile:null,accountEditing:false,accountNickname:'',accountAvatarPath:'',accountAvatarFileID:''});wx.showToast({title:'账号资料已删除',icon:'success'})}
@@ -129,12 +129,14 @@ Page({
  },
  copyPairCode(){if(this.data.pairCode)wx.setClipboardData({data:this.data.pairCode})},
  openFeedback(){wx.navigateTo({url:'/pages/feedback/feedback'})},
- writeAndShare(fileName,data){
-   const path=`${wx.env.USER_DATA_PATH}/${fileName}`
-   wx.getFileSystemManager().writeFile({filePath:path,data,encoding:'utf8',success:()=>{if(typeof wx.shareFileMessage==='function')wx.shareFileMessage({filePath:path,fileName,fail:()=>wx.showToast({title:'文件已生成',icon:'none'})});else wx.showToast({title:'文件已生成',icon:'success'})},fail:()=>wx.showToast({title:'导出失败',icon:'none'})})
+ copyExport(data){
+   wx.setClipboardData({data,showToast:false,
+     success:()=>wx.showToast({title:'已复制到剪贴板',icon:'success'}),
+     fail:()=>wx.showModal({title:'未能复制备份',content:'请保留当前记录，稍后重试。',showCancel:false})
+   })
  },
- exportCsv(){const r=storage.getAllRecords();if(!r.length)return wx.showToast({title:'暂无记录',icon:'none'});this.writeAndShare(`显微日记_${Date.now()}.csv`,buildCsv(r))},
- exportBackup(){this.writeAndShare(`显微日记备份_${Date.now()}.json`,JSON.stringify(backup(),null,2))},
+ exportCsv(){const records=storage.getAllRecords();if(!records.length)return wx.showToast({title:'暂无记录',icon:'none'});this.copyExport(buildCsv(records))},
+ exportBackup(){this.copyExport(JSON.stringify(backup(),null,2))},
  openImportPanel(){this.setData({showImportPanel:true,importText:''})},closeImportPanel(){this.setData({showImportPanel:false,importText:''})},onImportInput(e){this.setData({importText:e.detail.value||''})},
  importFromTextarea(){
    const text=String(this.data.importText||'').trim();if(!text){wx.showToast({title:'请粘贴备份 JSON 内容',icon:'none'});return}
@@ -149,7 +151,7 @@ Page({
  clearDemo(){wx.showModal({title:'清除体验数据',content:'只删除示例数据，不影响你的真实记录。',success:r=>{if(r.confirm){storage.getCells().filter(c=>c.isDemo).forEach(c=>storage.removeCell(c.id));this.load()}}})},
  clearAll(){
    const cloudEnabled=cloudSync.hasConsent()
-   wx.showModal({title:'清空全部本地数据？',content:`会删除本机 Cell、Record、持久化显微图片、自定义模板、求助访问历史和本地反馈草稿。${cloudEnabled?'当前已启用云同步，还会请求删除你的云端 Cell/Record 与其手动上传的记录图片。':'当前未启用云同步，本次操作不会访问或删除历史云端副本。'} 已主动发布的 Help Case / 课题组案例属于独立共享对象，不会在这里静默删除；如需撤回，请在对应求助页单独删除。微信账号昵称/头像属于独立账号资料，也不会因为清空实验数据而删除。建议先导出 JSON 备份。`,confirmText:'确认清空',confirmColor:'#B44A52',success:r=>{
+   wx.showModal({title:'清空全部本地数据？',content:`会删除本机 Cell、Record、持久化显微图片、自定义模板、历史功能缓存和本地反馈草稿。${cloudEnabled?'当前已启用云同步，还会请求删除你的云端 Cell/Record 与其手动上传的记录图片。':'当前未启用云同步，本次操作不会访问或删除历史云端副本。'}微信账号昵称/头像属于独立账号资料，也不会因为清空实验数据而删除。建议先保存 JSON 备份。`,confirmText:'确认清空',confirmColor:'#B44A52',success:r=>{
      if(!r.confirm)return;removeSavedLocalImages(storage.getAllRecords());storage.clearAll();clearAuxiliaryLocalData();if(cloudEnabled)cloudSync.flush().catch(()=>{});this.load();wx.showToast({title:'本机数据已清空',icon:'success'})
    }})
  }

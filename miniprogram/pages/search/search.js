@@ -70,7 +70,7 @@ Page({
   },
   openCell(e){wx.navigateTo({url:`/pages/cell/cell?id=${e.currentTarget.dataset.id}`})},
   openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
-  previewPhoto(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
+  previewPhoto(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({showmenu:false,current:e.currentTarget.dataset.src,urls})},
   toggleFavorite(e){
     const recordId=e.currentTarget.dataset.record
     const index=Number(e.currentTarget.dataset.index)

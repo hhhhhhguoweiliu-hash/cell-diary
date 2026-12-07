@@ -7,7 +7,6 @@ const MINI=path.join(ROOT,'miniprogram')
 const backendDeclarations=[
   '摄像头',
   '微信昵称、头像',
-  '相册（仅写入）',
   '选中的照片或视频信息'
 ]
 
@@ -35,6 +34,8 @@ function forbidToken(token,label){
 // Capabilities intentionally declared in the WeChat privacy guide.
 requireToken('wx.chooseMedia','摄像头/选中的照片或视频信息')
 requireToken('open-type="chooseAvatar"','微信昵称、头像')
+
+forbidToken('wx.saveImageToPhotosAlbum','相册写入')
 
 // Product rule: image import must not depend on WeChat chat/message files or a web-view bridge.
 forbidToken('wx.chooseMessageFile','从微信聊天/会话选择文件')

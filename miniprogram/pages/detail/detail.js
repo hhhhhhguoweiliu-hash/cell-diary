@@ -110,7 +110,7 @@ Page({
       wx.showToast({title:message==='RECORD_TIME_IN_FUTURE'?'记录时间不能在未来':'修改时间失败',icon:'none'})
     }
   },
-  previewImage(e){wx.previewImage({current:e.currentTarget.dataset.src,urls:this.data.imageItems.map(x=>x.src)})},
+  previewImage(e){wx.previewImage({showmenu:false,current:e.currentTarget.dataset.src,urls:this.data.imageItems.map(x=>x.src)})},
   toggleFavorite(e){
     const index=Number(e.currentTarget.dataset.index),item=this.data.imageItems[index]
     if(!item)return

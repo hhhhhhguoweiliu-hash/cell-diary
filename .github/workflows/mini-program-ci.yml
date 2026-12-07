@@ -30,10 +30,8 @@ on:
       - "scripts/test-unified-image-import.js"
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
-      - "scripts/test-help-share-guard.js"
-      - "scripts/test-public-content-guard.js"
+      - "scripts/test-personal-diary-release.js"
       - "scripts/check-reminder-trigger.js"
-      - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
@@ -76,10 +74,8 @@ on:
       - "scripts/test-unified-image-import.js"
       - "scripts/test-reminder-support.js"
       - "scripts/test-reminder-delivery.js"
-      - "scripts/test-help-share-guard.js"
-      - "scripts/test-public-content-guard.js"
+      - "scripts/test-personal-diary-release.js"
       - "scripts/check-reminder-trigger.js"
-      - "scripts/test-failure-diary.js"
       - "scripts/test-sync-entitlement-policy.js"
       - "scripts/test-virtual-pay.js"
       - "scripts/test-virtual-pay-setup.js"
@@ -140,13 +136,8 @@ jobs:
           node scripts/test-reminder-support.js
           node scripts/test-reminder-delivery.js
 
-      - name: Test replyable Help share flow
-        run: |
-          node scripts/test-help-share-guard.js
-          node scripts/test-public-content-guard.js
-
-      - name: Test Failure Diary outcome semantics
-        run: node scripts/test-failure-diary.js
+      - name: Test that legacy interaction endpoints are retired
+        run: node scripts/test-personal-diary-release.js
 
       - name: Test transactional AI billing and model gates
         run: node scripts/test-ai-billing.js

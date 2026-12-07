@@ -2,7 +2,6 @@ const ENV_ID='cloud1-d7gshvnkrf026e713'
 const PENDING_KEY='cell_diary_sync_pending_v2'
 const CONSENT_KEY='cell_diary_cloud_consent_v1'
 const IMAGE_CONSENT_KEY='cell_diary_image_sync_consent_v1'
-const helpHistory=require('./help-history')
 let flushTimer=null
 let flushing=false
 
@@ -108,16 +107,6 @@ function call(action,data={},options={}){
     throw err
   })
 }
-async function checkText(items,scene=2){
-  const content=(Array.isArray(items)?items:[items]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join('\n').slice(0,2400)
-  if(!content)return {skipped:true}
-  await requestConsent()
-  const res=await wx.cloud.callFunction({name:'contentCheck',data:{content,scene}})
-  const result=res&&res.result||{}
-  if(!result.success)throw new Error(result.error||'CONTENT_SECURITY_FAILED')
-  if(result.suggest&&result.suggest!=='pass')throw new Error('CONTENT_SECURITY_REJECTED')
-  return result
-}
 function sanitizeImageMeta(items){return (Array.isArray(items)?items:[]).map(item=>({favorite:!!(item&&item.favorite),note:String(item&&item.note||'').trim(),cloudFileID:String(item&&item.cloudFileID||''),cloudSize:Number(item&&item.cloudSize||0),cloudUploadedAt:Number(item&&item.cloudUploadedAt||0)}))}
 function sanitizeTiffFiles(items){return (Array.isArray(items)?items:[]).map(item=>({id:String(item&&item.id||''),name:String(item&&item.name||'TIFF'),size:Number(item&&item.size||0),width:Number(item&&item.width||0),height:Number(item&&item.height||0),pageCount:Number(item&&item.pageCount||1),bitsPerSample:String(item&&item.bitsPerSample||''),compression:Number(item&&item.compression||0),compressionText:String(item&&item.compressionText||''),samplesPerPixel:Number(item&&item.samplesPerPixel||0)}))}
 function sanitizeCell(cell){const x=clone(cell)||{};delete x.images;return x}
@@ -177,29 +166,6 @@ async function uploadRecordImage({recordId,index,filePath,variant='direct'}){
 async function removeCloudImage({recordId,index}){return call('removeCloudImage',{recordId,index})}
 async function downloadSnapshot(){return call('snapshot')}
 
-async function createLab({name,displayName}){await checkText([name,displayName],3);return call('createLab',{name,displayName})}
-async function joinLab({joinCode,displayName}){await checkText(displayName,1);return call('joinLab',{joinCode,displayName})}
-async function myLabs(){return call('myLabs')}
-async function labDetail(labId){return call('labDetail',{labId})}
-async function listLabHelp(labId){return call('listLabHelp',{labId})}
-async function publishHelpCase(payload){
-  const input=payload||{};await checkText([input.question,input.context&&input.context.note,input.context&&input.context.cellName],3)
-  const result=await call('publishHelpCase',input)
-  if(result&&result.helpCaseId)helpHistory.add({helpCaseId:result.helpCaseId,shareToken:result.shareToken||'',question:input.question||'',category:input.category||'image_review',cellName:input.context&&input.context.cellName||'',labId:result.labId||'',createdAt:Date.now()})
-  return result
-}
-async function assignHelpCaseToLab({helpCaseId,labId}){const result=await call('assignHelpCaseToLab',{helpCaseId,labId});helpHistory.update(helpCaseId,{labId:labId||''});return result}
-async function updateHelpCase(payload){
-  const input=payload||{};await checkText([input.question,input.context&&input.context.note,input.context&&input.context.cellName],3)
-  const result=await call('updateHelpCase',input);if(input.helpCaseId)helpHistory.update(input.helpCaseId,{category:input.category||'image_review',question:input.question||'',cellName:input.context&&input.context.cellName||''});return result
-}
-async function updateHelpPoster({helpCaseId,posterFileID}){return call('updateHelpPoster',{helpCaseId,posterFileID})}
-async function getHelpCase({helpCaseId,shareToken}){return call('getHelpCase',{helpCaseId,shareToken})}
-async function addHelpFeedback(payload){const input=payload||{};await checkText([input.note].concat(Array.isArray(input.suggestions)?input.suggestions:[]),2);return call('addHelpFeedback',input)}
-async function resolveHelpCase(payload){const input=payload||{};await checkText([input.outcome,input.actionTaken],2);const result=await call('resolveHelpCase',input);if(input.helpCaseId)helpHistory.update(input.helpCaseId,{resolved:true,resolvedAt:Date.now(),outcome:input.outcome||''});return result}
-async function deleteHelpCase({helpCaseId}){const result=await call('deleteHelpCase',{helpCaseId});if(helpCaseId)helpHistory.remove(helpCaseId);return result}
-
 module.exports={
-  ENV_ID,CONSENT_KEY,IMAGE_CONSENT_KEY,hasConsent,setConsent,hasImageConsent,setImageConsent,requestConsent,requestImageConsent,revokeTextSync,revokeImageSync,syncServerPreferences,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord,
-  createLab,joinLab,myLabs,labDetail,listLabHelp,publishHelpCase,assignHelpCaseToLab,updateHelpCase,updateHelpPoster,getHelpCase,addHelpFeedback,resolveHelpCase,deleteHelpCase,checkText
+  ENV_ID,CONSENT_KEY,IMAGE_CONSENT_KEY,hasConsent,setConsent,hasImageConsent,setImageConsent,requestConsent,requestImageConsent,revokeTextSync,revokeImageSync,syncServerPreferences,available,queueMutation,flush,seed,createPairCode,getUsage,uploadRecordImage,removeCloudImage,downloadSnapshot,sanitizeCell,sanitizeRecord
 }

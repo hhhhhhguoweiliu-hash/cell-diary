@@ -14,5 +14,5 @@ Page({
   leftChange(e){this.setData({leftIndex:Number(e.detail.value)},()=>this.sync())},
   rightChange(e){this.setData({rightIndex:Number(e.detail.value)},()=>this.sync())},
   sync(){const r=this.data.records;const left=r[this.data.leftIndex]||null;const right=r[this.data.rightIndex]||null;const delta=left&&right?Number(right.confluence)-Number(left.confluence):0;this.setData({left,right,delta,deltaText:`${delta>=0?'+':''}${delta}`})},
-  preview(e){const rec=e.currentTarget.dataset.side==='left'?this.data.left:this.data.right;if(rec)wx.previewImage({current:rec.images[0],urls:rec.images})}
+  preview(e){const rec=e.currentTarget.dataset.side==='left'?this.data.left:this.data.right;if(rec)wx.previewImage({showmenu:false,current:rec.images[0],urls:rec.images})}
 })

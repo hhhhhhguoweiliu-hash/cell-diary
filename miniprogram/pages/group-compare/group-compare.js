@@ -92,6 +92,6 @@ Page({
     const side=e.currentTarget.dataset.side
     const group=side==='left'?this.data.left:this.data.right
     if(!group||!group.photos.length)return
-    wx.previewImage({current:e.currentTarget.dataset.src,urls:group.photos.map(x=>x.src)})
+    wx.previewImage({showmenu:false,current:e.currentTarget.dataset.src,urls:group.photos.map(x=>x.src)})
   }
 })

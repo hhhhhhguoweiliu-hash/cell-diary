@@ -8,12 +8,6 @@
     "pages/add/add",
     "pages/detail/detail",
     "pages/compare/compare",
-    "pages/share/share",
-    "pages/labs/labs",
-    "pages/lab/lab",
-    "pages/help-case/help-case",
-    "pages/failure-diary/failure-diary",
-    "pages/failure-card/failure-card",
     "pages/stats/stats",
     "pages/group-compare/group-compare",
     "pages/search/search",
@@ -38,7 +32,6 @@
     "borderStyle": "black",
     "list": [
       {"pagePath": "pages/index/index", "text": "日记"},
-      {"pagePath": "pages/labs/labs", "text": "课题组"},
       {"pagePath": "pages/me/me", "text": "我的"}
     ]
   },

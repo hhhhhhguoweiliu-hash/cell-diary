@@ -2,7 +2,7 @@
   <view class="hero">
     <view class="eyebrow">PRIVACY & DATA</view>
     <view class="title">隐私与数据</view>
-    <view class="muted">这里集中说明数据怎么保存、什么时候会上云或共享。具体权限仍会在你使用对应功能时单独确认。</view>
+    <view class="muted">这里集中说明数据怎么保存、什么时候会同步到你的账号。具体权限仍会在你使用对应功能时单独确认。</view>
   </view>
 
   <view class="card section">
@@ -12,7 +12,7 @@
 
   <view class="card section">
     <view class="section-title">图片与相机</view>
-    <view class="privacy-copy">添加图片时可使用相机或系统相册。显微图片默认保存在本机；云端图片需要你逐张主动上传。</view>
+    <view class="privacy-copy">添加图片时可使用相机或系统相册。显微图片默认保存在本机；云端图片仅同步你明确选择并确认上传的文件。</view>
     <view class="privacy-copy">电脑 TIFF / 显微原图走独立网页，原始文件不自动上传；网页本地记录保存在当前浏览器，不等于云备份。</view>
   </view>
 
@@ -22,19 +22,13 @@
   </view>
 
   <view class="card section">
-    <view class="section-title">课题组、求助与分享</view>
-    <view class="privacy-copy">加入课题组不会自动公开你的 Cell / Record。只有你主动发布 Help Case 或分享内容时，才会共享该场景所需的信息。</view>
-    <view class="privacy-copy">已发布的 Help Case 可以由作者撤回；同行判断是经验意见，不等于科学真值。</view>
-  </view>
-
-  <view class="card section">
     <view class="section-title">微信到点提醒</view>
     <view class="privacy-copy">提醒默认关闭。只有你主动点击开启并同意一次性订阅后，才会为该次培养事项创建微信服务通知。</view>
   </view>
 
   <view class="card section">
     <view class="section-title">AI</view>
-    <view class="privacy-copy">当前微信小程序发行版不启用 AI 看图。额度中心可购买同一账号配套网页的 AI credits，购买本身不会自动发送实验内容给 AI。建立账号、使用记录或加入课题组，都不代表同意把实验数据用于 AI 训练或模型改进。</view>
+    <view class="privacy-copy">当前微信小程序发行版不启用 AI 看图。额度中心可购买同一账号配套网页的 AI credits，购买本身不会自动发送实验内容给 AI。建立账号或使用记录，都不代表同意把实验数据用于 AI 训练或模型改进。</view>
   </view>
 
   <view class="card section">
@@ -42,6 +36,6 @@
     <view class="privacy-copy">普通版本更新不会主动清空本地 Cell / Record。卸载小程序、清理微信数据、更换设备或清理浏览器站点数据前，请先做好备份。</view>
   </view>
 
-  <view class="card section"><view class="section-title">删除与权益咨询</view><view class="privacy-copy">设置页“删除微信账号资料”仅删除昵称与头像，不等于注销或清除全部业务数据；本地记录、云端记录与已发布内容需要分别处理。涉及订单、额度、课题组或完整账号删除的需求，请通过微信反馈联系维护者；不要在反馈中填写密码或密钥。</view><button class="btn-ghost" open-type="feedback">隐私与账号问题反馈</button></view>
+  <view class="card section"><view class="section-title">删除与权益咨询</view><view class="privacy-copy">设置页“删除微信账号资料”仅删除昵称与头像，不等于注销或清除全部业务数据；本地记录与云端记录需要分别处理。涉及订单、额度、历史数据或完整账号删除的需求，请通过微信反馈联系维护者；不要在反馈中填写密码或密钥。</view><button class="btn-ghost" open-type="feedback">隐私与账号问题反馈</button></view>
   <button class="btn-ghost privacy-contract" bindtap="openWechatPrivacy">查看微信隐私保护指引</button>
 </view>

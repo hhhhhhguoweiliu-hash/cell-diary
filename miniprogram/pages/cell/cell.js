@@ -45,7 +45,6 @@ Page({
   openRecap(){this.setData({recapOpen:!this.data.recapOpen,recapText:recap.buildRecap(this.data.cell,storage.getRecords(this.data.id))})},
   editRecap(e){this.setData({recapText:e.detail.value})},
   copyRecap(){wx.setClipboardData({data:this.data.recapText||'',success:()=>wx.showToast({title:'摘要已复制',icon:'success'})})},
-  askWithContext(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}&mode=help`})},
   async manageReminder(){
     wx.showLoading({title:'查询提醒'})
     try{
@@ -58,27 +57,16 @@ Page({
     }catch(err){wx.hideLoading();wx.showToast({title:reminders.friendlyError(err),icon:'none'})}
   },
   openRecord(e){if(!e.currentTarget.dataset.id)return;wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
-  previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})},
+  previewPhotos(e){const urls=this.data.photos.map(x=>x.src);if(urls.length)wx.previewImage({showmenu:false,current:e.currentTarget.dataset.src,urls})},
   compare(){wx.navigateTo({url:`/pages/compare/compare?cellId=${this.data.id}`})},
   growth(){wx.navigateTo({url:`/pages/growth/growth?cellId=${this.data.id}`})},
-  shareCard(){wx.navigateTo({url:`/pages/share/share?cellId=${this.data.id}`})},
   archive(){
     wx.showModal({
       title:'结束这批培养？',content:'归档后不会出现在首页，但这批细胞从开始到结束的全部时间线都会保留。',confirmText:'归档',
       success:r=>{
         if(!r.confirm)return
         storage.archiveCell(this.data.id,true)
-        if(!this.data.records.length){wx.navigateBack();return}
-        wx.showModal({
-          title:'这批细胞的一生记录完成了',
-          content:`你一共留下了 ${this.data.records.length} 条培养记录。要不要把这一批从开始到结束整理成一篇成长日记？`,
-          confirmText:'生成回顾',cancelText:'先归档',
-          success:next=>{
-            if(next.confirm)wx.redirectTo({url:`/pages/share/share?cellId=${this.data.id}&mode=growth`})
-            else wx.navigateBack()
-          },
-          fail:()=>wx.navigateBack()
-        })
+        wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/index/index'})})
       }
     })
   }

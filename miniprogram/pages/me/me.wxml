@@ -23,8 +23,6 @@
 
   <view class="card menu-card">
     <view class="menu-row" bindtap="openSettings"><view class="menu-title">数据与设置</view><view class="arrow">›</view></view>
-    <view class="menu-row" bindtap="openLabs"><view class="menu-title">我的课题组</view><view class="arrow">›</view></view>
-    <view class="menu-row" bindtap="openFailureDiary"><view class="menu-title">💥 翻车日记</view><view class="arrow">›</view></view>
     <navigator class="menu-row" url="/pages/privacy/privacy"><view class="menu-title">隐私与数据</view><view class="arrow">›</view></navigator>
   </view>
 </view>

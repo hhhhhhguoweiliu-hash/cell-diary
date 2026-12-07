@@ -8,8 +8,6 @@
   <view class="card feature">
     <view>🧫 管理细胞批次</view>
     <view>📷 保存显微图片</view>
-    <view>🆘 找人看看</view>
-    <view>🧪 沉淀课题组实验记忆</view>
   </view>
 
   <navigator class="card feature" url="/pages/privacy/privacy">

@@ -13,14 +13,6 @@
     <view class="account-entry-arrow">→</view>
   </navigator>
 
-  <view class="card lab-entry" bindtap="goLabs">
-    <view class="lab-entry-top"><view><view class="section-title">🧪 课题组记忆</view><view class="lab-entry-title">回答一次，整个组以后都能用</view></view><view class="lab-entry-arrow">→</view></view>
-  </view>
-
-  <view class="card failure-entry" bindtap="goFailureDiary">
-    <view class="failure-entry-top"><view><view class="section-title">💥 翻车日记</view><view class="failure-entry-title">翻过一次车，下次就不是从零开始</view></view><view class="failure-entry-arrow">→</view></view>
-  </view>
-
   <!-- AI features are intentionally disabled in the mini-program release. -->
 
   <view class="summary-grid">

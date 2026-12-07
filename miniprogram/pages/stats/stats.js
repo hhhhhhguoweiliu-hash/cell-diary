@@ -48,5 +48,5 @@ Page({
   clearFilters(){this.setData({selectedGroup:'',selectedTag:'',keyOnly:false,imagesOnly:false});this.applyFilters()},
   goGroupCompare(){wx.navigateTo({url:'/pages/group-compare/group-compare'})},
   openRecord(e){wx.navigateTo({url:`/pages/detail/detail?id=${e.currentTarget.dataset.id}`})},
-  previewPhoto(e){const urls=this.data.filteredPhotos.map(x=>x.src);if(urls.length)wx.previewImage({current:e.currentTarget.dataset.src,urls})}
+  previewPhoto(e){const urls=this.data.filteredPhotos.map(x=>x.src);if(urls.length)wx.previewImage({showmenu:false,current:e.currentTarget.dataset.src,urls})}
 })

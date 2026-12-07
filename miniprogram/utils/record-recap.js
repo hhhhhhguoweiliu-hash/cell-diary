@@ -11,14 +11,14 @@ function recentOperations(records){
 }
 function buildRecap(cell,records){
   const list=ordered(records).slice(0,5),latest=list[0]
-  const lines=[`【求助 / 交接摘要】${cell.name||'未命名细胞'}`,'范围：最近 5 条已保存记录；遗漏的操作不会自动补全。']
+  const lines=[`【个人观察摘要】${cell.name||'未命名细胞'}`,'范围：最近 5 条已保存记录；遗漏的操作不会自动补全。']
   if(!latest)return lines.concat('还没有观察记录。').join('\n')
   lines.push(`最近记录：${fmt.formatDateTime(latest.createdAt)}`,`代次：${latest.passage||'未填写'}；培养条件：${latest.condition||'未填写'}`)
   for(const record of list.slice().reverse()){
     const value=record.confluence,confluence=value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?`${value}%`:'未填写'
     lines.push(`${fmt.formatDateTime(record.createdAt)}｜${operations.operationText(record)}｜汇合度 ${confluence}｜${scoreText[record.score]||'未评级'}`)
   }
-  lines.push('我希望讨论 / 需要交接的事：','（请补充你的问题、实际做法和后续结果）','注：以上是记录摘要，不能据此确定异常原因。','—— 显微日记')
+  lines.push('补充观察：','（可记录实际做法和后续结果）','注：以上是记录摘要，不能据此确定异常原因。','—— 显微日记')
   return lines.join('\n')
 }
 module.exports={recentOperations,buildRecap}
