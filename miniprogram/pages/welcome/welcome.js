@@ -1,5 +1,9 @@
 const demo = require('../../utils/demo')
+const appShare = require('../../utils/app-share')
 Page({
+  onShow(){appShare.showAppShareMenu(true)},
+  onShareAppMessage: appShare.shareApp,
+  onShareTimeline: appShare.shareWelcomeTimeline,
   loadDemo(){
     const result = demo.loadDemo()
     wx.setStorageSync('cellDiaryWelcomed', true)

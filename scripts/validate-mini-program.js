@@ -1,5 +1,6 @@
 const fs=require('node:fs')
 const path=require('node:path')
+const assert=require('node:assert/strict')
 const repoRoot=path.resolve(__dirname,'..')
 const projectConfigPath=path.join(repoRoot,'project.config.json')
 const projectConfig=JSON.parse(fs.readFileSync(projectConfigPath,'utf8'))
@@ -68,12 +69,36 @@ for(const name of retiredPages){
 }
 const retiredRoute=new RegExp(`/pages/(?:${retiredPages.join('|')})/|help-share-guard|shared-cloud`)
 const outgoingShare=/onShareAppMessage|onShareTimeline|open-type=['"]share['"]|\b(?:shareAppMessage|showShareMenu|shareFileMessage|shareImageMessage)\b/
+const appShareBindings=new Map([
+  [mini('pages','welcome','welcome.js'), ['onShareAppMessage: appShare.shareApp,','onShareTimeline: appShare.shareWelcomeTimeline,']],
+  [mini('pages','index','index.js'), ['onShareAppMessage: appShare.shareApp,']],
+  [mini('utils','app-share.js'), ["const menus = ['shareAppMessage']","typeof wx.showShareMenu !== 'function'",'wx.showShareMenu({ menus })']],
+])
 for(const file of sourceFiles.filter(file=>/\.(js|wxml)$/.test(file)&&!file.startsWith(mini('vendor')+path.sep))){
   const text=fs.readFileSync(file,'utf8')
-  if(retiredRoute.test(text)||outgoingShare.test(text))throw new Error(`${file}: retired sharing or interaction entry point`)
+  const allowedBindings=appShareBindings.get(file)||[]
+  for(const binding of allowedBindings)assert.ok(text.includes(binding),`${file}: expected app share configuration ${binding}`)
+  const remainingText=allowedBindings.reduce((source,binding)=>source.replace(binding,''),text)
+  if(retiredRoute.test(text)||outgoingShare.test(remainingText))throw new Error(`${file}: retired sharing or interaction entry point`)
   for(const preview of text.matchAll(/wx\.previewImage\(\s*\{([^\n]*)/g)){
     if(!/\bshowmenu\s*:\s*false\b/.test(preview[1]))throw new Error(`${file}: disable the native image preview sharing menu`)
   }
+}
+
+const appShare=require(mini('utils','app-share.js'))
+const publicShare={ title:'显微日记 · 个人细胞培养与观察记录', imageUrl:'/assets/app-share.png' }
+const privateContext={query:{recordId:'private-record',imageUrl:'private-image'}}
+assert.deepEqual(appShare.shareApp.call(privateContext,privateContext),{...publicShare,path:'/pages/welcome/welcome'})
+assert.deepEqual(appShare.shareWelcomeTimeline.call(privateContext,privateContext),{...publicShare,query:''})
+assert.ok(fs.existsSync(mini('assets','app-share.png')),'the app share card must use bundled artwork')
+const shareMenus=[]
+global.wx={showShareMenu:({menus})=>shareMenus.push(menus)}
+try{
+  appShare.showAppShareMenu(true)
+  appShare.showAppShareMenu(false)
+  assert.deepEqual(shareMenus,[['shareAppMessage','shareTimeline'],['shareAppMessage']])
+}finally{
+  delete global.wx
 }
 
 const appJs=fs.readFileSync(mini('app.js'),'utf8')

@@ -1,13 +1,15 @@
 const storage = require('../../utils/storage')
 const fmt = require('../../utils/format')
 const demo = require('../../utils/demo')
+const appShare = require('../../utils/app-share')
 
 // Mini-program release policy: AI entry points are disabled.
 // AI capabilities are reserved for future Web/App clients.
 const scoreText={good:'良好',watch:'观察',bad:'异常'}
 Page({
   data:{todayLabel:'',stats:{cells:0,today:0,due:0,alerts:0},cells:[],focusList:[],hasDemo:false},
-  onShow(){this.load()},
+  onShow(){appShare.showAppShareMenu(false);this.load()},
+  onShareAppMessage: appShare.shareApp,
   load(){
     const cells=storage.getCells().filter(c=>!c.archived)
     const records=storage.getAllRecords()
